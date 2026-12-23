@@ -26,7 +26,7 @@ test('cada parcela se dibuja con sus plantas', async ({ page }) => {
     .click();
   const sheet = page.getByRole('region', { name: 'Ficha de Huerto de Casa' });
   await expect(sheet.getByText('Hortícolas')).toBeVisible();
-  expect(await sheet.locator('mw-plot-plan rect').count()).toBeGreaterThan(8);
+  expect(await sheet.locator('mw-plot-plan path').count()).toBeGreaterThan(8);
   await page
     .getByRole('button', { name: /^Viña Vieja/ })
     .first()

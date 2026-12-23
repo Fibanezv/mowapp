@@ -14,13 +14,14 @@ import { firstValueFrom } from 'rxjs';
 import { Confirm } from '../ui/confirm';
 import { apiMessage } from '../ui/form';
 import { Icon } from '../ui/icon';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { Toasts } from '../ui/toasts';
 import { MemberDialog, ROLE_OPTIONS } from './member-dialog';
 
 @Component({
   selector: 'mw-team',
-  imports: [Icon, RouterLink, State],
+  imports: [Icon, RouterLink, Scene, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block max-w-5xl' },
   template: `
@@ -94,6 +95,13 @@ import { MemberDialog, ROLE_OPTIONS } from './member-dialog';
                   </div>
                 </div>
               }
+            </li>
+          }
+          @if (members.value().length === 1) {
+            <li class="p-5">
+              <mw-state title="Solo estás tú" text="Añade a las personas que trabajan en la finca.">
+                <mw-scene name="team" />
+              </mw-state>
             </li>
           }
         </ul>

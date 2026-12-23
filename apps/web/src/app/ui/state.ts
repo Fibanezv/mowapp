@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-/** Vacío, error y carga con la misma estructura en toda la aplicación. */
+/**
+ * Vacío, error y carga con la misma estructura en toda la aplicación. Dentro admite un `mw-scene`,
+ * solo para una sección que todavía no tiene nada.
+ */
 @Component({
   selector: 'mw-state',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,18 +33,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
       </div>
     } @else {
       <div class="flex flex-col items-start gap-3 py-2" [attr.role]="kind() === 'error' ? 'alert' : null">
-        <svg
-          width="72"
-          height="44"
-          viewBox="0 0 72 44"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          aria-hidden="true"
-        >
-          <path d="M2 14L30 3l40 10-8 24-34 5z" stroke-dasharray="4 4" />
-          <path d="M14 14l40 9M12 24l36 9" opacity=".5" />
-        </svg>
+        <ng-content />
         <div>
           <p class="font-bold">{{ title() }}</p>
           <p class="opacity-80">{{ text() }}</p>
