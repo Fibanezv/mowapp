@@ -10,7 +10,7 @@ Está pensada para explotaciones pequeñas y medianas, con cualquier cultivo, y 
 - **Campo:** fincas, parcelas dibujadas sobre el mapa, cultivos y campañas, con gráficos de cada finca y parcela por campaña o entre dos fechas.
 - **Trabajo:** agenda de tareas y registro de labores, riegos, tratamientos e incidencias, con las horas y el agua de cada parcela.
 - **Cosechas:** lo recogido por mes, cultivo y parcela, con su rendimiento, y el histórico completo.
-- **Almacén:** existencias, materiales y herramientas, movimientos, avisos de mínimo y lotes con su origen.
+- **Almacén:** existencias, herramientas, movimientos, avisos de mínimo y lotes con su origen.
 - **Compras y costes:** proveedores, compras que entran en el almacén, gastos y lo que cuesta cada parcela y cada cultivo.
 - **Ventas:** clientes, pedidos con reserva de existencias, entregas, devoluciones y cobros.
 - **Informes:** producción, horas, agua, costes y margen por cultivo.

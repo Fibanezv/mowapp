@@ -89,7 +89,7 @@ test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }
 
 test('una herramienta se añade desde su página y está también en el almacén', async ({ page }) => {
   const name = unique('Tijeras');
-  await page.goto('/almacen/materiales');
+  await page.goto('/almacen/herramientas');
   await page.getByRole('button', { name: 'Añadir', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Categoría').locator('option:checked')).toHaveText('Material');

@@ -7,8 +7,6 @@ import type { IconName } from '../ui/icon';
 export interface MenuPage {
   path: string;
   label: string;
-  /** Nombre para el móvil, si el entero no cabe. */
-  short?: string;
   icon: IconName;
   needs?: Permission;
 }
@@ -43,7 +41,7 @@ const SECTIONS: MenuSection[] = [
     icon: 'stock',
     pages: [
       { path: '/cosechas', label: 'Cosechas', icon: 'harvest' },
-      { path: '/almacen/materiales', label: 'Materiales y herramientas', icon: 'tool', short: 'Materiales' },
+      { path: '/almacen/herramientas', label: 'Herramientas', icon: 'tool' },
     ],
   },
   {

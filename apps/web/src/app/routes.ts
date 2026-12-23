@@ -111,8 +111,8 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/stock').then((m) => m.StockPage),
       },
       {
-        path: 'almacen/materiales',
-        title: 'Materiales y herramientas · Mowapp',
+        path: 'almacen/herramientas',
+        title: 'Herramientas · Mowapp',
         data: { category: 'material' },
         loadComponent: () => import('./pages/stock').then((m) => m.StockPage),
       },

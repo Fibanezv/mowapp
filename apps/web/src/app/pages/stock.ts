@@ -24,7 +24,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">{{ category() ? 'Materiales y herramientas' : 'Almacén' }}</h1>
+      <h1 class="title text-2xl">{{ category() ? 'Herramientas' : 'Almacén' }}</h1>
       @if (canEdit()) {
         <div class="flex flex-wrap gap-2">
           @if (items().length) {
@@ -176,8 +176,8 @@ export class StockPage {
     if (this.archived()) return { title: 'No hay nada archivado', text: '', first: false };
     if (this.category())
       return {
-        title: 'Todavía no hay materiales ni herramientas',
-        text: 'Añade cajas, tijeras, mangueras, recambios… con cuántos hay y el mínimo que quieres tener.',
+        title: 'Todavía no hay herramientas',
+        text: 'Añade tijeras, azadas, mangueras, cajas… con cuántos hay y el mínimo que quieres tener.',
         first: true,
       };
     return {

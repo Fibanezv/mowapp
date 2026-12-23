@@ -44,7 +44,7 @@ import { UserMenu } from './user-menu';
       >
         <a
           routerLink="/"
-          class="title flex min-h-11 items-center gap-2.5 px-2 text-lg md:w-64 md:shrink-0 md:px-5"
+          class="title flex min-h-11 items-center gap-2.5 px-2 text-lg md:w-60 md:shrink-0 md:px-5"
           aria-label="Mowapp, ir al dashboard"
         >
           <mw-mark />Mowapp
@@ -77,10 +77,10 @@ import { UserMenu } from './user-menu';
         </div>
       </header>
     }
-    <div [class.md:pl-64]="session.ready()">
+    <div [class.md:pl-60]="session.ready()">
       @if (session.ready()) {
         <aside
-          class="bg-surface border-line fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] md:top-16 md:right-auto md:w-64 md:overflow-y-auto md:border-t-0 md:border-r md:p-3"
+          class="bg-surface border-line fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] md:top-16 md:right-auto md:w-60 md:overflow-y-auto md:border-t-0 md:border-r md:p-3"
         >
           <nav class="flex gap-1 p-1 md:flex-col md:p-0" aria-label="Principal">
             @for (s of menu.sections(); track s.path) {
@@ -132,7 +132,7 @@ import { UserMenu } from './user-menu';
                 class="panel text-ink-2 flex min-h-11 items-center px-3 text-sm font-medium whitespace-nowrap"
                 [routerLink]="p.path"
                 [attr.aria-current]="menu.current() === p.path ? 'page' : null"
-                >{{ p.short ?? p.label }}</a
+                >{{ p.label }}</a
               >
             }
           </nav>
