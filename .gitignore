@@ -1,0 +1,16 @@
+.venv/
+.deps/
+.pipcache/
+.tmp-pip/
+__pycache__/
+.pytest_cache/
+*.pyc
+*.db
+*.db-shm
+*.db-wal
+.env
+
+# Local, nunca en git
+privado/
+CLAUDE.local.md
+.idea/
