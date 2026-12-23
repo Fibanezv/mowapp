@@ -7,7 +7,7 @@ import { Session } from '../core/session';
 import { Icon, type IconName } from '../ui/icon';
 import { State } from '../ui/state';
 import { TaskRow } from '../widgets/task-row';
-import { amount } from './activity-text';
+import { amount, summary } from './activity-text';
 import { Editors } from './editors';
 
 /** Lo del día para quien está en el campo: anotar rápido y ver sus tareas. */
@@ -83,7 +83,9 @@ import { Editors } from './editors';
                 >
                   <span class="min-w-0 flex-1"
                     ><span class="block font-medium">{{ labels[a.kind] }}, {{ a.plotName }}</span
-                    ><span class="text-ink-2 text-sm">{{ a.notes }}</span></span
+                    ><span class="text-ink-2 text-sm">{{
+                      a.notes || a.inputs.length ? summary(a) : ''
+                    }}</span></span
                   >
                   <span class="text-sm whitespace-nowrap tabular-nums">{{ amount(a) }}</span>
                 </button>
@@ -115,6 +117,7 @@ export class TodayPage {
   protected readonly editors = inject(Editors);
   protected readonly labels = ACTIVITY_LABELS;
   protected readonly amount = amount;
+  protected readonly summary = summary;
   protected readonly date = dayName(todayIso());
   protected readonly kinds: { kind: ActivityKind; icon: IconName }[] = [
     { kind: 'labor', icon: 'work' },

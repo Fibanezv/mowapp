@@ -25,9 +25,9 @@ import { MemberDialog, ROLE_OPTIONS } from './member-dialog';
   host: { class: 'block max-w-5xl' },
   template: `
     <a
-      routerLink="/cuenta"
+      routerLink="/mas"
       class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium md:hidden"
-      ><mw-icon name="left" [size]="18" />Mi cuenta</a
+      ><mw-icon name="left" [size]="18" />Más</a
     >
     <header class="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Equipo</h1>

@@ -90,6 +90,36 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/harvests').then((m) => m.HarvestsPage),
       },
       {
+        path: 'almacen',
+        title: 'Almacén · Mowapp',
+        loadComponent: () => import('./pages/stock').then((m) => m.StockPage),
+      },
+      {
+        path: 'almacen/articulos/:id',
+        title: 'Artículo · Mowapp',
+        loadComponent: () => import('./pages/stock-item').then((m) => m.StockItemPage),
+      },
+      {
+        path: 'almacen/movimientos',
+        title: 'Movimientos · Mowapp',
+        loadComponent: () => import('./pages/movements').then((m) => m.MovementsPage),
+      },
+      {
+        path: 'almacen/lotes',
+        title: 'Lotes · Mowapp',
+        loadComponent: () => import('./pages/lots').then((m) => m.LotsPage),
+      },
+      {
+        path: 'almacen/lotes/:id',
+        title: 'Lote · Mowapp',
+        loadComponent: () => import('./pages/lot').then((m) => m.LotPage),
+      },
+      {
+        path: 'mas',
+        title: 'Más · Mowapp',
+        loadComponent: () => import('./pages/more').then((m) => m.MorePage),
+      },
+      {
         path: 'equipo',
         title: 'Equipo · Mowapp',
         canActivate: [allowed('team.manage')],

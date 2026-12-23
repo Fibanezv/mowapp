@@ -21,6 +21,12 @@ export const optionalDate = z
   .union([z.iso.date(), z.literal(''), z.null()], 'Escribe una fecha válida')
   .transform((v) => v || null);
 
+/** Fecha de algo que ya ha pasado. */
+export const pastDate = z.iso
+  .date('Escribe una fecha válida')
+  // Un día de margen, por la diferencia horaria entre el servidor y quien escribe.
+  .refine((d) => Date.parse(d) <= Date.now() + 86_400_000, 'No puede ser una fecha futura');
+
 const THOUSANDS = /^\d{1,3}(\.\d{3})+$/;
 
 /** Número escrito a mano, con coma decimal. «1.500» se rechaza: podría ser mil quinientos o uno y medio. */

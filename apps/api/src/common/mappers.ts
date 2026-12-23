@@ -6,6 +6,11 @@ import type {
   CropView,
   FarmView,
   Irrigation,
+  ItemCategory,
+  ItemView,
+  LotView,
+  MovementKind,
+  MovementView,
   PlantingStatus,
   PlantingView,
   PlotView,
@@ -21,6 +26,10 @@ import type { Prisma } from '../generated/prisma/client.js';
 export const isoDate = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 export const toDate = (iso: string | null) => (iso ? new Date(iso) : null);
 export const toNumber = (d: { toNumber(): number } | null) => d?.toNumber() ?? null;
+
+/** Suma exacta: las cantidades llevan tres decimales. */
+const sum = (rows: { delta: { toNumber(): number } }[]) =>
+  +rows.reduce((total, m) => total + m.delta.toNumber(), 0).toFixed(3);
 
 export const plotInclude = {
   plantings: {
@@ -39,10 +48,20 @@ export const plantingInclude = {
   crop: true,
   campaign: true,
 } satisfies Prisma.PlantingInclude;
+/** Movimientos que cuentan: ni anulados ni anulaciones. */
+export const live = {
+  reversesId: null,
+  reversedBy: { is: null },
+} satisfies Prisma.StockMovementWhereInput;
 export const activityInclude = {
   createdBy: { select: { name: true } },
   plot: { select: { name: true } },
   planting: { select: { crop: { select: { name: true } }, campaign: { select: { closedAt: true } } } },
+  movements: {
+    where: live,
+    include: { item: { select: { name: true, unit: true } }, lot: { select: { code: true } } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  },
 } satisfies Prisma.ActivityInclude;
 
 export function plotView(p: Prisma.PlotGetPayload<{ include: typeof plotInclude }>): PlotView {
@@ -91,6 +110,17 @@ export const activityView =
     destination: a.destination,
     notes: a.notes,
     author: a.createdBy?.name ?? null,
+    inputs: a.movements
+      .filter((m) => m.delta.lessThan(0))
+      .map((m) => ({
+        itemId: m.itemId,
+        item: m.item.name,
+        unit: m.item.unit,
+        lotId: m.lotId,
+        lot: m.lot?.code ?? null,
+        quantity: -m.delta.toNumber(),
+      })),
+    stored: sum(a.movements.filter((m) => m.delta.greaterThan(0))),
     editable:
       !a.planting?.campaign?.closedAt &&
       (can(who.role, 'activities.manage') ||
@@ -169,3 +199,118 @@ export const plantingView = (
   spacing: p.spacing,
   notes: p.notes,
 });
+
+export const itemInclude = {
+  crop: { select: { name: true } },
+  lots: {
+    where: { quantity: { gt: 0 } },
+    orderBy: [{ expiresAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
+  },
+  _count: { select: { movements: true } },
+} satisfies Prisma.InventoryItemInclude;
+
+export const itemView =
+  (who: { role: Role }) =>
+  (i: Prisma.InventoryItemGetPayload<{ include: typeof itemInclude }>): ItemView => ({
+    id: i.id,
+    name: i.name,
+    category: i.category as ItemCategory,
+    unit: i.unit,
+    quantity: i.quantity.toNumber(),
+    min: i.minQuantity.toNumber(),
+    unitCost: can(who.role, 'stock.manage') ? toNumber(i.unitCost) : null,
+    cropId: i.cropId,
+    crop: i.crop?.name ?? null,
+    trackLots: i.trackLots,
+    notes: i.notes,
+    archived: i.archivedAt !== null,
+    used: i._count.movements > 0,
+    lots: i.lots.map((l) => ({
+      id: l.id,
+      code: l.code,
+      quantity: l.quantity.toNumber(),
+      expiresAt: isoDate(l.expiresAt),
+    })),
+  });
+
+export const movementInclude = {
+  item: { select: { name: true, unit: true } },
+  lot: { select: { code: true } },
+  sourceActivity: { select: { plot: { select: { name: true } } } },
+  orderLine: { select: { order: { select: { customer: { select: { name: true } } } } } },
+  reversedBy: { select: { id: true } },
+  createdBy: { select: { name: true } },
+} satisfies Prisma.StockMovementInclude;
+
+export const movementView =
+  (who: { role: Role }) =>
+  (m: Prisma.StockMovementGetPayload<{ include: typeof movementInclude }>): MovementView => {
+    const delta = m.delta.toNumber();
+    const reversal = m.reversesId !== null;
+    const reversed = m.reversedBy !== null;
+    return {
+      id: m.id,
+      date: isoDate(m.performedAt) as string,
+      kind: m.kind as MovementKind,
+      itemId: m.itemId,
+      item: m.item.name,
+      unit: m.item.unit,
+      lotId: m.lotId,
+      lot: m.lot?.code ?? null,
+      delta,
+      reason: m.reason,
+      plotName: m.sourceActivity?.plot.name ?? null,
+      customer: can(who.role, 'sales.view') ? (m.orderLine?.order.customer.name ?? null) : null,
+      author: m.createdBy?.name ?? null,
+      reversal,
+      reversed,
+      // Los insumos se corrigen en su labor y las ventas en su pedido.
+      reversible:
+        can(who.role, 'stock.manage') &&
+        !reversal &&
+        !reversed &&
+        !m.orderLineId &&
+        !(m.sourceActivityId && delta < 0),
+    };
+  };
+
+export const lotInclude = {
+  item: { select: { name: true, unit: true } },
+  movements: {
+    where: { ...live, kind: 'entrada' },
+    include: {
+      sourceActivity: {
+        include: {
+          plot: { select: { name: true } },
+          planting: { select: { crop: { select: { name: true } } } },
+        },
+      },
+    },
+    orderBy: [{ performedAt: 'asc' }, { createdAt: 'asc' }],
+  },
+} satisfies Prisma.LotInclude;
+
+export const lotView = (l: Prisma.LotGetPayload<{ include: typeof lotInclude }>): LotView => {
+  const harvests = new Map(
+    l.movements.flatMap((m) => (m.sourceActivity ? [[m.sourceActivity.id, m.sourceActivity] as const] : [])),
+  );
+  return {
+    id: l.id,
+    code: l.code,
+    itemId: l.itemId,
+    item: l.item.name,
+    unit: l.item.unit,
+    quantity: l.quantity.toNumber(),
+    entered: sum(l.movements),
+    expiresAt: isoDate(l.expiresAt),
+    notes: l.notes,
+    createdAt: isoDate(l.createdAt) as string,
+    origins: [...harvests.values()].map((a) => ({
+      activityId: a.id,
+      plotId: a.plotId,
+      plotName: a.plot.name,
+      crop: a.planting?.crop.name ?? null,
+      date: isoDate(a.performedAt) as string,
+    })),
+  };
+};

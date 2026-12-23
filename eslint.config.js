@@ -12,6 +12,7 @@ export default ts.config(
       'apps/web/public/**',
       'privado/**',
       '.venv/**',
+      '.claude/worktrees/**',
       '**/test-results/**',
     ],
   },

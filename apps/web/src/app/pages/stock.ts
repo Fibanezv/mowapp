@@ -1,0 +1,159 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { isLow, ITEM_CATEGORIES, ITEM_CATEGORY_LABELS, type ItemView } from '@mowapp/shared';
+import { quantity } from '../core/format';
+import { live, Records } from '../core/records';
+import { Session } from '../core/session';
+import { Icon } from '../ui/icon';
+import { State } from '../ui/state';
+import { STOCK_TABS, Tabs } from '../ui/tabs';
+import { Editors } from './editors';
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+@Component({
+  selector: 'mw-stock-page',
+  imports: [Icon, RouterLink, State, Tabs],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
+      <h1 class="title text-2xl">Almacén</h1>
+      @if (canEdit()) {
+        <div class="flex flex-wrap gap-2">
+          @if (list.hasValue() && list.value().length) {
+            <button class="btn btn-quiet" (click)="editors.movement()">Anotar movimiento</button>
+          }
+          <button class="btn btn-primary" (click)="editors.item()">
+            <mw-icon name="plus" />Nuevo artículo
+          </button>
+        </div>
+      }
+    </header>
+    <mw-tabs label="Almacén" [tabs]="tabs" />
+    <div class="mb-4 flex flex-wrap items-end gap-3">
+      <label class="basis-64"
+        ><span class="mb-1 block text-sm font-semibold">Buscar</span>
+        <input class="field" type="search" placeholder="Nombre o cultivo" (input)="search($event)" />
+      </label>
+      <div class="flex flex-wrap gap-1" role="group" aria-label="Mostrar">
+        @for (f of filters(); track f.id) {
+          <button
+            class="rounded-plot min-h-11 px-3 font-medium"
+            [class]="filter() === f.id ? 'bg-primary text-on-primary' : 'panel hover:bg-sunken'"
+            [attr.aria-pressed]="filter() === f.id"
+            (click)="filter.set(f.id)"
+          >
+            {{ f.label }}
+          </button>
+        }
+      </div>
+    </div>
+    <section class="panel max-w-5xl" aria-label="Artículos">
+      @if (list.status() === 'error') {
+        <mw-state
+          class="p-5"
+          kind="error"
+          title="No se ha podido cargar la lista"
+          action="Reintentar"
+          (act)="list.reload()"
+        />
+      } @else if (!list.hasValue()) {
+        <mw-state class="p-5" kind="loading" />
+      } @else {
+        <ul>
+          @for (i of rows(); track i.id) {
+            <li class="border-line flex items-center gap-3 border-b last:border-0">
+              <a
+                class="hover:bg-sunken flex min-h-16 min-w-0 flex-1 items-center gap-4 px-5 py-3 leading-snug"
+                [routerLink]="['/almacen/articulos', i.id]"
+              >
+                <span class="min-w-0 flex-1"
+                  ><span class="block font-medium break-words">{{ i.name }}</span
+                  ><span class="text-ink-2 text-sm">{{ detail(i) }}</span></span
+                >
+                <span class="text-right"
+                  ><span class="figure block text-lg whitespace-nowrap">{{
+                    quantity(i.quantity, i.unit)
+                  }}</span>
+                  @if (isLow(i)) {
+                    <span class="text-danger text-sm font-semibold">Bajo mínimo</span>
+                  }
+                </span>
+                <mw-icon class="text-ink-2" name="right" [size]="18" />
+              </a>
+              @if (archived() && canEdit()) {
+                <button
+                  class="btn btn-quiet mr-4"
+                  [attr.aria-label]="'Recuperar ' + i.name"
+                  (click)="restore(i)"
+                >
+                  Recuperar
+                </button>
+              }
+            </li>
+          } @empty {
+            <li class="p-5"><mw-state [title]="empty().title" [text]="empty().text" /></li>
+          }
+        </ul>
+      }
+    </section>
+    <button class="btn btn-quiet mt-4" (click)="archived.set(!archived())">
+      {{ archived() ? 'Volver a la lista' : 'Ver archivados' }}
+    </button>
+  `,
+})
+export class StockPage {
+  protected readonly editors = inject(Editors);
+  private readonly records = inject(Records);
+  private readonly session = inject(Session);
+  protected readonly tabs = STOCK_TABS;
+  protected readonly quantity = quantity;
+  protected readonly isLow = isLow;
+  protected readonly archived = signal(false);
+  protected readonly q = signal('');
+  protected readonly filter = signal('');
+  protected readonly canEdit = computed(() => this.session.can('stock.manage'));
+  protected readonly list = live<ItemView[]>(() => `/api/v1/items?archived=${this.archived()}`);
+
+  private readonly low = computed(() => (this.list.hasValue() ? this.list.value().filter(isLow).length : 0));
+  protected readonly filters = computed(() => [
+    { id: '', label: 'Todo' },
+    ...ITEM_CATEGORIES.map((id) => ({ id: id as string, label: ITEM_CATEGORY_LABELS[id] })),
+    ...(this.low() || this.filter() === 'low' ? [{ id: 'low', label: `Bajo mínimo (${this.low()})` }] : []),
+  ]);
+  protected readonly rows = computed(() => {
+    const words = plain(this.q()).split(/\s+/).filter(Boolean);
+    const filter = this.filter();
+    return (this.list.hasValue() ? this.list.value() : []).filter(
+      (i) =>
+        (!filter || (filter === 'low' ? isLow(i) : i.category === filter)) &&
+        words.every((w) => plain(`${i.name} ${i.crop ?? ''}`).includes(w)),
+    );
+  });
+  protected readonly empty = computed(() => {
+    if (this.q() || this.filter())
+      return { title: 'Nada con estos filtros', text: 'Prueba con otra palabra o quita algún filtro.' };
+    if (this.archived()) return { title: 'No hay nada archivado', text: '' };
+    return {
+      title: 'Todavía no hay artículos',
+      text: 'Añade lo que guardas: abonos, gasóleo, cajas o lo que cosechas.',
+    };
+  });
+
+  protected search(event: Event) {
+    this.q.set((event.target as HTMLInputElement).value);
+  }
+  protected restore(i: ItemView) {
+    return this.records.run('POST', `/items/${i.id}/restore`, `Recuperado: ${i.name}`);
+  }
+  protected detail(i: ItemView) {
+    const lots = i.lots.length === 1 ? '1 lote' : `${i.lots.length} lotes`;
+    return [
+      ITEM_CATEGORY_LABELS[i.category],
+      i.min && `mínimo ${quantity(i.min, i.unit)}`,
+      i.trackLots && i.lots.length && lots,
+    ]
+      .filter(Boolean)
+      .join(', ');
+  }
+}

@@ -24,9 +24,9 @@ const EMPTY = { name: '', taxId: '', address: '', phone: '', areaUnit: 'ha' };
   host: { class: 'block max-w-2xl' },
   template: `
     <a
-      routerLink="/cuenta"
+      routerLink="/mas"
       class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium md:hidden"
-      ><mw-icon name="left" [size]="18" />Mi cuenta</a
+      ><mw-icon name="left" [size]="18" />Más</a
     >
     <h1 class="title mb-5 text-2xl">Empresa</h1>
     <section class="panel p-5" aria-label="Datos de la empresa">

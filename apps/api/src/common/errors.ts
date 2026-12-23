@@ -65,3 +65,8 @@ export const nameTaken: (error: unknown) => never = taken(
   'name',
   'Ya hay otro con ese nombre',
 );
+export const codeTaken: (error: unknown) => never = taken(
+  'codigo_en_uso',
+  'code',
+  'Este artículo ya tiene un lote con ese código',
+);

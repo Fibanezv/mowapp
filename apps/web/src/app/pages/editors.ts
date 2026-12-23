@@ -17,6 +17,20 @@ import {
   type FarmInput,
   farmInput,
   type FarmView,
+  ITEM_CATEGORIES,
+  ITEM_CATEGORY_LABELS,
+  type ItemInput,
+  itemInput,
+  type ItemView,
+  type LotInput,
+  lotInput,
+  type LotView,
+  MOVEMENT_KINDS,
+  MOVEMENT_LABELS,
+  type MovementInput,
+  movementInput,
+  type MovementKind,
+  optionalNumber,
   type PersonView,
   PLANTING_LABELS,
   PLANTING_STATUSES,
@@ -28,13 +42,14 @@ import {
   PRIORITY_LABELS,
   REPEAT_LABELS,
   REPEATS,
+  sameUnit,
   type TaskInput,
   taskInput,
   type TaskView,
 } from '@mowapp/shared';
 import { firstValueFrom } from 'rxjs';
 import { Farm } from '../core/farm';
-import { fieldNumber, todayIso } from '../core/format';
+import { expiry, fieldNumber, quantity, todayIso } from '../core/format';
 import { Records } from '../core/records';
 import { Session } from '../core/session';
 import { apiMessage } from '../ui/form';
@@ -50,6 +65,61 @@ const none = (label: string) => ({ value: '', label });
 const UNITS = ['kg', 't', 'l', 'cajas', 'sacos', 'unidades'];
 const QUALITIES = ['Extra', 'Primera', 'Segunda', 'Destrío'];
 const DESTINATIONS = ['Almacén', 'Cooperativa', 'Venta directa', 'Consumo propio'];
+
+const REASONS: Record<MovementKind, string[]> = {
+  entrada: ['Compra', 'Existencias iniciales', 'Devolución'],
+  salida: ['Consumo', 'Venta', 'Merma', 'Caducado'],
+  ajuste: ['Recuento', 'Rotura', 'Pérdida'],
+};
+
+const add = (a: number, b: number) => +(a + b).toFixed(3);
+const wholeHarvest = optionalNumber(100_000_000);
+/** Lo que falta por guardar de una cosecha, según la cantidad escrita. */
+const remaining = (written: unknown, stored: number) => {
+  const total = wholeHarvest.safeParse(written).data ?? null;
+  return total === null ? null : Math.max(0, add(total, -stored));
+};
+
+type Lots = ItemView['lots'];
+const lotOptions = (lots: Lots, unit: string) => [
+  none('Elige el lote'),
+  ...lots.map((l) => ({
+    value: l.id,
+    label: [l.code, quantity(l.quantity, unit), l.expiresAt && expiry(l.expiresAt).text.toLowerCase()]
+      .filter(Boolean)
+      .join(', '),
+  })),
+];
+/** Código que se propone para un lote nuevo: la fecha y, si ya hay uno ese día, un número. */
+const newLotCode = (lots: Lots, date: string) => {
+  const base = date.slice(2).replaceAll('-', '');
+  let code = base;
+  for (let n = 2; lots.some((l) => l.code === code); n++) code = `${base}-${n}`;
+  return code;
+};
+
+/* Los insumos de una labor son filas de campos: `inputs.0.itemId`, `inputs.0.lotId`… Siempre hay una vacía al final. */
+interface Line {
+  itemId: string;
+  lotId: string;
+  quantity: string;
+}
+const linesOf = (v: Values): Line[] => {
+  const list: Line[] = [];
+  for (let i = 0; `inputs.${i}.itemId` in v; i++) {
+    const read = (key: string) => String(v[`inputs.${i}.${key}`] ?? '');
+    if (read('itemId'))
+      list.push({ itemId: read('itemId'), lotId: read('lotId'), quantity: read('quantity') });
+  }
+  return list;
+};
+const withLines = (v: Values, lines: Line[]): Values => {
+  const next = Object.fromEntries(Object.entries(v).filter(([key]) => !key.startsWith('inputs.')));
+  [...lines, { itemId: '', lotId: '', quantity: '' }].forEach((line, i) => {
+    for (const [key, value] of Object.entries(line)) next[`inputs.${i}.${key}`] = value;
+  });
+  return next;
+};
 
 /** Abre los formularios de alta y edición desde cualquier pantalla. */
 @Injectable({ providedIn: 'root' })
@@ -287,7 +357,12 @@ export class Editors {
 
   activity(row?: ActivityView, defaults: Values = {}) {
     return this.open<ActivityInput>(async () => {
-      const plantings = await this.records.get<PlantingView[]>('/plantings');
+      const [plantings, items] = await Promise.all([
+        this.records.get<PlantingView[]>('/plantings'),
+        this.records.get<ItemView[]>('/items'),
+      ]);
+      const products = this.products(items, row);
+      const stored = row?.stored ?? 0;
       const inPlot = (plotId: unknown) =>
         plantings.filter(
           (p) => p.plotId === plotId && !p.locked && (p.status === 'active' || p.id === row?.plantingId),
@@ -318,8 +393,55 @@ export class Editors {
           ...defaults,
           plotId,
           plantingId: row ? (row.plantingId ?? '') : guess(plotId),
+          ...withLines(
+            {},
+            (row?.inputs ?? []).map((l) => ({
+              itemId: l.itemId,
+              lotId: l.lotId ?? '',
+              quantity: fieldNumber(l.quantity),
+            })),
+          ),
+          store: false,
+          'entry.itemId': '',
+          'entry.quantity': '',
+          'entry.lotCode': '',
+          'entry.expiresAt': '',
         },
-        change: (key, v) => (key === 'plotId' ? { ...v, plantingId: guess(v['plotId']) } : v),
+        change: (key, v) => {
+          if (key === 'plotId') return { ...v, plantingId: guess(v['plotId']) };
+          const line = /^inputs\.(\d+)\.itemId$/.exec(key);
+          if (line) {
+            const lots = products.get(String(v[key]))?.lots ?? [];
+            const lotId = lots.length === 1 ? lots[0]!.id : '';
+            return withLines(v, linesOf({ ...v, [`inputs.${line[1]}.lotId`]: lotId }));
+          }
+          if (key === 'store' && v['store']) {
+            const crop = plantings.find((p) => p.id === v['plantingId'])?.cropId;
+            const fits = items.filter((i) => !v['unit'] || sameUnit(i.unit, String(v['unit'])));
+            const item = fits.find((i) => crop && i.cropId === crop);
+            return this.entryItem({ ...v, 'entry.itemId': item?.id ?? '' }, item);
+          }
+          if (key === 'entry.itemId')
+            return this.entryItem(
+              v,
+              items.find((i) => i.id === v[key]),
+            );
+          return v;
+        },
+        input: (v) => ({
+          ...v,
+          // Lo que no es de este tipo de labor puede haberse quedado a medias.
+          inputs: ACTIVITY_FIELDS[v['kind'] as ActivityKind].includes('inputs') ? linesOf(v) : [],
+          entry:
+            v['store'] && v['kind'] === 'cosecha'
+              ? {
+                  itemId: v['entry.itemId'],
+                  quantity: v['entry.quantity'] || remaining(v['quantity'], stored),
+                  lotCode: v['entry.lotCode'],
+                  expiresAt: v['entry.expiresAt'],
+                }
+              : null,
+        }),
         fields: (v) => {
           const kind = v['kind'] as ActivityKind;
           const extra = ACTIVITY_FIELDS[kind];
@@ -348,7 +470,9 @@ export class Editors {
           ];
           if (extra.includes('water'))
             list.push({ key: 'cubicMeters', label: 'Agua (m³)', type: 'decimal', half: true });
-          if (extra.includes('quantity'))
+          const used = linesOf(v);
+          if (extra.includes('inputs')) list.push(...this.inputFields(used, products, kind));
+          if (extra.includes('quantity') && !(extra.includes('inputs') && used.length))
             list.push(
               { key: 'quantity', label: 'Cantidad', type: 'decimal', half: true },
               { key: 'unit', label: 'Unidad', half: true, suggestions: UNITS },
@@ -358,12 +482,17 @@ export class Editors {
               { key: 'quality', label: 'Calidad', half: true, suggestions: QUALITIES },
               { key: 'destination', label: 'Destino', half: true, suggestions: DESTINATIONS },
             );
+          if (extra.includes('harvest')) list.push(...this.entryFields(v, items, stored));
           list.push({ key: 'hours', label: 'Horas', type: 'decimal', half: true, hint: 'De cada persona.' });
           if (!extra.includes('water'))
             list.push({ key: 'people', label: 'Personas', type: 'decimal', half: true });
           return [
             ...list,
-            { key: 'notes', label: kind === 'insumo' ? 'Producto y notas' : 'Notas', type: 'area' },
+            {
+              key: 'notes',
+              label: kind === 'insumo' && !used.length ? 'Producto y notas' : 'Notas',
+              type: 'area',
+            },
           ];
         },
         schema: activityInput,
@@ -371,6 +500,280 @@ export class Editors {
         ...this.remover('/activities', row, 'esta labor'),
       };
     });
+  }
+
+  /** Productos que se pueden elegir: los del almacén y los que ya tenía la labor, aunque se hayan agotado. */
+  private products(items: ItemView[], row?: ActivityView) {
+    const rank = { insumo: 0, material: 1, cosecha: 2 };
+    const sorted = [...items].sort((a, b) => rank[a.category] - rank[b.category]);
+    const all = new Map(
+      sorted.map((i) => [
+        i.id,
+        { name: i.name, unit: i.unit, trackLots: i.trackLots, left: i.quantity, lots: i.lots },
+      ]),
+    );
+    for (const l of row?.inputs ?? []) {
+      const item = all.get(l.itemId) ?? {
+        name: `${l.item} (archivado)`,
+        unit: l.unit,
+        trackLots: !!l.lotId,
+        left: 0,
+        lots: [],
+      };
+      // Lo que ya gastó esta labor vuelve a estar disponible al corregirla.
+      const lots = item.lots.map((x) =>
+        x.id === l.lotId ? { ...x, quantity: add(x.quantity, l.quantity) } : x,
+      );
+      if (l.lotId && !lots.some((x) => x.id === l.lotId))
+        lots.push({ id: l.lotId, code: l.lot ?? '', quantity: l.quantity, expiresAt: null });
+      all.set(l.itemId, { ...item, lots, left: add(item.left, l.quantity) });
+    }
+    return all;
+  }
+  private inputFields(
+    used: Line[],
+    products: ReturnType<Editors['products']>,
+    kind: ActivityKind,
+  ): FieldDef[] {
+    if (!products.size) return [];
+    const choices = [...products].map(([value, p]) => ({ value, label: p.name }));
+    const list = used.flatMap((line, i): FieldDef[] => {
+      const product = products.get(line.itemId)!;
+      const n = i ? ` ${i + 1}` : '';
+      const lot = product.lots.find((l) => l.id === line.lotId);
+      return [
+        {
+          key: `inputs.${i}.itemId`,
+          label: `Producto${n}`,
+          half: true,
+          options: [none('Quitar de la lista'), ...choices],
+        },
+        {
+          key: `inputs.${i}.quantity`,
+          label: `Cantidad${n} (${product.unit})`,
+          type: 'decimal',
+          half: true,
+          hint: `Hay ${quantity(product.trackLots && lot ? lot.quantity : product.left, product.unit)}.`,
+        },
+        ...(product.trackLots
+          ? [{ key: `inputs.${i}.lotId`, label: `Lote${n}`, options: lotOptions(product.lots, product.unit) }]
+          : []),
+      ];
+    });
+    return [
+      ...list,
+      {
+        key: `inputs.${used.length}.itemId`,
+        label: used.length ? 'Otro producto' : 'Producto del almacén',
+        options: [none(kind === 'insumo' && !used.length ? 'No está en el almacén' : 'Ninguno'), ...choices],
+        hint: used.length ? '' : 'Al guardar se descuenta de las existencias.',
+      },
+    ];
+  }
+
+  /** Al elegir artículo se propone un lote y, si falta, la unidad de la cosecha. */
+  private entryItem(v: Values, item?: ItemView): Values {
+    return {
+      ...v,
+      unit: v['unit'] || (item?.unit ?? ''),
+      destination: v['destination'] || 'Almacén',
+      'entry.lotCode': item?.trackLots ? newLotCode(item.lots, String(v['date'])) : '',
+    };
+  }
+  private entryFields(v: Values, items: ItemView[], stored: number): FieldDef[] {
+    const unit = String(v['unit'] ?? '');
+    const inside = stored ? `Ya han entrado ${quantity(stored, unit)}. ` : '';
+    if (!items.length || (stored && !(remaining(v['quantity'], stored) ?? 0))) return [];
+    const list: FieldDef[] = [
+      {
+        key: 'store',
+        label: stored ? 'Guardar más en el almacén' : 'Guardar en el almacén',
+        type: 'check',
+        hint: `${inside}Suma la cosecha a las existencias.`,
+      },
+    ];
+    if (!v['store']) return list;
+    const fits = items.filter((i) => !unit || sameUnit(i.unit, unit) || i.id === v['entry.itemId']);
+    list.push(
+      {
+        key: 'entry.itemId',
+        label: 'Artículo',
+        half: true,
+        options: [
+          none('Elige un artículo'),
+          ...fits.map((i) => ({ value: i.id, label: `${i.name} (${i.unit})` })),
+        ],
+        hint: fits.length ? '' : `No hay artículos en ${unit}. Se crean en Almacén.`,
+      },
+      {
+        key: 'entry.quantity',
+        label: 'Cuánto se guarda',
+        type: 'decimal',
+        half: true,
+        hint: stored ? 'Vacío: todo lo que falta.' : 'Vacío: toda la cosecha.',
+      },
+    );
+    if (items.find((i) => i.id === v['entry.itemId'])?.trackLots)
+      list.push(
+        { key: 'entry.lotCode', label: 'Lote', half: true, hint: 'Si ya existe, se suma a ese lote.' },
+        { key: 'entry.expiresAt', label: 'Caduca el', type: 'date', half: true, hint: 'Opcional.' },
+      );
+    return list;
+  }
+
+  item(row?: ItemView) {
+    return this.open<ItemInput>(async () => {
+      const crops = await this.records.get<CropView[]>('/crops');
+      const cropOptions = named(crops);
+      if (row?.cropId && !crops.some((c) => c.id === row.cropId))
+        cropOptions.push({ value: row.cropId, label: `${row.crop} (archivado)` });
+      return {
+        title: row ? 'Editar artículo' : 'Nuevo artículo',
+        values: {
+          name: row?.name ?? '',
+          category: row?.category ?? 'insumo',
+          unit: row?.unit ?? '',
+          min: row?.min ? fieldNumber(row.min) : '',
+          unitCost: fieldNumber(row?.unitCost ?? null),
+          cropId: row?.cropId ?? '',
+          trackLots: row?.trackLots ?? false,
+          notes: row?.notes ?? '',
+        },
+        fields: (v) => {
+          const list: FieldDef[] = [
+            { key: 'name', label: 'Nombre' },
+            {
+              key: 'category',
+              label: 'Categoría',
+              half: true,
+              options: options(ITEM_CATEGORIES, ITEM_CATEGORY_LABELS),
+            },
+            {
+              key: 'unit',
+              label: 'Unidad',
+              half: true,
+              suggestions: UNITS,
+              hint: row?.used ? 'Ya tiene movimientos: no se puede cambiar.' : 'En la que lo cuentas: kg, l…',
+            },
+            {
+              key: 'min',
+              label: 'Avisar si baja de',
+              type: 'decimal',
+              half: true,
+              hint: 'Vacío: sin aviso.',
+            },
+            { key: 'unitCost', label: 'Coste por unidad (€)', type: 'decimal', half: true },
+          ];
+          if (v['category'] === 'cosecha' || v['cropId'])
+            list.push({
+              key: 'cropId',
+              label: 'Cultivo',
+              options: [none('Ninguno'), ...cropOptions],
+              hint: 'Se propondrá este artículo al guardar una cosecha de ese cultivo.',
+            });
+          if (!row?.used)
+            list.push({
+              key: 'trackLots',
+              label: 'Llevar por lotes',
+              type: 'check',
+              hint: 'Cada entrada lleva un código, para saber de dónde viene y cuándo caduca.',
+            });
+          return [...list, { key: 'notes', label: 'Notas', type: 'area' }];
+        },
+        schema: itemInput,
+        save: (data: ItemInput) => this.store('/items', row?.id, data),
+        ...(!row?.used && this.remover('/items', row, `el artículo ${row?.name}`)),
+      };
+    });
+  }
+
+  movement(fixed?: ItemView, kind: MovementKind = 'entrada') {
+    return this.open<MovementInput>(async () => {
+      const items = fixed ? [fixed] : await this.records.get<ItemView[]>('/items');
+      const chosen = (v: Values) => items.find((i) => i.id === v['itemId']);
+      /** Propone el lote: uno nuevo si entra producto, el único que haya si sale. */
+      const suggest = (v: Values): Values => {
+        const lots = chosen(v)?.trackLots ? chosen(v)!.lots : [];
+        return {
+          ...v,
+          lotId: lots.length === 1 ? lots[0]!.id : '',
+          lotCode: chosen(v)?.trackLots ? newLotCode(lots, String(v['date'])) : '',
+        };
+      };
+      const titles = { entrada: 'Entrada', salida: 'Salida', ajuste: 'Corregir existencias' };
+      return {
+        title: fixed ? `${titles[kind]}: ${fixed.name}` : 'Anotar movimiento',
+        values: suggest({
+          itemId: fixed?.id ?? '',
+          kind,
+          quantity: '',
+          date: todayIso(),
+          reason: '',
+          expiresAt: '',
+        }),
+        change: (key, v) => (key === 'itemId' ? suggest(v) : v),
+        fields: (v) => {
+          const item = chosen(v);
+          const now = v['kind'] as MovementKind;
+          const unit = item ? ` (${item.unit})` : '';
+          const lot = item?.lots.find((l) => l.id === v['lotId']);
+          const left = lot?.quantity ?? item?.quantity ?? 0;
+          const list: FieldDef[] = [];
+          if (!fixed)
+            list.push(
+              {
+                key: 'kind',
+                label: 'Tipo',
+                half: true,
+                options: options(MOVEMENT_KINDS, MOVEMENT_LABELS),
+              },
+              {
+                key: 'itemId',
+                label: 'Artículo',
+                half: true,
+                options: [none('Elige un artículo'), ...named(items)],
+              },
+            );
+          if (item?.trackLots && now !== 'entrada')
+            list.push({ key: 'lotId', label: 'Lote', options: lotOptions(item.lots, item.unit) });
+          list.push(
+            {
+              key: 'quantity',
+              label: now === 'ajuste' ? `Cantidad que hay de verdad${unit}` : `Cantidad${unit}`,
+              type: 'decimal',
+              half: true,
+              hint:
+                item && (now !== 'entrada' || !item.trackLots)
+                  ? `${now === 'ajuste' ? 'Ahora constan' : 'Hay'} ${quantity(left, item.unit)}.`
+                  : '',
+            },
+            { key: 'date', label: 'Fecha', type: 'date', half: true },
+          );
+          if (item?.trackLots && now === 'entrada')
+            list.push(
+              { key: 'lotCode', label: 'Lote', half: true, hint: 'Si ya existe, se suma a ese lote.' },
+              { key: 'expiresAt', label: 'Caduca el', type: 'date', half: true, hint: 'Opcional.' },
+            );
+          return [...list, { key: 'reason', label: 'Motivo', suggestions: REASONS[now] }];
+        },
+        schema: movementInput,
+        save: (data: MovementInput) => this.store('/movements', undefined, data),
+      };
+    });
+  }
+
+  lot(row: LotView) {
+    return this.open<LotInput>(() => ({
+      title: `Editar lote de ${row.item}`,
+      values: { code: row.code, expiresAt: row.expiresAt ?? '', notes: row.notes ?? '' },
+      fields: () => [
+        { key: 'code', label: 'Código', half: true },
+        { key: 'expiresAt', label: 'Caduca el', type: 'date', half: true },
+        { key: 'notes', label: 'Notas', type: 'area' },
+      ],
+      schema: lotInput,
+      save: (data) => this.store('/lots', row.id, data),
+    }));
   }
 
   openTask(task: TaskView) {

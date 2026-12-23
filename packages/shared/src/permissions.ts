@@ -14,6 +14,8 @@ export const PERMISSIONS = {
   'activities.register': ['owner', 'manager', 'worker'],
   /** Corregir y borrar las de cualquiera. */
   'activities.manage': ['owner', 'manager'],
+  /** Artículos, lotes y movimientos a mano. Los insumos y la cosecha van con el permiso de la labor. */
+  'stock.manage': ['owner', 'manager'],
 } as const satisfies Record<string, readonly Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
 

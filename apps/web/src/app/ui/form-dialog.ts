@@ -103,7 +103,9 @@ export class FormDialog {
   /** También los errores de datos que no tienen un campo a la vista. */
   protected readonly problem = computed(() => {
     const keys = this.fields().map((f) => f.key);
-    const loose = Object.entries(this.form.errors()).find(([key]) => !keys.includes(key));
+    const loose = Object.entries(this.form.errors()).find(
+      ([key]) => !keys.some((k) => key === k || key.startsWith(`${k}.`)),
+    );
     return this.form.problem() || loose?.[1] || '';
   });
 

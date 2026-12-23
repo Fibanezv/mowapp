@@ -20,7 +20,7 @@ import { State } from '../ui/state';
 import { FIELD_TABS, Tabs } from '../ui/tabs';
 import { HoursWidget, IrrigationWidget } from '../widgets/charts';
 import { FarmPlan } from '../widgets/farm-plan';
-import { amount } from './activity-text';
+import { amount, summary } from './activity-text';
 import { Editors } from './editors';
 
 @Component({
@@ -201,7 +201,8 @@ import { Editors } from './editors';
                   <li class="border-line grid grid-cols-[6.5rem_1fr_auto] gap-3 border-t py-2 text-sm">
                     <span class="text-ink-2 tabular-nums">{{ longDate(a.date) }}</span>
                     <span
-                      ><span class="font-medium">{{ labels[a.kind] }}.</span> {{ a.notes }}</span
+                      ><span class="font-medium">{{ labels[a.kind] }}.</span>
+                      {{ a.notes || a.inputs.length ? summary(a) : '' }}</span
                     >
                     <span class="tabular-nums">{{ amount(a) }}</span>
                   </li>
@@ -251,6 +252,7 @@ export class PlotsPage {
   protected readonly longDate = longDate;
   protected readonly num = num;
   protected readonly amount = amount;
+  protected readonly summary = summary;
   protected readonly showArchived = signal(false);
   protected readonly canEdit = computed(() => this.session.can('field.edit'));
 

@@ -43,7 +43,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_HELP: Record<Role, string> = {
   owner: 'Puede hacer todo, también gestionar el equipo y los datos de la empresa.',
   manager: 'Planifica el trabajo y lleva el almacén y las ventas.',
-  worker: 'Ve la finca y completa tareas. No ve las ventas.',
+  worker: 'Completa tareas y anota labores, con lo que gastan del almacén. No ve las ventas.',
   sales: 'Lleva clientes, pedidos y cobros.',
   viewer: 'Consulta la finca sin cambiar nada. No ve las ventas.',
 };
@@ -70,4 +70,20 @@ export const PLANTING_LABELS: Record<PlantingStatus, string> = {
   planned: 'Previsto',
   active: 'En curso',
   finished: 'Terminado',
+};
+
+export const ITEM_CATEGORIES = ['insumo', 'cosecha', 'material'] as const;
+export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
+export const ITEM_CATEGORY_LABELS: Record<ItemCategory, string> = {
+  insumo: 'Insumo',
+  cosecha: 'Cosecha',
+  material: 'Material',
+};
+
+export const MOVEMENT_KINDS = ['entrada', 'salida', 'ajuste'] as const;
+export type MovementKind = (typeof MOVEMENT_KINDS)[number];
+export const MOVEMENT_LABELS: Record<MovementKind, string> = {
+  entrada: 'Entrada',
+  salida: 'Salida',
+  ajuste: 'Ajuste',
 };

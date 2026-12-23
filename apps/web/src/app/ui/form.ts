@@ -28,8 +28,10 @@ export class Form<T> {
 
   constructor(private readonly schema: Schema<T>) {}
 
+  /** También los de dentro de una lista: el error de `ring.3` sale en `ring`. */
   error(field: string) {
-    return this.errors()[field] ?? '';
+    const errors = this.errors();
+    return errors[field] ?? Object.entries(errors).find(([key]) => key.startsWith(`${field}.`))?.[1] ?? '';
   }
 
   /** Devuelve `true` si se ha guardado. */
@@ -42,7 +44,7 @@ export class Form<T> {
     const parsed = this.schema.safeParse(values);
     if (!parsed.success) {
       const errors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) errors[String(issue.path[0])] ??= issue.message;
+      for (const issue of parsed.error.issues) errors[issue.path.join('.')] ??= issue.message;
       this.fail(form, errors);
       return false;
     }

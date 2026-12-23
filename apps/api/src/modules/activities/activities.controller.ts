@@ -24,15 +24,17 @@ import {
   type Page,
   type PeriodQuery,
   periodQuery,
+  sameUnit,
 } from '@mowapp/shared';
 import { Allow, Anyone, type Identity, OrgId, Who } from '../../common/access.js';
 import { Audit } from '../../common/audit.js';
 import { fieldError } from '../../common/errors.js';
-import { activityInclude, activityView, toNumber } from '../../common/mappers.js';
+import { activityInclude, activityView, live, toNumber } from '../../common/mappers.js';
 import { inUse, mustExist, openCampaign, pickPlot } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
-import type { Activity, Prisma } from '../../generated/prisma/client.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { amount, settleInputs, storedFrom, storeHarvest } from '../stock/ledger.js';
 import { lockTask, setStatus } from '../tasks/progress.js';
 
 const between = ({ from, to }: PeriodQuery) =>
@@ -63,6 +65,7 @@ export class ActivitiesController {
         OR: [
           { notes: { contains: q } },
           { plot: { name: { contains: q } } },
+          { movements: { some: { item: { name: { contains: q } }, ...live } } },
           { planting: { crop: { name: { contains: q } } } },
         ],
       }),
@@ -133,10 +136,10 @@ export class ActivitiesController {
         await setStatus(tx, organizationId, taskId, 'done');
       }
       const data = await this.columns(tx, organizationId, input);
-      return tx.activity.create({
+      const { id } = await tx.activity.create({
         data: { ...data, organizationId, taskId, createdById: userId },
-        include: activityInclude,
       });
+      return this.stock(tx, who, id, input);
     });
     return activityView(who)(row);
   }
@@ -151,14 +154,24 @@ export class ActivitiesController {
     const row = await this.audit.run(who, 'activity.update', id, async (tx) => {
       const before = await this.editable(tx, who, id);
       const data = await this.columns(tx, who.organizationId, input, before);
-      const same =
-        data.kind === before.kind &&
-        data.plotId === before.plotId &&
-        data.quantity === toNumber(before.quantity) &&
-        data.quantityUnit === before.quantityUnit;
-      if (!same && (await tx.stockMovement.count({ where: { sourceActivityId: id } })))
-        throw inUse('Esta cosecha ya entró en el almacén: no se puede cambiar su parcela ni su cantidad');
-      return tx.activity.update({ where: { id }, data, include: activityInclude });
+      const stored = await storedFrom(tx, id);
+      if (stored) {
+        if (
+          data.kind !== before.kind ||
+          data.plotId !== before.plotId ||
+          !sameUnit(data.quantityUnit, before.quantityUnit)
+        )
+          throw inUse(
+            'Esta cosecha ya está en el almacén. Para cambiar el tipo, la parcela o la unidad, anula antes su entrada.',
+          );
+        if ((data.quantity ?? 0) < stored)
+          throw fieldError(
+            'quantity',
+            `Ya han entrado ${amount(stored, before.quantityUnit ?? '')} en el almacén`,
+          );
+      }
+      await tx.activity.update({ where: { id }, data });
+      return this.stock(tx, who, id, input);
     });
     return activityView(who)(row);
   }
@@ -169,14 +182,26 @@ export class ActivitiesController {
   async remove(@Who() who: Identity, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
     await this.audit.run(who, 'activity.delete', id, async (tx) => {
       await this.editable(tx, who, id);
-      if (await tx.stockMovement.count({ where: { sourceActivityId: id } }))
-        throw inUse('Esta cosecha ya entró en el almacén y no se puede borrar');
+      if (await storedFrom(tx, id))
+        throw inUse('Esta cosecha está en el almacén. Para borrarla, anula antes su entrada.');
+      const row = await tx.activity.findUniqueOrThrow({ where: { id }, include: { plot: true } });
+      await settleInputs(tx, who, row, []);
       await tx.activity.delete({ where: { id } });
     });
   }
 
+  /** Descuenta los insumos y, si es una cosecha, guarda lo que se haya indicado. */
+  private async stock(tx: Prisma.TransactionClient, who: Identity, id: string, input: ActivityInput) {
+    const row = await tx.activity.findUniqueOrThrow({ where: { id }, include: { plot: true } });
+    await settleInputs(tx, who, row, input.inputs);
+    if (input.entry) await storeHarvest(tx, who, row, input.entry);
+    return tx.activity.findUniqueOrThrow({ where: { id }, include: activityInclude });
+  }
+
+  /** Bloquea la labor: dos cambios a la vez no descuentan ni guardan dos veces lo mismo. */
   private async editable(tx: Prisma.TransactionClient, who: Identity, id: string) {
     const { organizationId } = who;
+    await tx.$queryRaw`SELECT id FROM activities WHERE id = ${id} AND organization_id = ${organizationId} FOR UPDATE`;
     const row = mustExist(
       await tx.activity.findFirst({ where: { id, organizationId }, include: { planting: true } }),
     );
@@ -190,7 +215,7 @@ export class ActivitiesController {
     tx: Prisma.TransactionClient,
     organizationId: string,
     input: ActivityInput,
-    before?: Activity,
+    before?: { plotId: string },
   ) {
     await pickPlot(tx, organizationId, input.plotId, before?.plotId);
     if (input.plantingId) {

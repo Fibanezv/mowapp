@@ -52,6 +52,10 @@ export async function tenant(db: PrismaService, roles: Role[] = ['owner']) {
     const users = (await db.membership.findMany({ where })).map((m) => m.userId);
     await db.auditEvent.deleteMany({ where });
     await db.loginSession.deleteMany({ where });
+    await db.stockMovement.deleteMany({ where: { ...where, reversesId: { not: null } } });
+    await db.stockMovement.deleteMany({ where });
+    await db.lot.deleteMany({ where });
+    await db.inventoryItem.deleteMany({ where });
     await db.activity.deleteMany({ where });
     await db.task.deleteMany({ where });
     await db.planting.deleteMany({ where });
@@ -116,5 +120,26 @@ export const samples = (plotId: string, cropId: string) => ({
     quality: '',
     destination: '',
     notes: 'Poda',
+    inputs: [] as { itemId: string; lotId: string; quantity: string }[],
+  },
+  item: {
+    name: 'Artículo',
+    category: 'insumo',
+    unit: 'kg',
+    min: '',
+    unitCost: '',
+    cropId: '',
+    trackLots: false,
+    notes: '',
+  },
+  movement: {
+    itemId: '',
+    kind: 'entrada',
+    quantity: '10',
+    date: '2026-01-12',
+    reason: '',
+    lotId: '',
+    lotCode: '',
+    expiresAt: '',
   },
 });

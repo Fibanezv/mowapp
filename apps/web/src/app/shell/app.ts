@@ -44,7 +44,9 @@ import { PaletteLauncher } from './palette';
                 routerLinkActive="on"
                 ariaCurrentWhenActive="page"
                 [routerLinkActiveOptions]="{ exact: l.path === '/' }"
-                [class]="l.wide ? 'hidden md:flex' : 'flex'"
+                [class]="
+                  l.only === 'wide' ? 'hidden md:flex' : l.only === 'narrow' ? 'flex md:hidden' : 'flex'
+                "
                 class="rounded-plot text-ink-2 hover:bg-sunken min-h-13 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base"
               >
                 <mw-icon [name]="l.icon" />{{ l.label }}
@@ -111,18 +113,22 @@ export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly palette = inject(PaletteLauncher);
   protected readonly session = inject(Session);
-  /** `wide`: solo en el menú lateral. En el móvil se llega desde «Mi cuenta». */
+  /** `wide`: solo en el menú lateral. En el móvil se llega desde «Más», que solo sale allí (`narrow`). */
   protected readonly links = computed(() => {
-    const links: { path: string; label: string; icon: IconName; wide?: boolean }[] = [
+    const links: { path: string; label: string; icon: IconName; only?: 'wide' | 'narrow' }[] = [
       { path: '/', label: 'Panel', icon: 'panel' },
       { path: '/hoy', label: 'Hoy', icon: 'today' },
-      { path: '/agenda', label: 'Agenda', icon: 'agenda' },
+      { path: '/agenda', label: 'Agenda', icon: 'agenda', only: 'wide' },
       { path: '/labores', label: 'Labores', icon: 'work' },
       { path: '/campo', label: 'Campo', icon: 'plots' },
+      { path: '/almacen', label: 'Almacén', icon: 'stock', only: 'wide' },
     ];
     if (this.session.can('team.manage'))
-      links.push({ path: '/equipo', label: 'Equipo', icon: 'team', wide: true });
-    links.push({ path: '/empresa', label: 'Empresa', icon: 'company', wide: true });
+      links.push({ path: '/equipo', label: 'Equipo', icon: 'team', only: 'wide' });
+    links.push(
+      { path: '/empresa', label: 'Empresa', icon: 'company', only: 'wide' },
+      { path: '/mas', label: 'Más', icon: 'more', only: 'narrow' },
+    );
     return links;
   });
 
