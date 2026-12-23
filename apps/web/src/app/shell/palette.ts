@@ -96,7 +96,7 @@ export class Palette {
       ...m.pages.map((p) => ({
         label: p.label,
         hint: m.label,
-        icon: m.icon,
+        icon: p.icon,
         run: () => this.router.navigate([p.path]),
       })),
     ]),

@@ -5,6 +5,9 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 const ICONS = {
   panel: 'M3 4l9-1v10l-9 2zM15 3l6 1v7l-6-1zM15 13l6 1v6l-6 1zM3 18l9-2v5l-9-1z',
   plots: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',
+  farm: 'M3 21V10l9-6 9 6v11zM8 21v-8h8v8M8 13l8 8M16 13l-8 8',
+  plot: 'M3.500 7.500L19 4l2 13.500L5 21zM8.500 6.500l2 13.300M14 5.200l2 13.300',
+  crop: 'M12 22V10M12 2a6.500 6.500 0 110 13 6.500 6.500 0 010-13zM12 13l3-3M12 11L9.500 8.500',
   work: 'M12 21v-9M12 12c0-4 3-7 8-7 0 5-3 7-8 7zM12 15c0-3-2-6-7-6 0 4 2 6 7 6z',
   system: 'M4 4h7v7H4zM17.5 4a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM4 20l3.5-7 3.5 7zM14 14h6v6h-6z',
   search: 'M11 4a7 7 0 110 14 7 7 0 010-14zM16 16l5 5',

@@ -9,27 +9,32 @@ export interface MenuPage {
   label: string;
   /** Nombre para el móvil, si el entero no cabe. */
   short?: string;
+  icon: IconName;
   needs?: Permission;
 }
 export interface MenuSection extends MenuPage {
-  icon: IconName;
   pages: MenuPage[];
 }
 
 /** Las secciones y lo que cuelga de cada una. De aquí salen el menú, la barra del móvil y el buscador. */
 const SECTIONS: MenuSection[] = [
   { path: '/', label: 'Dashboard', icon: 'panel', pages: [] },
-  { path: '/agenda', label: 'Agenda', icon: 'agenda', pages: [{ path: '/labores', label: 'Labores' }] },
+  {
+    path: '/agenda',
+    label: 'Agenda',
+    icon: 'agenda',
+    pages: [{ path: '/labores', label: 'Labores', icon: 'work' }],
+  },
   {
     // No tiene pantalla propia: abre las parcelas.
     path: '/campo',
     label: 'Campo',
     icon: 'plots',
     pages: [
-      { path: '/campo/fincas', label: 'Fincas' },
-      { path: '/campo/parcelas', label: 'Parcelas' },
-      { path: '/campo/cultivos', label: 'Cultivos' },
-      { path: '/campo/campanas', label: 'Campañas' },
+      { path: '/campo/fincas', label: 'Fincas', icon: 'farm' },
+      { path: '/campo/parcelas', label: 'Parcelas', icon: 'plot' },
+      { path: '/campo/cultivos', label: 'Cultivos', icon: 'crop' },
+      { path: '/campo/campanas', label: 'Campañas', icon: 'repeat' },
     ],
   },
   {
@@ -37,8 +42,8 @@ const SECTIONS: MenuSection[] = [
     label: 'Almacén',
     icon: 'stock',
     pages: [
-      { path: '/cosechas', label: 'Cosechas' },
-      { path: '/almacen/materiales', label: 'Materiales y herramientas', short: 'Materiales' },
+      { path: '/cosechas', label: 'Cosechas', icon: 'harvest' },
+      { path: '/almacen/materiales', label: 'Materiales y herramientas', icon: 'tool', short: 'Materiales' },
     ],
   },
   {
@@ -46,9 +51,9 @@ const SECTIONS: MenuSection[] = [
     label: 'Empresa',
     icon: 'company',
     pages: [
-      { path: '/costes', label: 'Costes', needs: 'costs.manage' },
-      { path: '/ventas', label: 'Ventas', needs: 'sales.view' },
-      { path: '/equipo', label: 'Equipo', needs: 'team.manage' },
+      { path: '/costes', label: 'Costes', icon: 'payments', needs: 'costs.manage' },
+      { path: '/ventas', label: 'Ventas', icon: 'sales', needs: 'sales.view' },
+      { path: '/equipo', label: 'Equipo', icon: 'team', needs: 'team.manage' },
     ],
   },
 ];

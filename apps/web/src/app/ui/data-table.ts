@@ -16,7 +16,8 @@ export interface Column<T> {
   selector: 'mw-table',
   imports: [Icon, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block' },
+  // Es tabla o fichas según el sitio que tiene, no según el ancho de la pantalla.
+  host: { class: '@container block' },
   template: `
     @if (failed()) {
       <mw-state
@@ -36,18 +37,18 @@ export interface Column<T> {
         text="Prueba con otra palabra o quita algún filtro."
       />
     } @else {
-      <table class="block w-full text-left lg:table" [class.opacity-60]="busy()" [attr.aria-busy]="busy()">
+      <table class="block w-full text-left @3xl:table" [class.opacity-60]="busy()" [attr.aria-busy]="busy()">
         <caption class="sr-only">
           {{
             caption()
           }}
         </caption>
-        <thead class="hidden lg:table-header-group">
+        <thead class="hidden @3xl:table-header-group">
           <tr class="border-line border-b">
             @for (c of columns(); track c.label) {
               <th
                 scope="col"
-                class="px-4 py-1 text-sm"
+                class="px-3 py-1 text-sm @5xl:px-4"
                 [class.text-right]="c.numeric"
                 [attr.aria-sort]="ariaSort(c)"
               >
@@ -68,26 +69,26 @@ export interface Column<T> {
             }
           </tr>
         </thead>
-        <tbody class="block lg:table-row-group">
+        <tbody class="block @3xl:table-row-group">
           @for (row of rows(); track $index) {
             <tr
-              class="border-line hover:bg-sunken grid grid-cols-2 gap-x-4 gap-y-1 border-b p-4 lg:table-row lg:p-0"
+              class="border-line hover:bg-sunken grid grid-cols-2 gap-x-4 gap-y-1 border-b p-4 @3xl:table-row @3xl:p-0"
             >
               @for (c of columns(); track c.label; let first = $first) {
                 <td
-                  class="lg:px-4 lg:py-3"
+                  class="@3xl:px-3 @5xl:px-4 @3xl:py-3"
                   [class.col-span-2]="first"
                   [class.font-medium]="first"
-                  [class.lg:text-right]="c.numeric"
+                  [class]="c.numeric ? '@3xl:text-right' : ''"
                   [class.tabular-nums]="c.numeric"
                   [class.whitespace-nowrap]="c.numeric || c.sort === 'date'"
                 >
                   @if (!first) {
-                    <span class="text-ink-2 block text-sm lg:hidden">{{ c.label }}</span>
+                    <span class="text-ink-2 block text-sm @3xl:hidden">{{ c.label }}</span>
                   }
                   @if (first && editable()?.(row)) {
                     <button
-                      class="min-h-11 text-left underline decoration-[var(--line)] decoration-2 underline-offset-4 hover:decoration-current lg:-my-2.5"
+                      class="min-h-11 text-left underline decoration-[var(--line)] decoration-2 underline-offset-4 hover:decoration-current @3xl:-my-2.5"
                       (click)="edit.emit(row)"
                     >
                       {{ c.text(row) }}<span class="sr-only">. {{ openLabel() }}</span>
