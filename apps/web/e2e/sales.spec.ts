@@ -172,7 +172,7 @@ test('de la parcela al cobro', async ({ page }) => {
   await expect(page).toHaveURL(/ventas\/pedidos/);
 
   // Y la venta sale en el resumen al elegir la campaña.
-  await page.goto('/ventas/resumen');
+  await page.goto('/ventas');
   await page.getByLabel('Periodo').selectOption({ label: campaign });
   await expect(page).toHaveURL(new RegExp(`from=${year - 1}-10-01&to=${year}-12-31`));
   const sales = page.locator('mw-tile').filter({ hasText: 'Cobrado' });
@@ -181,7 +181,7 @@ test('de la parcela al cobro', async ({ page }) => {
   await page.reload();
   await expect(sales).toContainText(`1 oct ${year - 1}`);
   await sales.getByRole('link', { name: 'Ventas' }).click();
-  await expect(page).toHaveURL(new RegExp(`/ventas\\?from=${year - 1}-10-01`));
+  await expect(page).toHaveURL(new RegExp(`/ventas/pedidos\\?from=${year - 1}-10-01`));
   await expect(page.locator('tbody')).toContainText(buyer);
 });
 
@@ -193,7 +193,7 @@ test('un borrador se confirma, se corrige, se anula y otro se elimina', async ({
   const dialog = page.getByRole('dialog');
   const alert = page.getByRole('alertdialog');
   const state = page.getByRole('region', { name: 'Situación' });
-  await page.goto(`/ventas?q=${number}&status=draft`);
+  await page.goto(`/ventas/pedidos?q=${number}&status=draft`);
   await page.getByRole('button', { name: new RegExp(`^${number}, ${customer.name}`) }).click();
   await expect(state).toContainText('Borrador');
   expect(await stock(page, item.id)).toEqual([10, 0]);
@@ -230,7 +230,7 @@ test('un borrador se confirma, se corrige, se anula y otro se elimina', async ({
   await page.goto(`/ventas/pedidos/${draft.id}`);
   await page.getByRole('button', { name: 'Eliminar' }).click();
   await alert.getByRole('button', { name: 'Eliminar' }).click();
-  await expect(page).toHaveURL(/ventas$/);
+  await expect(page).toHaveURL(/ventas\/pedidos$/);
 });
 
 test('con todo cobrado, una devolución deja dinero por devolver', async ({ page }) => {
@@ -272,7 +272,7 @@ test('lo pendiente de cobro lleva a sus pedidos', async ({ page }) => {
   await addOrder(page, customer.id, item.id, { date: '2026-01-05', dueAt: '2026-01-20' });
   await page.goto('/ventas/resumen');
   await page.getByRole('link', { name: /^Vencido/ }).click();
-  await expect(page).toHaveURL(/ventas\?payment=overdue/);
+  await expect(page).toHaveURL(/ventas\/pedidos\?payment=overdue/);
   await page.getByRole('searchbox').fill(customer.name);
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await expect(page.locator('tbody tr')).toContainText('20,00 €, vencido');

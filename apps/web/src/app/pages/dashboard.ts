@@ -50,7 +50,7 @@ import { WeatherSource } from '../widgets/weather';
               <p>
                 Trabajo, riego, cosecha y ventas de los últimos 12 meses.
                 @if (others()) {
-                  <a class="underline underline-offset-4" routerLink="/ventas/resumen"
+                  <a class="underline underline-offset-4" routerLink="/ventas"
                     >Otras ventas, sin finca: {{ eur(others()) }}</a
                   >
                 }

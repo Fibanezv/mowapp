@@ -80,7 +80,7 @@ test('los resúmenes de labores y ventas llevan a su detalle', async ({ page }) 
     .getByRole('region', { name: 'El Quejigar', exact: true })
     .getByRole('link', { name: /€/ })
     .click();
-  await expect(page).toHaveURL(/ventas\/resumen/);
+  await expect(page).toHaveURL(/ventas$/);
   await expect(page.locator('mw-tile').filter({ hasText: 'Por finca' })).toContainText('Otras ventas');
 });
 
@@ -251,9 +251,8 @@ for (const path of [
   '/almacen/movimientos',
   '/almacen/lotes',
   '/ventas',
-  '/ventas?payment=pending&from=2026-01-01',
+  '/ventas/pedidos?payment=pending&from=2026-01-01',
   '/ventas/clientes',
-  '/ventas/resumen',
   '/costes',
   '/costes?por=cultivo&from=2026-01-01&to=2026-12-31',
   '/costes/gastos',

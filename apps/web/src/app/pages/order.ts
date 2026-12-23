@@ -23,7 +23,9 @@ import { paymentState, SalesEditors } from './sales-editors';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block max-w-6xl' },
   template: `
-    <a class="text-ink-2 mb-1 inline-flex min-h-11 items-center gap-1 font-medium" routerLink="/ventas"
+    <a
+      class="text-ink-2 mb-1 inline-flex min-h-11 items-center gap-1 font-medium"
+      routerLink="/ventas/pedidos"
       ><mw-icon name="left" [size]="18" />Ventas</a
     >
     @if (order(); as o) {
@@ -277,7 +279,7 @@ export class OrderPage {
   }
   protected async remove(o: OrderDetail) {
     if (await this.records.remove(`/orders/${o.id}`, `el pedido ${o.number}`))
-      await this.router.navigate(['/ventas']);
+      await this.router.navigate(['/ventas/pedidos']);
   }
   protected async cancel(o: OrderDetail) {
     const ok = await this.confirm.ask({

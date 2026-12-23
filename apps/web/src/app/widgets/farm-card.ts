@@ -116,7 +116,7 @@ export class FarmCard {
               label: 'Ventas',
               icon: 'sales' as const,
               value: value(eur(cents(within(all?.sales ?? [], place)))),
-              link: '/ventas/resumen',
+              link: '/ventas',
               query: {},
             },
           ]

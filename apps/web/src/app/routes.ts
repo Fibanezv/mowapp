@@ -132,14 +132,18 @@ export const routes: Routes = [
         children: [
           {
             path: '',
+            pathMatch: 'full',
             title: 'Ventas · Mowapp',
-            loadComponent: () => import('./pages/orders').then((m) => m.OrdersPage),
-          },
-          {
-            path: 'resumen',
-            title: 'Resumen de ventas · Mowapp',
             loadComponent: () => import('./pages/sales-summary').then((m) => m.SalesSummaryPage),
           },
+          {
+            path: 'pedidos',
+            pathMatch: 'full',
+            title: 'Pedidos · Mowapp',
+            loadComponent: () => import('./pages/orders').then((m) => m.OrdersPage),
+          },
+          // Dirección antigua.
+          { path: 'resumen', redirectTo: '' },
           {
             path: 'pedidos/:id',
             title: 'Pedido · Mowapp',

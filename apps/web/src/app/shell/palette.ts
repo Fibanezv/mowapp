@@ -100,8 +100,8 @@ export class Palette {
         ['Lotes', '/almacen/lotes'],
         ...(this.session.can('sales.view')
           ? ([
+              ['Pedidos', '/ventas/pedidos'],
               ['Clientes', '/ventas/clientes'],
-              ['Resumen de ventas', '/ventas/resumen'],
             ] as const)
           : []),
         ...(this.session.can('costs.manage')

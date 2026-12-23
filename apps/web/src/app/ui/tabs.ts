@@ -52,9 +52,9 @@ export const HARVEST_TABS = [
   { path: '/cosechas/todas', label: 'Todas' },
 ];
 export const SALES_TABS = [
-  { path: '/ventas', label: 'Pedidos' },
+  { path: '/ventas', label: 'Resumen' },
+  { path: '/ventas/pedidos', label: 'Pedidos' },
   { path: '/ventas/clientes', label: 'Clientes' },
-  { path: '/ventas/resumen', label: 'Resumen' },
 ];
 export const COSTS_TABS = [
   { path: '/costes', label: 'Resumen' },

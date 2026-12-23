@@ -100,7 +100,7 @@ const sum = (rows: { value: number }[]) => rows.reduce((s, m) => s + m.value, 0)
                 <li class="border-line border-t">
                   <a
                     class="flex min-h-11 items-center justify-between gap-3 underline-offset-4 hover:underline"
-                    routerLink="/ventas"
+                    routerLink="/ventas/pedidos"
                     [queryParams]="{ payment: o.payment }"
                     ><span>{{ o.label }}</span
                     ><span class="font-medium tabular-nums" [class.text-danger]="o.warn">{{
@@ -235,7 +235,7 @@ export class FiguresPanel {
         title: 'Ventas',
         total: eur(cents(sales)),
         // Los pedidos no son de una finca: desde ella se va al resumen, que explica el reparto.
-        link: this.whole() ? '/ventas' : '/ventas/resumen',
+        link: this.whole() ? '/ventas/pedidos' : '/ventas',
         query: range,
         months: monthly(sales, range, (s) => s.paidCents),
         extra: monthly(sales, range, (s) => s.pendingCents),
