@@ -3,6 +3,7 @@ import { CROP_FAMILIES, type CropFamily } from '@mowapp/shared';
 import { type PlotShape, SAMPLE_PLOT } from '../core/series';
 import { Confirm } from '../ui/confirm';
 import { Icon } from '../ui/icon';
+import { Mark } from '../ui/mark';
 import { PlotPlan } from '../ui/plot-drawing';
 import { State } from '../ui/state';
 import { Toasts } from '../ui/toasts';
@@ -38,11 +39,21 @@ function sample(family: CropFamily): PlotShape {
 /** Referencia viva de los componentes; cada módulo nuevo se construye con estas piezas. */
 @Component({
   selector: 'mw-system',
-  imports: [PlotPlan, Icon, State],
+  imports: [PlotPlan, Icon, Mark, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="title text-2xl">Componentes</h1>
     <p class="text-ink-2 mt-1 mb-5 max-w-prose">Piezas comunes a todas las pantallas.</p>
+
+    <section class="panel mb-4 flex flex-wrap items-center gap-x-10 gap-y-4 p-5" aria-label="Marca">
+      <p class="title flex items-center gap-4 text-3xl"><mw-mark [size]="64" />Mowapp</p>
+      <div class="flex items-end gap-4">
+        @for (s of [48, 28, 24, 16]; track s) {
+          <mw-mark [size]="s" />
+        }
+      </div>
+      <img src="icon-192.png" alt="Icono de la aplicación en el móvil" width="64" height="64" />
+    </section>
 
     <section class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6" aria-label="Dibujo de cultivos">
       @for (s of samples; track s.family) {

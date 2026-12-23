@@ -1,17 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Session } from '../core/session';
+import { Mark } from '../ui/mark';
 import { PasswordForm } from '../ui/password-form';
 
 @Component({
   selector: 'mw-first-password',
-  imports: [PasswordForm],
+  imports: [Mark, PasswordForm],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'grid min-h-dvh place-items-center p-4' },
   template: `<section class="panel w-full max-w-md p-6 md:p-8">
-    <p class="title mb-6 flex items-center gap-2.5 text-lg">
-      <img src="icon.svg" alt="" width="28" height="28" />Mowapp
-    </p>
+    <p class="title mb-6 flex items-center gap-2.5 text-lg"><mw-mark />Mowapp</p>
     <h1 class="title text-2xl">Elige tu contraseña</h1>
     <p class="text-ink-2 mt-2 mb-6">
       Has entrado con una contraseña temporal. Cámbiala por una que solo conozcas tú.

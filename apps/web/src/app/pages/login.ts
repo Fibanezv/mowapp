@@ -5,10 +5,11 @@ import { safeReturn } from '../core/return';
 import { Session } from '../core/session';
 import { EntryPlan } from '../ui/entry-plan';
 import { Field, Form } from '../ui/form';
+import { Mark } from '../ui/mark';
 
 @Component({
   selector: 'mw-login',
-  imports: [Field, EntryPlan],
+  imports: [Field, EntryPlan, Mark],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bg-surface grid min-h-dvh lg:grid-cols-2' },
   template: `
@@ -18,9 +19,7 @@ import { Field, Form } from '../ui/form';
         novalidate
         (submit)="form.submit($event, { email: email(), password: password() }, enter)"
       >
-        <p class="title mb-5 flex items-center gap-2.5 text-xl">
-          <img src="icon.svg" alt="" width="36" height="36" />Mowapp
-        </p>
+        <p class="title mb-5 flex items-center gap-2.5 text-xl"><mw-mark [size]="36" />Mowapp</p>
         <h1 class="title text-2xl">Iniciar sesión</h1>
         <mw-field
           label="Correo"

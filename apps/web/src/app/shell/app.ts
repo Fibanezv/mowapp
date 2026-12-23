@@ -3,13 +3,14 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Session } from '../core/session';
 import { ThemeService } from '../core/theme';
 import { Icon, type IconName } from '../ui/icon';
+import { Mark } from '../ui/mark';
 import { TipOutlet } from '../ui/tip';
 import { ToastOutlet } from '../ui/toasts';
 import { PaletteLauncher } from './palette';
 
 @Component({
   selector: 'mw-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, ToastOutlet, TipOutlet],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Mark, ToastOutlet, TipOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'shortcut($event)' },
   styles: `
@@ -34,7 +35,7 @@ import { PaletteLauncher } from './palette';
           class="bg-surface border-line fixed inset-x-0 bottom-0 z-50 border-t pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:flex md:w-56 md:flex-col md:border-t-0 md:border-r md:p-3"
         >
           <a routerLink="/" class="title mb-4 hidden min-h-11 items-center gap-2.5 px-2 text-lg md:flex">
-            <img src="icon.svg" alt="" width="28" height="28" />Mowapp
+            <mw-mark />Mowapp
           </a>
           <nav class="flex gap-1 p-1 md:flex-col md:p-0" aria-label="Principal">
             @for (l of links(); track l.path) {
@@ -81,9 +82,7 @@ import { PaletteLauncher } from './palette';
           </div>
         </aside>
         <div class="flex items-center justify-end gap-1 px-2 pt-2 md:hidden">
-          <span class="title mr-auto flex items-center gap-2 px-2"
-            ><img src="icon.svg" alt="" width="24" height="24" />Mowapp</span
-          >
+          <span class="title mr-auto flex items-center gap-2 px-2"><mw-mark [size]="24" />Mowapp</span>
           <button class="btn btn-icon" aria-label="Buscar" (click)="palette.open()">
             <mw-icon name="search" />
           </button>
