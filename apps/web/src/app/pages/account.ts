@@ -1,6 +1,5 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import {
   type DeviceView,
   type ProfileInput,
@@ -21,7 +20,7 @@ const time = new Intl.DateTimeFormat('es-ES', { hour: 'numeric', minute: '2-digi
 
 @Component({
   selector: 'mw-account',
-  imports: [Field, Icon, PasswordForm, RouterLink, State],
+  imports: [Field, Icon, PasswordForm, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block max-w-5xl' },
   template: `
@@ -32,16 +31,6 @@ const time = new Intl.DateTimeFormat('es-ES', { hour: 'numeric', minute: '2-digi
       </div>
       <button class="btn btn-quiet" (click)="logout()"><mw-icon name="exit" />Cerrar sesión</button>
     </header>
-    <nav class="mb-4 grid gap-2 md:hidden" aria-label="Más secciones">
-      <a routerLink="/empresa" class="panel flex min-h-13 items-center gap-3 px-4 font-medium"
-        ><mw-icon name="company" />Empresa<mw-icon class="ml-auto" name="right"
-      /></a>
-      @if (session.can('team.manage')) {
-        <a routerLink="/equipo" class="panel flex min-h-13 items-center gap-3 px-4 font-medium"
-          ><mw-icon name="team" />Equipo<mw-icon class="ml-auto" name="right"
-        /></a>
-      }
-    </nav>
     <div class="grid items-start gap-4 lg:grid-cols-2">
       <section class="panel p-5" aria-labelledby="datos">
         <h2 id="datos" class="title mb-4">Datos personales</h2>

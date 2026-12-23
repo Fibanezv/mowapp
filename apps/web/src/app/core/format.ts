@@ -56,3 +56,23 @@ export function duration(minutes: number): string {
   const m = minutes % 60;
   return [h && `${num(h)} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ');
 }
+
+/** Cantidad de almacén, con hasta tres decimales. */
+export const quantity = (n: number, unit: string) => `${num(n, 3)} ${unit}`;
+
+const unitPrice = new Intl.NumberFormat('es-ES', {
+  style: 'currency',
+  currency: 'EUR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 4,
+  useGrouping: 'always',
+});
+/** Importe en euros con céntimos, o con más decimales si los tiene. */
+export const price = (euros: number) => unitPrice.format(euros);
+
+/** Caducidad de un lote. Avisa cuando falta un mes o menos. */
+export function expiry(iso: string, from = todayIso()): { text: string; warn: boolean } {
+  const days = dayDiff(iso, from);
+  if (days < 0) return { text: `Caducó el ${longDate(iso)}`, warn: true };
+  return { text: `${days ? 'Caduca el' : 'Caduca hoy,'} ${longDate(iso)}`, warn: days <= 30 };
+}

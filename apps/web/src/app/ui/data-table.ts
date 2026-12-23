@@ -90,7 +90,7 @@ export interface Column<T> {
                       class="min-h-11 text-left underline decoration-[var(--line)] decoration-2 underline-offset-4 hover:decoration-current lg:-my-2.5"
                       (click)="edit.emit(row)"
                     >
-                      {{ c.text(row) }}<span class="sr-only">. Editar</span>
+                      {{ c.text(row) }}<span class="sr-only">. {{ openLabel() }}</span>
                     </button>
                   } @else {
                     {{ c.text(row) }}
@@ -134,6 +134,8 @@ export class DataTable<T> {
   readonly failed = input(false);
   /** Filas que se pueden abrir para editarlas. */
   readonly editable = input<((row: T) => boolean) | null>(null);
+  /** Qué pasa al abrir una fila, para lectores de pantalla. */
+  readonly openLabel = input('Editar');
   readonly edit = output<T>();
   readonly sortChange = output<string>();
   readonly go = output<number>();

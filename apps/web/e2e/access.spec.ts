@@ -110,6 +110,7 @@ test('en el móvil los diálogos dejan margen y se puede volver', async ({ page 
   expect(box.x).toBeGreaterThanOrEqual(15);
   expect(390 - box.x - box.width).toBeGreaterThanOrEqual(15);
   await page.getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Más' }).click();
   await page.getByRole('main').getByRole('link', { name: 'Mi cuenta' }).click();
   await expect(page.getByRole('heading', { name: 'Mi cuenta' })).toBeVisible();
 });

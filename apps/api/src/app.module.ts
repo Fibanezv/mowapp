@@ -18,6 +18,9 @@ import { PlotsController } from './modules/field/plots.controller.js';
 import { CropsController } from './modules/field/crops.controller.js';
 import { CampaignsController } from './modules/field/campaigns.controller.js';
 import { PlantingsController } from './modules/field/plantings.controller.js';
+import { ItemsController } from './modules/stock/items.controller.js';
+import { LotsController } from './modules/stock/lots.controller.js';
+import { MovementsController } from './modules/stock/movements.controller.js';
 import { PeopleController } from './modules/people/people.controller.js';
 
 @Module({
@@ -36,6 +39,9 @@ import { PeopleController } from './modules/people/people.controller.js';
     CropsController,
     CampaignsController,
     PlantingsController,
+    ItemsController,
+    MovementsController,
+    LotsController,
     WeatherController,
   ],
   providers: [

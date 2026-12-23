@@ -26,6 +26,7 @@ model Organization {
   tasks       Task[]
   activities  Activity[]
   items       InventoryItem[]
+  lots        Lot[]
   movements   StockMovement[]
   customers   Customer[]
   orders      SalesOrder[]
@@ -46,6 +47,7 @@ model User {
   sessions            LoginSession[]
   tasks               Task[]
   activities          Activity[]
+  movements           StockMovement[]
 
   @@map("users")
 }
@@ -146,6 +148,7 @@ model Crop {
   archivedAt     DateTime?    @map("archived_at")
   organization   Organization @relation(fields: [organizationId], references: [id])
   plantings      Planting[]
+  items          InventoryItem[]
 
   @@unique([organizationId, name])
   @@map("crops")
@@ -247,12 +250,22 @@ model InventoryItem {
   id             String          @id @default(uuid()) @db.Char(36)
   organizationId String          @map("organization_id") @db.Char(36)
   name           String          @db.VarChar(120)
-  cropName       String?         @map("crop_name") @db.VarChar(120)
+  category       String          @default("insumo") @db.VarChar(20)
+  /// Cultivo del que sale, para proponer el artículo al guardar su cosecha.
+  cropId         String?         @map("crop_id") @db.Char(36)
   unit           String          @db.VarChar(20)
+  /// Suma de los movimientos. La base no admite que baje de cero.
   quantity       Decimal         @default(0) @db.Decimal(14, 3)
   minQuantity    Decimal         @default(0) @map("min_quantity") @db.Decimal(14, 3)
+  /// Euros por unidad, con decimales de céntimo.
+  unitCost       Decimal?        @map("unit_cost") @db.Decimal(12, 4)
   trackLots      Boolean         @default(false) @map("track_lots")
+  notes          String?         @db.Text
+  archivedAt     DateTime?       @map("archived_at")
+  createdAt      DateTime        @default(now()) @map("created_at")
   organization   Organization    @relation(fields: [organizationId], references: [id])
+  crop           Crop?           @relation(fields: [cropId], references: [id])
+  lots           Lot[]
   movements      StockMovement[]
   orderLines     OrderLine[]
 
@@ -260,22 +273,51 @@ model InventoryItem {
   @@map("inventory_items")
 }
 
-model StockMovement {
-  id               String        @id @default(uuid()) @db.Char(36)
-  organizationId   String        @map("organization_id") @db.Char(36)
-  itemId           String        @map("item_id") @db.Char(36)
-  delta            Decimal       @db.Decimal(14, 3)
-  reason           String        @db.VarChar(200)
-  lotCode          String?       @map("lot_code") @db.VarChar(80)
-  sourceActivityId String?       @map("source_activity_id") @db.Char(36)
-  orderLineId      String?       @unique @map("order_line_id") @db.Char(36)
-  createdAt        DateTime      @default(now()) @map("created_at")
-  organization     Organization  @relation(fields: [organizationId], references: [id])
-  item             InventoryItem @relation(fields: [itemId], references: [id])
-  sourceActivity   Activity?     @relation(fields: [sourceActivityId], references: [id])
-  orderLine        OrderLine?    @relation(fields: [orderLineId], references: [id])
+model Lot {
+  id             String          @id @default(uuid()) @db.Char(36)
+  organizationId String          @map("organization_id") @db.Char(36)
+  itemId         String          @map("item_id") @db.Char(36)
+  code           String          @db.VarChar(80)
+  /// Suma de sus movimientos. Para cambiarla hay que bloquear antes la fila del artículo.
+  quantity       Decimal         @default(0) @db.Decimal(14, 3)
+  expiresAt      DateTime?       @map("expires_at") @db.Date
+  notes          String?         @db.Text
+  createdAt      DateTime        @default(now()) @map("created_at")
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  item           InventoryItem   @relation(fields: [itemId], references: [id])
+  movements      StockMovement[]
 
-  @@index([itemId, lotCode])
+  @@unique([itemId, code])
+  @@map("lots")
+}
+
+/// Los movimientos no se cambian ni se borran: anular uno crea el contrario y enlaza los dos.
+model StockMovement {
+  id               String         @id @default(uuid()) @db.Char(36)
+  organizationId   String         @map("organization_id") @db.Char(36)
+  itemId           String         @map("item_id") @db.Char(36)
+  lotId            String?        @map("lot_id") @db.Char(36)
+  kind             String         @db.VarChar(20)
+  delta            Decimal        @db.Decimal(14, 3)
+  reason           String         @db.VarChar(200)
+  performedAt      DateTime       @map("performed_at") @db.Date
+  sourceActivityId String?        @map("source_activity_id") @db.Char(36)
+  orderLineId      String?        @unique @map("order_line_id") @db.Char(36)
+  /// Movimiento que anula. Único: no se puede anular dos veces.
+  reversesId       String?        @unique @map("reverses_id") @db.Char(36)
+  createdById      String?        @map("created_by_id") @db.Char(36)
+  createdAt        DateTime       @default(now()) @map("created_at")
+  organization     Organization   @relation(fields: [organizationId], references: [id])
+  item             InventoryItem  @relation(fields: [itemId], references: [id])
+  lot              Lot?           @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  sourceActivity   Activity?      @relation(fields: [sourceActivityId], references: [id])
+  orderLine        OrderLine?     @relation(fields: [orderLineId], references: [id])
+  reverses         StockMovement? @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reversedBy       StockMovement? @relation("Reversal")
+  createdBy        User?          @relation(fields: [createdById], references: [id])
+
+  @@index([organizationId, performedAt])
+  @@index([itemId, performedAt])
   @@map("stock_movements")
 }
 

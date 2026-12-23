@@ -1,21 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { isLow } from '@mowapp/shared';
 import { Farm } from '../core/farm';
-import { num } from '../core/format';
+import { quantity } from '../core/format';
+import { State } from '../ui/state';
 import { Tile } from '../ui/tile';
 
 /** Existencias. La barra llega al final con tres veces el mínimo y la marca señala ese mínimo. */
 @Component({
   selector: 'mw-stock',
-  imports: [Tile],
+  imports: [RouterLink, State, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <mw-tile title="Almacén" [note]="low() ? low() + ' bajo mínimo' : 'Todo sobre el mínimo'">
+    <mw-tile title="Almacén" [note]="low() ? low() + ' bajo mínimo' : ''">
       <ul class="flex flex-1 flex-col justify-between gap-3">
-        @for (s of rows(); track s.id) {
+        @for (s of rows().slice(0, 6); track s.id) {
           <li>
             <p class="flex items-baseline justify-between gap-3">
-              <span class="font-medium">{{ s.name }}</span>
-              <span class="whitespace-nowrap tabular-nums">{{ num(s.quantity) }} {{ s.unit }}</span>
+              <a
+                class="font-medium underline-offset-4 hover:underline"
+                [routerLink]="['/almacen/articulos', s.id]"
+                >{{ s.name }}</a
+              >
+              <span class="whitespace-nowrap tabular-nums">{{ quantity(s.quantity, s.unit) }}</span>
             </p>
             @if (s.min) {
               <div class="bg-sunken relative mt-1.5 h-1.5 rounded-full" aria-hidden="true">
@@ -30,24 +37,33 @@ import { Tile } from '../ui/tile';
             <p class="mt-1 text-sm" [class]="s.low ? 'text-danger font-semibold' : 'text-ink-2'">
               {{
                 s.min
-                  ? (s.low ? 'Por debajo del mínimo: ' : 'Mínimo: ') + num(s.min) + ' ' + s.unit
+                  ? (s.low ? 'Por debajo del mínimo: ' : 'Mínimo: ') + quantity(s.min, s.unit)
                   : 'Sin mínimo'
               }}
             </p>
           </li>
+        } @empty {
+          <li><mw-state title="Sin artículos" text="Se añaden en la sección Almacén." /></li>
         }
       </ul>
+      @if (rows().length > 6) {
+        <a
+          class="mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+          routerLink="/almacen"
+          >Ver los {{ rows().length }} artículos</a
+        >
+      }
     </mw-tile>
   `,
 })
 export class StockWidget {
   private readonly farm = inject(Farm);
-  protected readonly num = num;
+  protected readonly quantity = quantity;
   protected readonly rows = computed(() =>
     (this.farm.data()?.stock ?? [])
       .map((s) => ({
         ...s,
-        low: s.quantity < s.min,
+        low: isLow(s),
         level: Math.min(100, (s.quantity / (s.min * 3 || 1)) * 100),
       }))
       .sort((a, b) => Number(b.low) - Number(a.low)),

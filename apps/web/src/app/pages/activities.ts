@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { Router } from '@angular/router';
 import { ACTIVITY_KINDS, ACTIVITY_LABELS, type ActivityView, type Page } from '@mowapp/shared';
 import { Farm } from '../core/farm';
-import { duration, longDate, num } from '../core/format';
+import { duration, longDate } from '../core/format';
 import { live } from '../core/records';
 import { Session } from '../core/session';
 import { type Column, DataTable } from '../ui/data-table';
 import { Icon } from '../ui/icon';
 import { Tabs, WORK_TABS } from '../ui/tabs';
+import { measure, summary } from './activity-text';
 import { Editors } from './editors';
 
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
@@ -31,7 +32,7 @@ import { Editors } from './editors';
         <input
           class="field"
           type="search"
-          placeholder="Nota, parcela o cultivo"
+          placeholder="Nota, producto, parcela o cultivo"
           [value]="q() ?? ''"
           (input)="search($event)"
         />
@@ -92,7 +93,7 @@ export class ActivitiesPage {
     ...ACTIVITY_KINDS.map((id) => ({ id: id as string, label: ACTIVITY_LABELS[id] })),
   ];
   protected readonly columns: Column<ActivityView>[] = [
-    { label: 'Labor', text: (a) => a.notes ?? ACTIVITY_LABELS[a.kind] },
+    { label: 'Labor', text: summary },
     { label: 'Tipo', text: (a) => ACTIVITY_LABELS[a.kind] },
     { label: 'Parcela', sort: 'plot', text: (a) => a.plotName },
     { label: 'Cultivo', text: (a) => a.crop ?? '–' },
@@ -106,8 +107,7 @@ export class ActivitiesPage {
     {
       label: 'Cantidad',
       numeric: true,
-      text: (a) =>
-        a.liters ? `${num(a.liters / 1000)} m³` : a.quantity ? `${num(a.quantity)} ${a.unit ?? ''}` : '–',
+      text: (a) => measure(a) || '–',
     },
   ];
 

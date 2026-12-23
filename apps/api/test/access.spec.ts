@@ -79,6 +79,18 @@ describe('todas las rutas', () => {
     const activity = await db.activity.create({
       data: { organizationId, plotId: plot.id, kind: 'labor', performedAt: new Date('2026-01-01') },
     });
+    const item = await db.inventoryItem.create({ data: { organizationId, name: 'Ajeno', unit: 'kg' } });
+    const lot = await db.lot.create({ data: { organizationId, itemId: item.id, code: 'AJENO' } });
+    const movement = await db.stockMovement.create({
+      data: {
+        organizationId,
+        itemId: item.id,
+        kind: 'entrada',
+        delta: 0,
+        reason: 'Ajeno',
+        performedAt: new Date('2026-01-01'),
+      },
+    });
     const own = await db.plot.create({ data: { organizationId: mine.id, name: 'Propia' } });
     const ownCrop = await db.crop.create({
       data: { organizationId: mine.id, name: 'Propio', varieties: [] },
@@ -103,6 +115,11 @@ describe('todas las rutas', () => {
       ...archivable('farms', farm.id, bodies.farm),
       ...archivable('plots', plot.id, bodies.plot),
       ...archivable('crops', crop.id, bodies.crop),
+      ...archivable('items', item.id, bodies.item),
+      'get /items/{id}': { id: item.id },
+      'get /lots/{id}': { id: lot.id },
+      'patch /lots/{id}': { id: lot.id, body: { code: 'MÍO', expiresAt: '', notes: '' } },
+      'post /movements/{id}/reverse': { id: movement.id },
       'get /weather/{id}': { id: plot.id },
       'delete /profile/sessions/{id}': { id: device },
       'patch /team/{id}': { id: member, body: { role: 'viewer' } },
@@ -131,6 +148,13 @@ describe('todas las rutas', () => {
       ['/tasks', { ...bodies.task, assigneeId: other.people[0]!.userId }, 'assigneeId'],
       ['/activities', { ...bodies.activity, plotId: plot.id }, 'plotId'],
       ['/activities', { ...bodies.activity, plantingId: planting.id }, 'plantingId'],
+      ['/items', { ...bodies.item, cropId: crop.id }, 'cropId'],
+      ['/movements', { ...bodies.movement, itemId: item.id }, 'itemId'],
+      [
+        '/activities',
+        { ...bodies.activity, inputs: [{ itemId: item.id, lotId: '', quantity: '1' }] },
+        'inputs.0.itemId',
+      ],
     ];
     for (const [path, body, field] of links) {
       const res = await owner.call('post', path).send(body);

@@ -10,6 +10,7 @@ package-lock.json
 /scripts
 /privado
 /.venv
+/.claude/worktrees
 /.pytest_cache
 *.md
 apps/web/public/mapa/

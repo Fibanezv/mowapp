@@ -175,7 +175,10 @@ const PLOTS = [
 ];
 
 async function reset() {
+  // Las anulaciones, antes que los movimientos que anulan.
+  await db.stockMovement.deleteMany({ where: { reversesId: { not: null } } });
   await db.stockMovement.deleteMany();
+  await db.lot.deleteMany();
   await db.paymentRecord.deleteMany();
   await db.orderLine.deleteMany();
   await db.salesOrder.deleteMany();
@@ -468,24 +471,103 @@ async function main() {
     })),
   });
 
-  const stock: [string, string, number, number][] = [
-    ['Gasóleo agrícola', 'l', 640, 200],
-    ['Abono orgánico', 'kg', 380, 500],
-    ['Cobre 50 %', 'kg', 18, 10],
-    ['Trigo a granel', 't', 14.2, 0],
-    ['Aceite de lavandín', 'l', 22, 5],
+  type Stock = {
+    name: string;
+    category: string;
+    unit: string;
+    quantity: number;
+    min: number;
+    cost?: number;
+    crop?: string;
+    lot?: { code: string; expires: number };
+  };
+  const stock: Stock[] = [
+    { name: 'Gasóleo agrícola', category: 'insumo', unit: 'l', quantity: 640, min: 200, cost: 0.985 },
+    { name: 'Abono orgánico', category: 'insumo', unit: 'kg', quantity: 500, min: 500, cost: 0.42 },
+    {
+      name: 'Cobre 50 %',
+      category: 'insumo',
+      unit: 'kg',
+      quantity: 18,
+      min: 10,
+      cost: 11.6,
+      lot: { code: 'CU-118', expires: 420 },
+    },
+    { name: 'Cajas de campo', category: 'material', unit: 'unidades', quantity: 85, min: 0, cost: 3.2 },
+    { name: 'Trigo a granel', category: 'cosecha', unit: 't', quantity: 14.2, min: 0, crop: 'Trigo blando' },
+    { name: 'Aceite de lavandín', category: 'cosecha', unit: 'l', quantity: 22, min: 5, crop: 'Lavandín' },
   ];
-  for (const [name, unit, quantity, minQuantity] of stock)
-    await db.inventoryItem.create({
+  const items = new Map<string, string>();
+  const manager = people.get('manager')!;
+  for (const s of stock) {
+    const { name, category, unit, quantity } = s;
+    const item = await db.inventoryItem.create({
       data: {
         organizationId,
         name,
+        category,
         unit,
         quantity,
-        minQuantity,
-        movements: { create: { organizationId, delta: quantity, reason: 'Existencias iniciales' } },
+        minQuantity: s.min,
+        unitCost: s.cost ?? null,
+        cropId: s.crop ? crops.get(s.crop)! : null,
+        trackLots: !!s.lot,
       },
     });
+    const lot = s.lot
+      ? await db.lot.create({
+          data: {
+            organizationId,
+            itemId: item.id,
+            code: s.lot.code,
+            quantity,
+            expiresAt: daysAgo(-s.lot.expires),
+            createdAt: daysAgo(90),
+          },
+        })
+      : null;
+    await db.stockMovement.create({
+      data: {
+        organizationId,
+        itemId: item.id,
+        lotId: lot?.id ?? null,
+        kind: 'entrada',
+        delta: quantity,
+        reason: 'Existencias iniciales',
+        performedAt: daysAgo(90),
+        createdAt: daysAgo(90),
+        createdById: manager,
+      },
+    });
+    items.set(name, item.id);
+  }
+  // Un abonado reciente que ya ha descontado su producto.
+  const compost = items.get('Abono orgánico')!;
+  await db.activity.create({
+    data: {
+      organizationId,
+      plotId: at('Los Almendros').id,
+      plantingId: at('Los Almendros').planting,
+      kind: 'insumo',
+      performedAt: daysAgo(5),
+      durationMinutes: 120,
+      createdById: people.get('worker')!,
+      notes: 'Abonado de invierno',
+      movements: {
+        create: {
+          organizationId,
+          itemId: compost,
+          kind: 'salida',
+          delta: -120,
+          reason: 'Insumo en Los Almendros',
+          performedAt: daysAgo(5),
+          createdAt: daysAgo(5),
+          createdById: people.get('worker')!,
+        },
+      },
+    },
+  });
+  await db.inventoryItem.update({ where: { id: compost }, data: { quantity: 380 } });
 
   const customers = new Map<string, string>();
   for (const name of ['Restaurante La Era', 'Mercado Central', 'Trufas del Norte', 'Cooperativa San Isidro'])
@@ -495,7 +577,8 @@ async function main() {
     data: {
       organizationId,
       name: 'Trufa negra',
-      cropName: 'Encina micorrizada',
+      category: 'cosecha',
+      cropId: crops.get('Encina micorrizada')!,
       unit: 'kg',
       trackLots: true,
       minQuantity: 1,
@@ -516,13 +599,25 @@ async function main() {
         notes: `Lote ${lot.code}`,
       },
     });
+    const sold = lot.sales.reduce((total, [, quantity]) => total + quantity, 0);
+    const { id: lotId } = await db.lot.create({
+      data: {
+        organizationId,
+        itemId: truffle.id,
+        code: lot.code,
+        quantity: (lot.qty - sold).toFixed(3),
+        createdAt: daysAgo(lot.day),
+      },
+    });
     await db.stockMovement.create({
       data: {
         organizationId,
         itemId: truffle.id,
+        lotId,
+        kind: 'entrada',
         delta: lot.qty,
-        reason: 'Entrada de cosecha',
-        lotCode: lot.code,
+        reason: `Cosecha en ${lot.plot}`,
+        performedAt: daysAgo(lot.day),
         sourceActivityId: harvest.id,
         createdAt: daysAgo(lot.day),
       },
@@ -555,9 +650,11 @@ async function main() {
         data: {
           organizationId,
           itemId: truffle.id,
+          lotId,
+          kind: 'salida',
           delta: -quantity,
           reason: 'Pedido',
-          lotCode: lot.code,
+          performedAt: daysAgo(day),
           orderLineId: order.lines[0]?.id ?? null,
           createdAt: daysAgo(day),
         },
@@ -598,7 +695,7 @@ async function main() {
     });
   }
   console.log(
-    `Datos de ejemplo: ${plots.length} parcelas, ${acts.length + lots.length} labores, ${tasks.length} tareas`,
+    `Datos de ejemplo: ${plots.length} parcelas, ${acts.length + lots.length + 1} labores, ${tasks.length} tareas`,
   );
 }
 

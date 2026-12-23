@@ -3,6 +3,7 @@ export * from './crops.js';
 export * from './inputs.js';
 export * from './geo.js';
 export * from './field.js';
+export * from './stock.js';
 export * from './work.js';
 export * from './contracts.js';
 export * from './permissions.js';

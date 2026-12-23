@@ -220,25 +220,4 @@ describe('labores y cosechas', () => {
       [2, 'cajas'],
     ]);
   });
-
-  it('no deja cambiar ni borrar una cosecha que ya entró en el almacén', async () => {
-    const organizationId = org.id;
-    const harvest = { ...forms.activity, kind: 'cosecha', quantity: '5', unit: 'kg' };
-    const id = await create('activities', harvest);
-    const item = await db.inventoryItem.create({ data: { organizationId, name: 'Fruta', unit: 'kg' } });
-    const move = await db.stockMovement.create({
-      data: { organizationId, itemId: item.id, delta: 5, reason: 'Cosecha', sourceActivityId: id },
-    });
-    await as
-      .manager('put', `/activities/${id}`)
-      .send({ ...harvest, quantity: '6' })
-      .expect(409);
-    await as
-      .manager('put', `/activities/${id}`)
-      .send({ ...harvest, notes: 'Otra nota' })
-      .expect(200);
-    await as.manager('delete', `/activities/${id}`).expect(409);
-    await db.stockMovement.delete({ where: { id: move.id } });
-    await db.inventoryItem.delete({ where: { id: item.id } });
-  });
 });

@@ -116,6 +116,12 @@ export class HarvestsPage {
       numeric: true,
       text: (a) => (a.quantity ? `${num(a.quantity)} ${a.unit ?? ''}` : '–'),
     },
+    {
+      label: 'En almacén',
+      numeric: true,
+      text: (a) =>
+        !a.stored ? 'No' : a.stored === a.quantity ? 'Entera' : `${num(a.stored, 3)} ${a.unit ?? ''}`,
+    },
   ];
 
   protected choose(event: Event) {

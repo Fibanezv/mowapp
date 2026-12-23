@@ -1,11 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { noTiles } from './people';
+import type { PlotView } from '@mowapp/shared';
+import { api, noTiles } from './people';
 
 test('elegir una parcela filtra el panel y se puede quitar', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Finca Los Quejigos');
   const plots = page.getByRole('group', { name: 'Plano de parcelas' }).getByRole('button');
-  await expect(plots).toHaveCount(8);
+  // Las dibujadas: en la base local puede haber más que las de ejemplo.
+  const listed = await api<PlotView[]>(page, 'GET', '/plots');
+  await expect(plots).toHaveCount(listed.filter((p) => p.ring.length).length);
   const hours = page.locator('mw-hours .figure');
   const all = await hours.textContent();
   await page.getByRole('button', { name: /^Carrascal Alto/ }).focus();
@@ -95,6 +98,10 @@ for (const path of [
   '/campo/fincas',
   '/labores',
   '/labores/cosechas',
+  '/almacen',
+  '/almacen/movimientos',
+  '/almacen/lotes',
+  '/mas',
   '/equipo',
   '/empresa',
   '/cuenta',

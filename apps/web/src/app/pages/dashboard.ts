@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { isLow } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { dayDiff, eur } from '../core/format';
 import { Session } from '../core/session';
@@ -88,7 +89,7 @@ export class DashboardPage {
     const late = this.farm
       .tasks()
       .filter((t) => t.status !== 'done' && t.dueAt && dayDiff(t.dueAt) < 0).length;
-    const low = d.stock.filter((s) => s.quantity < s.min).length;
+    const low = d.stock.filter(isLow).length;
     const owed = d.orders?.reduce((s, o) => s + o.totalCents - o.paidCents, 0);
     const area = (plot ? [plot] : d.plots).reduce((s, p) => s + (p.areaHa ?? 0), 0);
     return [

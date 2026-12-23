@@ -10,7 +10,8 @@ import {
   type TaskStatus,
 } from './catalog.js';
 import { listQuery } from './contracts.js';
-import { optionalDate, optionalId, optionalNumber, optionalText, requiredId } from './inputs.js';
+import { optionalDate, optionalId, optionalNumber, optionalText, pastDate, requiredId } from './inputs.js';
+import { entryInput, inputLine } from './stock.js';
 
 /* Trabajo: tareas, labores y cosechas. */
 
@@ -65,23 +66,21 @@ export function nextDate(iso: string, repeat: Repeat): string {
 }
 
 /** Datos que tiene cada tipo de labor, además de la fecha, la duración y las notas. */
-export const ACTIVITY_FIELDS: Record<ActivityKind, readonly ('water' | 'quantity' | 'harvest')[]> = {
-  labor: [],
-  riego: ['water'],
-  insumo: ['quantity'],
-  incidencia: [],
-  cosecha: ['quantity', 'harvest'],
-};
+export const ACTIVITY_FIELDS: Record<ActivityKind, readonly ('water' | 'quantity' | 'harvest' | 'inputs')[]> =
+  {
+    labor: ['inputs'],
+    riego: ['water', 'inputs'],
+    insumo: ['inputs', 'quantity'],
+    incidencia: [],
+    cosecha: ['quantity', 'harvest'],
+  };
 
 export const activityInput = z
   .object({
     kind: z.enum(ACTIVITY_KINDS),
     plotId: requiredId,
     plantingId: optionalId,
-    date: z.iso
-      .date('Escribe una fecha válida')
-      // Un día de margen, por la diferencia horaria entre el servidor y quien escribe.
-      .refine((d) => Date.parse(d) <= Date.now() + 86_400_000, 'No puede ser una fecha futura'),
+    date: pastDate,
     /** Por persona. */
     hours: optionalNumber(1000),
     people: optionalNumber(500, { decimals: 0, min: 1 }),
@@ -93,23 +92,39 @@ export const activityInput = z
     notes: optionalText(2000),
     /** Tarea que se da por hecha al guardar la labor. */
     taskId: optionalId.optional(),
+    /** Productos del almacén que se han gastado. */
+    inputs: z.array(inputLine).max(30, 'Son demasiados productos'),
+    /** Cosecha: lo que entra ahora en el almacén. */
+    entry: entryInput.nullable().optional(),
   })
   .superRefine((a, ctx) => {
     const need = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
     const fields = ACTIVITY_FIELDS[a.kind];
-    if (fields.includes('quantity')) {
+    const listed = fields.includes('inputs') && a.inputs.length > 0;
+    if (listed)
+      a.inputs.forEach((line, i) => {
+        if (a.inputs.findIndex((x) => x.itemId === line.itemId && x.lotId === line.lotId) < i)
+          ctx.addIssue({
+            code: 'custom',
+            path: ['inputs', i, 'itemId'],
+            message: 'Este producto ya está en la lista',
+          });
+      });
+    // Un insumo se anota con productos del almacén o, si no está allí, con su cantidad y unidad.
+    if (fields.includes('quantity') && !listed) {
       if (!a.quantity) need('quantity', 'Escribe la cantidad');
       if (!a.unit) need('unit', 'Escribe la unidad: kg, l…');
     }
     if (a.kind === 'riego' && !a.cubicMeters && !a.hours)
       need('cubicMeters', 'Escribe el agua o las horas de riego');
-    if (a.kind !== 'riego' && a.kind !== 'cosecha' && !a.notes)
+    if (a.kind !== 'riego' && a.kind !== 'cosecha' && !(a.kind === 'insumo' && listed) && !a.notes)
       need('notes', 'Describe brevemente qué se hizo');
   })
   // Lo que no corresponde al tipo se descarta, por si se cambió de tipo con el formulario a medias.
   .transform((a) => {
     const fields = ACTIVITY_FIELDS[a.kind];
-    const quantity = fields.includes('quantity');
+    const inputs = fields.includes('inputs') ? a.inputs : [];
+    const quantity = fields.includes('quantity') && !inputs.length;
     const harvest = fields.includes('harvest');
     return {
       ...a,
@@ -118,6 +133,8 @@ export const activityInput = z
       unit: quantity ? a.unit : null,
       quality: harvest ? a.quality : null,
       destination: harvest ? a.destination : null,
+      inputs,
+      entry: harvest ? (a.entry ?? null) : null,
     };
   });
 export type ActivityInput = z.infer<typeof activityInput>;
@@ -168,6 +185,17 @@ export interface ActivityView {
   destination: string | null;
   notes: string | null;
   author: string | null;
+  /** Productos del almacén que gastó. */
+  inputs: {
+    itemId: string;
+    item: string;
+    unit: string;
+    lotId: string | null;
+    lot: string | null;
+    quantity: number;
+  }[];
+  /** Cosecha: lo que ya ha entrado en el almacén. */
+  stored: number;
   /** Quien consulta puede corregirla o borrarla. */
   editable: boolean;
 }

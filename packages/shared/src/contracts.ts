@@ -57,6 +57,7 @@ export interface StockView {
 
 /** Recorrido de un lote: de la parcela al cliente. */
 export interface LotJourney {
+  id: string;
   lot: string;
   item: string;
   unit: string;

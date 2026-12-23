@@ -4,6 +4,9 @@ import {
   activityInclude,
   activityView,
   isoDate,
+  live,
+  lotInclude,
+  lotView,
   plotInclude,
   plotView,
   taskInclude,
@@ -45,7 +48,10 @@ export class DashboardController {
         include: activityInclude,
         orderBy: { performedAt: 'desc' },
       }),
-      this.db.inventoryItem.findMany({ where: { organizationId }, orderBy: { name: 'asc' } }),
+      this.db.inventoryItem.findMany({
+        where: { organizationId, archivedAt: null },
+        orderBy: { name: 'asc' },
+      }),
       this.db.salesOrder.findMany({
         where: { organizationId, createdAt: { gte: since } },
         include: { customer: { select: { name: true } } },
@@ -77,46 +83,39 @@ export class DashboardController {
     };
   }
 
+  /** Los últimos lotes que han entrado, con sus ventas. */
   private async journeys(organizationId: string): Promise<LotJourney[]> {
-    const movements = await this.db.stockMovement.findMany({
-      where: { organizationId, lotCode: { not: null } },
-      include: {
-        item: true,
-        sourceActivity: { include: { plot: true } },
-        orderLine: { include: { order: { include: { customer: true } } } },
-      },
-      orderBy: { createdAt: 'asc' },
+    const rows = await this.db.lot.findMany({
+      where: { organizationId, movements: { some: { ...live, kind: 'entrada' } } },
+      include: lotInclude,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: 6,
     });
-    const lots = new Map<string, LotJourney>();
-    for (const m of movements) {
-      const key = `${m.itemId}:${m.lotCode}`;
-      const lot = lots.get(key) ?? {
-        lot: m.lotCode as string,
-        item: m.item.name,
-        unit: m.item.unit,
-        plotId: null,
-        plotName: null,
-        harvestedAt: null,
-        entered: 0,
-        remaining: 0,
-        sales: [],
+    const sales = await this.db.stockMovement.findMany({
+      where: { ...live, lotId: { in: rows.map((l) => l.id) }, orderLineId: { not: null } },
+      include: { orderLine: { include: { order: { include: { customer: true } } } } },
+      orderBy: [{ performedAt: 'asc' }, { createdAt: 'asc' }],
+    });
+    return rows.map(lotView).map((lot) => {
+      const origin = lot.origins[0];
+      return {
+        id: lot.id,
+        lot: lot.code,
+        item: lot.item,
+        unit: lot.unit,
+        plotId: origin?.plotId ?? null,
+        plotName: origin?.plotName ?? null,
+        harvestedAt: origin?.date ?? null,
+        entered: lot.entered,
+        remaining: lot.quantity,
+        sales: sales
+          .filter((m) => m.lotId === lot.id)
+          .map((m) => ({
+            customer: m.orderLine!.order.customer.name,
+            quantity: -m.delta.toNumber(),
+            date: isoDate(m.performedAt) as string,
+          })),
       };
-      const delta = m.delta.toNumber();
-      if (delta > 0) lot.entered += delta;
-      lot.remaining = +(lot.remaining + delta).toFixed(3);
-      if (m.sourceActivity) {
-        lot.plotId = m.sourceActivity.plotId;
-        lot.plotName = m.sourceActivity.plot.name;
-        lot.harvestedAt = isoDate(m.sourceActivity.performedAt);
-      }
-      if (m.orderLine)
-        lot.sales?.push({
-          customer: m.orderLine.order.customer.name,
-          quantity: -delta,
-          date: isoDate(m.createdAt) as string,
-        });
-      lots.set(key, lot);
-    }
-    return [...lots.values()].reverse().slice(0, 6);
+    });
   }
 }

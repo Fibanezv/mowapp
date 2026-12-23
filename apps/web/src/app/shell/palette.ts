@@ -95,6 +95,8 @@ export class Palette {
         ['Campañas', '/campo/campanas'],
         ['Fincas', '/campo/fincas'],
         ['Cosechas', '/labores/cosechas'],
+        ['Movimientos', '/almacen/movimientos'],
+        ['Lotes', '/almacen/lotes'],
       ] as const
     ).map(([label, path]) => ({
       label,
@@ -108,6 +110,7 @@ export class Palette {
     ...(this.session.can('tasks.manage')
       ? [{ label: 'Nueva tarea', hint: 'Acción', icon: 'plus' as const, run: () => this.edit('task') }]
       : []),
+    { label: 'Almacén', hint: 'Página', icon: 'stock', run: () => this.router.navigate(['/almacen']) },
     { label: 'Labores', hint: 'Página', icon: 'work', run: () => this.router.navigate(['/labores']) },
     { label: 'Empresa', hint: 'Página', icon: 'company', run: () => this.router.navigate(['/empresa']) },
     ...(this.session.can('team.manage')

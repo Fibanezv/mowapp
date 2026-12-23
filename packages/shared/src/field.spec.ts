@@ -67,6 +67,7 @@ describe('formularios', () => {
       quality: 'Extra',
       destination: '',
       notes: 'x',
+      inputs: [],
     };
     const labor = activityInput.parse({ ...base, ...rest, kind: 'labor' });
     expect([labor.cubicMeters, labor.quantity, labor.quality]).toEqual([null, null, null]);
