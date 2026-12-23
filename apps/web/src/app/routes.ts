@@ -32,18 +32,22 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        title: 'Panel · Mowapp',
+        title: 'Dashboard · Mowapp',
         loadComponent: () => import('./pages/dashboard').then((m) => m.DashboardPage),
       },
       // Dirección antigua: lo del día está ahora en la agenda.
       { path: 'hoy', redirectTo: 'agenda' },
+      // Lo que había en «Más» está en el menú de cada sección.
+      { path: 'mas', redirectTo: 'empresa' },
       {
         path: 'agenda',
         title: 'Agenda · Mowapp',
         loadComponent: () => import('./pages/agenda').then((m) => m.AgendaPage),
       },
+      { path: 'campo', pathMatch: 'full', redirectTo: 'campo/parcelas' },
       {
-        path: 'campo',
+        path: 'campo/parcelas',
+        pathMatch: 'full',
         title: 'Parcelas · Mowapp',
         loadComponent: () => import('./pages/plots').then((m) => m.PlotsPage),
       },
@@ -104,6 +108,12 @@ export const routes: Routes = [
       {
         path: 'almacen',
         title: 'Almacén · Mowapp',
+        loadComponent: () => import('./pages/stock').then((m) => m.StockPage),
+      },
+      {
+        path: 'almacen/materiales',
+        title: 'Materiales y herramientas · Mowapp',
+        data: { category: 'material' },
         loadComponent: () => import('./pages/stock').then((m) => m.StockPage),
       },
       {
@@ -196,11 +206,6 @@ export const routes: Routes = [
             loadComponent: () => import('./pages/supplier').then((m) => m.SupplierPage),
           },
         ],
-      },
-      {
-        path: 'mas',
-        title: 'Más · Mowapp',
-        loadComponent: () => import('./pages/more').then((m) => m.MorePage),
       },
       {
         path: 'equipo',

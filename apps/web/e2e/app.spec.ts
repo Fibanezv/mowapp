@@ -23,7 +23,7 @@ test('el panel resume cada finca y desde él se entra en la finca y en la parcel
   await expect(plots).toHaveCount(listed.filter((p) => p.ring.length).length);
 
   await farm.getByRole('button', { name: 'Las Vegas' }).click();
-  await expect(page).toHaveURL(/campo$/);
+  await expect(page).toHaveURL(/campo\/parcelas$/);
   const sheet = page.getByRole('region', { name: 'Ficha de Las Vegas' });
   await expect(page.getByRole('button', { name: /^Carrascal Alto/ })).toHaveCount(0);
   const hours = sheet.locator('mw-tile').filter({ hasText: 'Horas de trabajo' }).locator('.figure');
@@ -82,6 +82,35 @@ test('los resúmenes de labores y ventas llevan a su detalle', async ({ page }) 
     .click();
   await expect(page).toHaveURL(/ventas$/);
   await expect(page.locator('mw-tile').filter({ hasText: 'Por finca' })).toContainText('Otras ventas');
+});
+
+test('el menú agrupa las páginas por secciones', async ({ page }) => {
+  await page.goto('/campo');
+  await expect(page).toHaveURL(/campo\/parcelas$/);
+  const menu = page.getByRole('navigation', { name: 'Principal' });
+  await expect(menu.locator('a')).toHaveText([
+    'Dashboard',
+    'Agenda',
+    'Labores',
+    'Campo',
+    'Fincas',
+    'Parcelas',
+    'Cultivos',
+    'Campañas',
+    'Almacén',
+    'Cosechas',
+    'Materiales y herramientas',
+    'Empresa',
+    'Costes',
+    'Ventas',
+    'Equipo',
+  ]);
+  const current = menu.locator('[aria-current=page]');
+  await expect(current).toHaveText('Parcelas');
+  await menu.getByRole('link', { name: 'Labores' }).click();
+  await expect(current).toHaveText('Labores');
+  await page.goto('/almacen/lotes');
+  await expect(current).toHaveText('Almacén');
 });
 
 test('las cosechas tienen su sección, con resumen y lista', async ({ page }) => {
@@ -238,7 +267,7 @@ for (const path of [
   '/agenda',
   '/agenda?vista=semana',
   '/agenda?vista=lista',
-  '/campo',
+  '/campo/parcelas',
   '/campo/parcelas/nueva',
   '/campo/cultivos',
   '/campo/campanas',
@@ -259,7 +288,7 @@ for (const path of [
   '/costes/compras',
   '/costes/proveedores',
   '/?from=2025-01-01&to=2026-12-31',
-  '/mas',
+  '/almacen/materiales',
   '/equipo',
   '/empresa',
   '/cuenta',

@@ -9,7 +9,6 @@ import {
   ROLES,
   type TemporaryPassword,
 } from '@mowapp/shared';
-import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Confirm } from '../ui/confirm';
 import { apiMessage } from '../ui/form';
@@ -21,15 +20,10 @@ import { MemberDialog, ROLE_OPTIONS } from './member-dialog';
 
 @Component({
   selector: 'mw-team',
-  imports: [Icon, RouterLink, Scene, State],
+  imports: [Icon, Scene, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block max-w-5xl' },
   template: `
-    <a
-      routerLink="/mas"
-      class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium md:hidden"
-      ><mw-icon name="left" [size]="18" />Más</a
-    >
     <header class="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Equipo</h1>
       <button class="btn btn-primary" (click)="add()"><mw-icon name="plus" />Añadir persona</button>

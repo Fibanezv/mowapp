@@ -37,12 +37,6 @@ export class Tabs {
   } as const;
 }
 
-export const FIELD_TABS = [
-  { path: '/campo', label: 'Parcelas' },
-  { path: '/campo/cultivos', label: 'Cultivos' },
-  { path: '/campo/campanas', label: 'Campañas' },
-  { path: '/campo/fincas', label: 'Fincas' },
-];
 export const WORK_TABS = [
   { path: '/labores', label: 'Resumen' },
   { path: '/labores/todas', label: 'Todas' },

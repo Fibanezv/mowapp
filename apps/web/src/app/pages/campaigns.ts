@@ -6,15 +6,14 @@ import { Session } from '../core/session';
 import { Confirm } from '../ui/confirm';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
-import { FIELD_TABS, Tabs } from '../ui/tabs';
 import { Editors } from './editors';
 
 @Component({
   selector: 'mw-campaigns',
-  imports: [Icon, State, Tabs],
+  imports: [Icon, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
+    <header class="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Campañas</h1>
       @if (canEdit()) {
         <button class="btn btn-primary" (click)="editors.campaign()">
@@ -22,7 +21,6 @@ import { Editors } from './editors';
         </button>
       }
     </header>
-    <mw-tabs label="Campo" [tabs]="tabs" />
     <section class="panel max-w-5xl" aria-label="Campañas">
       @if (list.status() === 'error') {
         <mw-state
@@ -112,7 +110,6 @@ export class CampaignsPage {
   protected readonly session = inject(Session);
   private readonly records = inject(Records);
   private readonly confirm = inject(Confirm);
-  protected readonly tabs = FIELD_TABS;
   protected readonly labels = PLANTING_LABELS;
   protected readonly canEdit = computed(() => this.session.can('field.edit'));
   protected readonly list = live<CampaignView[]>(() => '/api/v1/campaigns');

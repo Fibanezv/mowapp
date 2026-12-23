@@ -19,6 +19,7 @@ import {
   type FarmView,
   ITEM_CATEGORIES,
   ITEM_CATEGORY_LABELS,
+  type ItemCategory,
   type ItemInput,
   itemInput,
   type ItemView,
@@ -627,7 +628,7 @@ export class Editors {
     return list;
   }
 
-  item(row?: ItemView) {
+  item(row?: ItemView, category: ItemCategory = 'insumo') {
     return this.open<ItemInput>(async () => {
       const crops = await this.records.get<CropView[]>('/crops');
       const cropOptions = named(crops);
@@ -637,7 +638,7 @@ export class Editors {
         title: row ? 'Editar artículo' : 'Nuevo artículo',
         values: {
           name: row?.name ?? '',
-          category: row?.category ?? 'insumo',
+          category: row?.category ?? category,
           unit: row?.unit ?? '',
           min: row?.min ? fieldNumber(row.min) : '',
           unitCost: fieldNumber(row?.unitCost ?? null),

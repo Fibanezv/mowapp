@@ -17,7 +17,6 @@ import { Icon } from '../ui/icon';
 import { PlotPlan } from '../ui/plot-drawing';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
-import { FIELD_TABS, Tabs } from '../ui/tabs';
 import { FarmPlans } from '../widgets/farm-plans';
 import { FiguresPanel } from '../widgets/figures';
 import { PlacePicker } from '../widgets/place';
@@ -37,20 +36,18 @@ import { Editors } from './editors';
     RouterLink,
     Scene,
     State,
-    Tabs,
     TaskRow,
     WeatherSource,
     WeatherWidget,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
+    <header class="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Parcelas</h1>
       @if (canEdit()) {
         <a class="btn btn-primary" routerLink="/campo/parcelas/nueva"><mw-icon name="plus" />Nueva parcela</a>
       }
     </header>
-    <mw-tabs label="Campo" [tabs]="tabs" />
     @if (farm.data()) {
       @if (farm.many() || archived().length) {
         <div class="mb-4 flex flex-wrap items-end gap-3">
@@ -300,7 +297,6 @@ export class PlotsPage {
   protected readonly session = inject(Session);
   protected readonly editors = inject(Editors);
   private readonly records = inject(Records);
-  protected readonly tabs = FIELD_TABS;
   protected readonly labels = ACTIVITY_LABELS;
   protected readonly plantingLabels = PLANTING_LABELS;
   protected readonly longDate = longDate;

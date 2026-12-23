@@ -128,6 +128,6 @@ export class FarmCard {
   protected open(plotId: string | null = null) {
     this.farm.chooseFarm(this.site().id);
     this.farm.plotId.set(plotId);
-    void this.router.navigate(['/campo']);
+    void this.router.navigate(['/campo/parcelas']);
   }
 }

@@ -16,6 +16,7 @@ import { Farm } from '../core/farm';
 import { Session } from '../core/session';
 import { ThemeService } from '../core/theme';
 import { Icon, type IconName } from '../ui/icon';
+import { Menu } from './menu';
 
 interface Command {
   label: string;
@@ -78,6 +79,7 @@ export class Palette {
   private readonly router = inject(Router);
   protected readonly farm = inject(Farm);
   private readonly theme = inject(ThemeService);
+  private readonly menu = inject(Menu);
   private readonly session = inject(Session);
   private readonly injector = inject(EnvironmentInjector);
   protected readonly query = signal('');
@@ -86,14 +88,20 @@ export class Palette {
   private readonly waiting = signal(false);
 
   private readonly commands = computed<Command[]>(() => [
-    { label: 'Panel', hint: 'Página', icon: 'panel', run: () => this.router.navigate(['/']) },
-    { label: 'Agenda', hint: 'Página', icon: 'agenda', run: () => this.router.navigate(['/agenda']) },
-    { label: 'Parcelas', hint: 'Página', icon: 'plots', run: () => this.router.navigate(['/campo']) },
+    ...this.menu.sections().flatMap((m) => [
+      // «Campo» no tiene pantalla propia.
+      ...(m.path === '/campo'
+        ? []
+        : [{ label: m.label, hint: 'Página', icon: m.icon, run: () => this.router.navigate([m.path]) }]),
+      ...m.pages.map((p) => ({
+        label: p.label,
+        hint: m.label,
+        icon: m.icon,
+        run: () => this.router.navigate([p.path]),
+      })),
+    ]),
     ...(
       [
-        ['Cultivos', '/campo/cultivos'],
-        ['Campañas', '/campo/campanas'],
-        ['Fincas', '/campo/fincas'],
         ['Todas las labores', '/labores/todas'],
         ['Todas las cosechas', '/cosechas/todas'],
         ['Movimientos', '/almacen/movimientos'],
@@ -141,36 +149,6 @@ export class Palette {
             icon: 'plus' as const,
             run: () => this.newCost('purchase'),
           },
-          {
-            label: 'Costes',
-            hint: 'Página',
-            icon: 'payments' as const,
-            run: () => this.router.navigate(['/costes']),
-          },
-        ]
-      : []),
-    ...(this.session.can('sales.view')
-      ? [
-          {
-            label: 'Ventas',
-            hint: 'Página',
-            icon: 'sales' as const,
-            run: () => this.router.navigate(['/ventas']),
-          },
-        ]
-      : []),
-    { label: 'Almacén', hint: 'Página', icon: 'stock', run: () => this.router.navigate(['/almacen']) },
-    { label: 'Labores', hint: 'Página', icon: 'work', run: () => this.router.navigate(['/labores']) },
-    { label: 'Cosechas', hint: 'Página', icon: 'harvest', run: () => this.router.navigate(['/cosechas']) },
-    { label: 'Empresa', hint: 'Página', icon: 'company', run: () => this.router.navigate(['/empresa']) },
-    ...(this.session.can('team.manage')
-      ? [
-          {
-            label: 'Equipo',
-            hint: 'Página',
-            icon: 'team' as const,
-            run: () => this.router.navigate(['/equipo']),
-          },
         ]
       : []),
     { label: 'Mi cuenta', hint: 'Página', icon: 'person', run: () => this.router.navigate(['/cuenta']) },
@@ -181,7 +159,7 @@ export class Palette {
           icon: 'plots' as const,
           run: () => {
             this.farm.chooseFarm(s.id);
-            return this.router.navigate(['/campo']);
+            return this.router.navigate(['/campo/parcelas']);
           },
         }))
       : []),
@@ -191,7 +169,7 @@ export class Palette {
       icon: 'plots' as const,
       run: () => {
         this.farm.plotId.set(p.id);
-        return this.router.navigate(['/campo']);
+        return this.router.navigate(['/campo/parcelas']);
       },
     })),
     {

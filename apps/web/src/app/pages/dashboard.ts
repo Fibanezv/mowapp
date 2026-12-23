@@ -19,7 +19,7 @@ import { WeatherSource } from '../widgets/weather';
   imports: [FarmCard, Icon, RouterLink, Scene, State, TaskCalendar, WeatherSource],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="sr-only">Panel</h1>
+    <h1 class="sr-only">Dashboard</h1>
     @if (farm.data()) {
       <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div class="grid min-w-0 gap-4">

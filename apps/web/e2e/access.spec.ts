@@ -78,7 +78,7 @@ test('alta, primer acceso y baja de una persona', async ({ page, browser }) => {
   await other.getByLabel('Contraseña temporal', { exact: true }).fill(temporary);
   await other.getByLabel('Contraseña nueva', { exact: true }).fill('una contraseña mía');
   await other.getByRole('button', { name: 'Cambiar contraseña' }).click();
-  await expect(other.getByRole('heading', { name: 'Panel' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
 
   await row.getByRole('button', { name: 'Dar de baja' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Dar de baja' }).click();
@@ -113,7 +113,16 @@ test('en el móvil los diálogos dejan margen y se puede volver', async ({ page 
   const box = (await dialog.boundingBox())!;
   expect(390 - box.x - box.width).toBeGreaterThanOrEqual(15);
   await page.getByRole('button', { name: 'Cancelar' }).click();
-  await page.getByRole('main').getByRole('link', { name: 'Más' }).click();
-  await page.getByRole('main').getByRole('link', { name: 'Mi cuenta' }).click();
-  await expect(page.getByRole('heading', { name: 'Mi cuenta' })).toBeVisible();
+  // En la barra están las secciones; las páginas de cada una, arriba.
+  await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link')).toHaveText([
+    'Dashboard',
+    'Agenda',
+    'Campo',
+    'Almacén',
+    'Empresa',
+  ]);
+  const pages = page.getByRole('navigation', { name: 'Páginas de Empresa' });
+  await expect(pages.getByRole('link', { name: 'Equipo' })).toHaveAttribute('aria-current', 'page');
+  await pages.getByRole('link', { name: 'Ventas' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ventas');
 });

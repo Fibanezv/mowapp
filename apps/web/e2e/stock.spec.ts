@@ -87,6 +87,25 @@ test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }
   await expect(page.getByRole('button', { name: `Recuperar ${name}` })).toBeVisible();
 });
 
+test('una herramienta se añade desde su página y está también en el almacén', async ({ page }) => {
+  const name = unique('Tijeras');
+  await page.goto('/almacen/materiales');
+  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Categoría').locator('option:checked')).toHaveText('Material');
+  await dialog.getByLabel('Nombre').fill(name);
+  await dialog.getByLabel('Unidad', { exact: true }).fill('ud');
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(dialog).toHaveCount(0);
+  const list = page.getByRole('region', { name: 'Artículos' });
+  await expect(list.getByRole('link', { name: new RegExp(name) })).toBeVisible();
+  await expect(list).not.toContainText('Insumo');
+  await page.goto('/almacen');
+  await list.getByRole('link', { name: new RegExp(name) }).click();
+  await page.getByRole('button', { name: 'Archivar' }).click();
+  await expect(page).toHaveURL(/almacen$/);
+});
+
 test('una cosecha entra en el almacén al anotarla y su lote dice de dónde viene', async ({ page }) => {
   const name = unique('Trufa');
   const notes = unique('Búsqueda');
@@ -162,7 +181,6 @@ test('desde el móvil, los insumos de una labor bajan las existencias y vuelven 
   await expect(dialog).toHaveCount(0);
   expect([await left(page, a.id), await left(page, b.id)]).toEqual([100, 8.5]);
 
-  await phone.getByRole('link', { name: 'Más' }).click();
   await phone.getByRole('link', { name: /Almacén/ }).click();
   await phone.getByRole('link', { name: new RegExp(copper) }).click();
   await expect(phone.getByText('Insumo en Los Almendros').first()).toBeVisible();

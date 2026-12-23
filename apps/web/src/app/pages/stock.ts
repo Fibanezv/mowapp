@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { isLow, ITEM_CATEGORIES, ITEM_CATEGORY_LABELS, type ItemView } from '@mowapp/shared';
+import {
+  isLow,
+  ITEM_CATEGORIES,
+  ITEM_CATEGORY_LABELS,
+  type ItemCategory,
+  type ItemView,
+} from '@mowapp/shared';
 import { quantity } from '../core/format';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
@@ -18,36 +24,45 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Almacén</h1>
+      <h1 class="title text-2xl">{{ category() ? 'Materiales y herramientas' : 'Almacén' }}</h1>
       @if (canEdit()) {
         <div class="flex flex-wrap gap-2">
-          @if (list.hasValue() && list.value().length) {
+          @if (items().length) {
             <button class="btn btn-quiet" (click)="editors.movement()">Anotar movimiento</button>
           }
-          <button class="btn btn-primary" (click)="editors.item()">
-            <mw-icon name="plus" />Nuevo artículo
+          <button class="btn btn-primary" (click)="editors.item(undefined, category())">
+            <mw-icon name="plus" />{{ category() ? 'Añadir' : 'Nuevo artículo' }}
           </button>
         </div>
       }
     </header>
-    <mw-tabs label="Almacén" [tabs]="tabs" />
+    @if (!category()) {
+      <mw-tabs label="Almacén" [tabs]="tabs" />
+    }
     <div class="mb-4 flex flex-wrap items-end gap-3">
       <label class="basis-64"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
-        <input class="field" type="search" placeholder="Nombre o cultivo" (input)="search($event)" />
+        <input
+          class="field"
+          type="search"
+          [placeholder]="category() ? 'Nombre' : 'Nombre o cultivo'"
+          (input)="search($event)"
+        />
       </label>
-      <div class="flex flex-wrap gap-1" role="group" aria-label="Mostrar">
-        @for (f of filters(); track f.id) {
-          <button
-            class="rounded-plot min-h-11 px-3 font-medium"
-            [class]="filter() === f.id ? 'bg-primary text-on-primary' : 'panel hover:bg-sunken'"
-            [attr.aria-pressed]="filter() === f.id"
-            (click)="show(f.id)"
-          >
-            {{ f.label }}
-          </button>
-        }
-      </div>
+      @if (filters().length > 1) {
+        <div class="flex flex-wrap gap-1" role="group" aria-label="Mostrar">
+          @for (f of filters(); track f.id) {
+            <button
+              class="rounded-plot min-h-11 px-3 font-medium"
+              [class]="filter() === f.id ? 'bg-primary text-on-primary' : 'panel hover:bg-sunken'"
+              [attr.aria-pressed]="filter() === f.id"
+              (click)="show(f.id)"
+            >
+              {{ f.label }}
+            </button>
+          }
+        </div>
+      }
     </div>
     <section class="panel max-w-5xl" aria-label="Artículos">
       @if (list.status() === 'error') {
@@ -120,6 +135,8 @@ export class StockPage {
   protected readonly isLow = isLow;
   protected readonly archived = signal(false);
   protected readonly q = signal('');
+  /** Solo los artículos de una categoría. La fija la ruta. */
+  readonly category = input<ItemCategory>();
   /** Categoría o `low`. Vive en la dirección, para llegar desde el panel. */
   readonly mostrar = input<string>();
   protected readonly filter = computed(() => this.mostrar() ?? '');
@@ -127,16 +144,23 @@ export class StockPage {
   protected readonly canEdit = computed(() => this.session.can('stock.manage'));
   protected readonly list = live<ItemView[]>(() => `/api/v1/items?archived=${this.archived()}`);
 
-  private readonly low = computed(() => (this.list.hasValue() ? this.list.value().filter(isLow).length : 0));
+  protected readonly items = computed(() =>
+    (this.list.hasValue() ? this.list.value() : []).filter(
+      (i) => !this.category() || i.category === this.category(),
+    ),
+  );
+  private readonly low = computed(() => this.items().filter(isLow).length);
   protected readonly filters = computed(() => [
     { id: '', label: 'Todo' },
-    ...ITEM_CATEGORIES.map((id) => ({ id: id as string, label: ITEM_CATEGORY_LABELS[id] })),
+    ...(this.category()
+      ? []
+      : ITEM_CATEGORIES.map((id) => ({ id: id as string, label: ITEM_CATEGORY_LABELS[id] }))),
     ...(this.low() || this.filter() === 'low' ? [{ id: 'low', label: `Bajo mínimo (${this.low()})` }] : []),
   ]);
   protected readonly rows = computed(() => {
     const words = plain(this.q()).split(/\s+/).filter(Boolean);
     const filter = this.filter();
-    return (this.list.hasValue() ? this.list.value() : []).filter(
+    return this.items().filter(
       (i) =>
         (!filter || (filter === 'low' ? isLow(i) : i.category === filter)) &&
         words.every((w) => plain(`${i.name} ${i.crop ?? ''}`).includes(w)),
@@ -150,6 +174,12 @@ export class StockPage {
         first: false,
       };
     if (this.archived()) return { title: 'No hay nada archivado', text: '', first: false };
+    if (this.category())
+      return {
+        title: 'Todavía no hay materiales ni herramientas',
+        text: 'Añade cajas, tijeras, mangueras, recambios… con cuántos hay y el mínimo que quieres tener.',
+        first: true,
+      };
     return {
       title: 'Todavía no hay artículos',
       text: 'Añade lo que guardas: abonos, gasóleo, cajas o lo que cosechas.',
@@ -169,7 +199,7 @@ export class StockPage {
   protected detail(i: ItemView) {
     const lots = i.lots.length === 1 ? '1 lote' : `${i.lots.length} lotes`;
     return [
-      ITEM_CATEGORY_LABELS[i.category],
+      !this.category() && ITEM_CATEGORY_LABELS[i.category],
       i.reserved && `${quantity(i.reserved, i.unit)} en pedidos`,
       i.min && `mínimo ${quantity(i.min, i.unit)}`,
       i.trackLots && i.lots.length && lots,

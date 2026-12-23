@@ -1,23 +1,34 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
 import { Session } from '../core/session';
 import { ThemeService } from '../core/theme';
-import { Icon, type IconName } from '../ui/icon';
+import { Icon } from '../ui/icon';
 import { Mark } from '../ui/mark';
 import { TipOutlet } from '../ui/tip';
 import { ToastOutlet } from '../ui/toasts';
+import { Menu } from './menu';
 import { PaletteLauncher } from './palette';
 import { UserMenu } from './user-menu';
 
 @Component({
   selector: 'mw-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Mark, ToastOutlet, TipOutlet, UserMenu],
+  imports: [RouterOutlet, RouterLink, Icon, Mark, ToastOutlet, TipOutlet, UserMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'shortcut($event)' },
   styles: `
-    .on {
+    [aria-current='page'] {
       background: var(--accent);
       color: var(--on-accent);
+    }
+    /* La sección de la página abierta. En el móvil sus páginas no están en la barra: se marca ella. */
+    .within:not([aria-current]) {
+      color: var(--ink);
+    }
+    @media (width < 48rem) {
+      .within:not([aria-current]) {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
     }
   `,
   template: `
@@ -33,8 +44,8 @@ import { UserMenu } from './user-menu';
       >
         <a
           routerLink="/"
-          class="title flex min-h-11 items-center gap-2.5 px-2 text-lg md:w-56 md:shrink-0 md:px-5"
-          aria-label="Mowapp, ir al panel"
+          class="title flex min-h-11 items-center gap-2.5 px-2 text-lg md:w-60 md:shrink-0 md:px-5"
+          aria-label="Mowapp, ir al dashboard"
         >
           <mw-mark />Mowapp
         </a>
@@ -66,25 +77,37 @@ import { UserMenu } from './user-menu';
         </div>
       </header>
     }
-    <div [class.md:pl-56]="session.ready()">
+    <div [class.md:pl-60]="session.ready()">
       @if (session.ready()) {
         <aside
-          class="bg-surface border-line fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] md:top-16 md:right-auto md:w-56 md:overflow-y-auto md:border-t-0 md:border-r md:p-3"
+          class="bg-surface border-line fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] md:top-16 md:right-auto md:w-60 md:overflow-y-auto md:border-t-0 md:border-r md:p-3"
         >
           <nav class="flex gap-1 p-1 md:flex-col md:p-0" aria-label="Principal">
-            @for (l of links(); track l.path) {
-              <a
-                [routerLink]="l.path"
-                routerLinkActive="on"
-                ariaCurrentWhenActive="page"
-                [routerLinkActiveOptions]="{ exact: l.path === '/' }"
-                [class]="
-                  l.only === 'wide' ? 'hidden md:flex' : l.only === 'narrow' ? 'flex md:hidden' : 'flex'
-                "
-                class="rounded-plot text-ink-2 hover:bg-sunken min-h-13 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base"
-              >
-                <mw-icon [name]="l.icon" />{{ l.label }}
-              </a>
+            @for (s of menu.sections(); track s.path) {
+              <div class="flex-1 md:flex-none">
+                <a
+                  [routerLink]="s.path"
+                  [attr.aria-current]="menu.current() === s.path ? 'page' : null"
+                  [class.within]="menu.section()?.path === s.path"
+                  class="rounded-plot text-ink-2 hover:bg-sunken flex min-h-13 flex-col items-center justify-center gap-0.5 text-xs font-medium md:min-h-11 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base"
+                >
+                  <mw-icon [name]="s.icon" />{{ s.label }}
+                </a>
+                @if (s.pages.length) {
+                  <ul class="mb-1 hidden md:block">
+                    @for (p of s.pages; track p.path) {
+                      <li>
+                        <a
+                          [routerLink]="p.path"
+                          [attr.aria-current]="menu.current() === p.path ? 'page' : null"
+                          class="rounded-plot text-ink-2 hover:bg-sunken flex min-h-9 items-center pr-1 pl-11 text-sm font-medium"
+                          >{{ p.label }}</a
+                        >
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
             }
           </nav>
         </aside>
@@ -99,6 +122,21 @@ import { UserMenu } from './user-menu';
             : ''
         "
       >
+        @if (session.ready() && menu.siblings().length) {
+          <nav
+            class="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 md:hidden"
+            [attr.aria-label]="'Páginas de ' + menu.section()!.label"
+          >
+            @for (p of menu.siblings(); track p.path) {
+              <a
+                class="panel text-ink-2 flex min-h-11 items-center px-3 text-sm font-medium whitespace-nowrap"
+                [routerLink]="p.path"
+                [attr.aria-current]="menu.current() === p.path ? 'page' : null"
+                >{{ p.short ?? p.label }}</a
+              >
+            }
+          </nav>
+        }
         <router-outlet />
       </main>
     </div>
@@ -110,29 +148,7 @@ export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly palette = inject(PaletteLauncher);
   protected readonly session = inject(Session);
-  /** `wide`: solo en el menú lateral. En el móvil se llega desde «Más», que solo sale allí (`narrow`). */
-  protected readonly links = computed(() => {
-    const links: { path: string; label: string; icon: IconName; only?: 'wide' | 'narrow' }[] = [
-      { path: '/', label: 'Panel', icon: 'panel' },
-      { path: '/agenda', label: 'Agenda', icon: 'agenda' },
-      { path: '/labores', label: 'Labores', icon: 'work' },
-      { path: '/cosechas', label: 'Cosechas', icon: 'harvest', only: 'wide' },
-      { path: '/campo', label: 'Campo', icon: 'plots' },
-      { path: '/almacen', label: 'Almacén', icon: 'stock', only: 'wide' },
-    ];
-    if (this.session.can('sales.view'))
-      links.push({ path: '/ventas', label: 'Ventas', icon: 'sales', only: 'wide' });
-    if (this.session.can('costs.manage'))
-      links.push({ path: '/costes', label: 'Costes', icon: 'payments', only: 'wide' });
-    if (this.session.can('team.manage'))
-      links.push({ path: '/equipo', label: 'Equipo', icon: 'team', only: 'wide' });
-    links.push(
-      { path: '/empresa', label: 'Empresa', icon: 'company', only: 'wide' },
-      { path: '/mas', label: 'Más', icon: 'more', only: 'narrow' },
-    );
-    return links;
-  });
-
+  protected readonly menu = inject(Menu);
   protected themeLabel() {
     return this.theme.theme() === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
   }

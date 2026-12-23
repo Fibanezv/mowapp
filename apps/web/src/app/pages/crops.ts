@@ -4,21 +4,19 @@ import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
-import { FIELD_TABS, Tabs } from '../ui/tabs';
 import { Editors } from './editors';
 
 @Component({
   selector: 'mw-crops',
-  imports: [Icon, State, Tabs],
+  imports: [Icon, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
+    <header class="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Cultivos</h1>
       @if (canEdit()) {
         <button class="btn btn-primary" (click)="editors.crop()"><mw-icon name="plus" />Nuevo cultivo</button>
       }
     </header>
-    <mw-tabs label="Campo" [tabs]="tabs" />
     <section class="panel max-w-5xl" aria-label="Cultivos">
       @if (list.status() === 'error') {
         <mw-state
@@ -96,7 +94,6 @@ export class CropsPage {
   protected readonly editors = inject(Editors);
   private readonly records = inject(Records);
   private readonly session = inject(Session);
-  protected readonly tabs = FIELD_TABS;
   protected readonly archived = signal(false);
   protected readonly canEdit = computed(() => this.session.can('field.edit'));
   protected readonly list = live<CropView[]>(() => `/api/v1/crops?archived=${this.archived()}`);
