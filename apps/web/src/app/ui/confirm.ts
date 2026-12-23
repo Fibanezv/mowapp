@@ -13,7 +13,7 @@ interface ConfirmData {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bg-surface rounded-plot block w-md max-w-full p-6' },
   template: `
-    <h2 id="confirm-title" class="wide text-xl">{{ data.title }}</h2>
+    <h2 id="confirm-title" class="title text-lg">{{ data.title }}</h2>
     <p class="text-ink-2 mt-2">{{ data.text }}</p>
     <div class="mt-6 flex flex-wrap justify-end gap-2">
       <button class="btn btn-quiet" (click)="ref.close(false)">Cancelar</button>

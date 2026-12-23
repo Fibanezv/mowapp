@@ -1,64 +1,75 @@
 @import '@fontsource-variable/archivo/wdth.css';
-@import 'gridstack/dist/gridstack.css';
 @import 'tailwindcss';
 
 /* Tokens. Los componentes nunca escriben colores a mano: usan estos nombres. */
 :root {
   color-scheme: light;
-  --canvas: #e1e6de;
-  --surface: #fbfcfa;
-  --sunken: #eef1eb;
-  --ink: #14201b;
-  --ink-2: #4a5751;
-  --line: #c6cec5;
-  --primary: #14201b;
-  --on-primary: #fbfcfa;
-  --accent: #f2c91b;
-  --on-accent: #14201b;
-  --focus: #0b5fd0;
-  --danger: #b3261e;
-  --land: #c3ccb1;
-  --contour: #aeb99a;
-  --sun-tile: #f2c91b;
-  --on-sun: #14201b;
-  --on-sun-2: #453a08;
-  --water-tile: #07506b;
-  --on-water: #eefaff;
-  --on-water-2: #b5dcea;
-  --water-mark: #7fd6f2;
-  --c-trufa: #1b7f4b;
-  --c-cereal: #e08a00;
-  --c-lavanda: #5b4fd1;
-  --c-almendro: #d1477f;
-  --c-agua: #0090b8;
-  --c-vina: #9a2a2a;
-  --c-otro: #6b756f;
+  --canvas: #f3f5f2;
+  --surface: #ffffff;
+  --sunken: #eef1ec;
+  --ink: #1b231f;
+  --ink-2: #55605a;
+  --line: #dce1da;
+  --primary: #2c5a41;
+  --on-primary: #ffffff;
+  --accent: #e3ece5;
+  --on-accent: #1f4531;
+  --focus: #1d63c4;
+  --danger: #a5302a;
+  --warning: #8a5200;
+  --mark: #4a7d5f;
+  --mark-soft: #cfdfd4;
+  --water: #3d7b99;
+  /* Plano de parcelas: tonos de tierra y vegetación, como en una foto aérea. */
+  --land: #e4e7dd;
+  --edge: #7d755f;
+  --shade: #3b3424;
+  --soil-trufa: #c9bb9e;
+  --plant-trufa: #55694a;
+  --soil-almendro: #cdbfa3;
+  --plant-almendro: #8b9668;
+  --soil-vina: #c4b196;
+  --plant-vina: #66744a;
+  --soil-lavanda: #c5bba8;
+  --plant-lavanda: #8a8492;
+  --soil-cereal: #cfc28c;
+  --plant-cereal: #a99a5e;
+  --soil-otro: #b7a486;
+  --plant-otro: #718657;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #0d1322;
-  --surface: #182136;
-  --sunken: #111a2c;
-  --ink: #eef2ee;
-  --ink-2: #a9b5c4;
-  --line: #33405a;
-  --primary: #f2c91b;
-  --on-primary: #14201b;
+  --canvas: #111513;
+  --surface: #191f1c;
+  --sunken: #222a26;
+  --ink: #e8ede9;
+  --ink-2: #a3afa8;
+  --line: #2f3834;
+  --primary: #93c5a6;
+  --on-primary: #10201a;
+  --accent: #26382e;
+  --on-accent: #c4e3cf;
   --focus: #8fc1ff;
   --danger: #ff9a8f;
-  --land: #1d2a35;
-  --contour: #2a3a45;
-  --sun-tile: #2e2a14;
-  --on-sun: #ffe577;
-  --on-sun-2: #d9c98a;
-  --water-tile: #0a3247;
-  --c-trufa: #2b9b63;
-  --c-cereal: #be8a00;
-  --c-lavanda: #8a78f0;
-  --c-almendro: #d9607f;
-  --c-agua: #1e93d2;
-  --c-vina: #c2592a;
-  --c-otro: #7d8a94;
+  --warning: #e6b566;
+  --mark: #6fa686;
+  --mark-soft: #33483c;
+  --water: #69a9c7;
+  --land: #1d2320;
+  --edge: #8a8068;
+  --shade: #14110a;
+  --soil-trufa: #6a604b;
+  --plant-trufa: #3c4d36;
+  --soil-almendro: #6f6550;
+  --plant-almendro: #8a9468;
+  --soil-vina: #67593f;
+  --plant-vina: #8c9a68;
+  --soil-lavanda: #635b4d;
+  --plant-lavanda: #9b93ad;
+  --soil-cereal: #7a7146;
+  --plant-cereal: #9b8f5a;
+  --soil-otro: #5d5139;
+  --plant-otro: #84996a;
 }
 
 @theme inline {
@@ -74,7 +85,8 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-danger: var(--danger);
-  --radius-plot: 4px;
+  --color-warning: var(--warning);
+  --radius-plot: 8px;
 }
 
 @layer base {
@@ -104,20 +116,20 @@
   }
 }
 
-/* La anchura de Archivo es la voz de la marca: titulares y cifras anchos, texto normal. */
-@utility wide {
-  font-stretch: 125%;
-  font-weight: 760;
-  letter-spacing: -0.02em;
+@utility title {
+  font-weight: 640;
+  letter-spacing: -0.012em;
 }
 @utility figure {
-  font-stretch: 125%;
-  font-weight: 780;
-  letter-spacing: -0.035em;
-  line-height: 0.95;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
-@utility narrow {
-  font-stretch: 82%;
+@utility panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 @utility btn {
   display: inline-flex;
@@ -126,8 +138,8 @@
   gap: 0.5rem;
   min-height: 2.75rem;
   padding-inline: 1rem;
-  border-radius: 4px;
-  font-weight: 640;
+  border-radius: 8px;
+  font-weight: 600;
   white-space: nowrap;
   transition:
     background-color 0.15s,
@@ -148,8 +160,8 @@
   }
 }
 @utility btn-quiet {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--line);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
   &:hover:not(:disabled) {
     background: var(--sunken);
   }
@@ -161,10 +173,10 @@
 @utility field {
   min-height: 2.75rem;
   width: 100%;
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--surface);
   padding-inline: 0.75rem;
-  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink-2) 65%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink-2) 65%, var(--surface));
   &[aria-invalid='true'] {
     box-shadow: inset 0 0 0 2px var(--danger);
   }
@@ -206,21 +218,11 @@
   clip-path: inset(50%);
 }
 
-.grid-stack > .grid-stack-item > .grid-stack-item-content {
-  overflow: hidden;
-  border-radius: 4px;
-}
-.grid-stack > .grid-stack-placeholder > .placeholder-content {
-  border: 2px dashed var(--ink-2);
-  border-radius: 4px;
-  background: transparent;
-}
-
 ::view-transition-old(page) {
   animation: page-out 0.14s ease-in both;
 }
 ::view-transition-new(page) {
-  animation: page-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: page-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 @keyframes page-out {
   to {
@@ -230,7 +232,7 @@
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(4px);
   }
 }
 @media (prefers-reduced-motion: reduce) {

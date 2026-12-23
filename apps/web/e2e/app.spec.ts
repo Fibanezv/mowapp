@@ -1,20 +1,33 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-const tile = (page: Page, name: string) => page.locator(`section[aria-label="${name}"]`);
-
-test('elegir una parcela filtra el resto del panel', async ({ page }) => {
+test('elegir una parcela filtra el panel y se puede quitar', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Finca Los Quejigos');
-  await expect(page.locator('.plot')).toHaveCount(8);
-  await page
-    .locator('.plot', { hasNot: page.locator('text') })
-    .first()
-    .focus();
+  const plots = page.getByRole('group', { name: 'Plano de parcelas' }).getByRole('button');
+  await expect(plots).toHaveCount(8);
+  const hours = page.locator('mw-hours .figure');
+  const all = await hours.textContent();
+  await page.getByRole('button', { name: /^Carrascal Alto/ }).focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.plot[aria-pressed="true"]')).toHaveCount(1);
-  await expect(tile(page, 'Agua')).toContainText('Carrascal Alto');
-  await page.getByRole('button', { name: 'Quitar la selección' }).click();
-  await expect(tile(page, 'Agua')).toContainText('Toda la finca');
+  await expect(hours).not.toHaveText(all!);
+  await page.getByRole('button', { name: /Quitar la selección/ }).click();
+  await expect(hours).toHaveText(all!);
+});
+
+test('cada parcela se dibuja con sus plantas', async ({ page }) => {
+  await page.goto('/parcelas');
+  await page
+    .getByRole('button', { name: /^Huerto de Casa/ })
+    .first()
+    .click();
+  const sheet = page.getByRole('region', { name: 'Ficha de Huerto de Casa' });
+  await expect(sheet.getByText('Hortícolas')).toBeVisible();
+  expect(await sheet.locator('mw-plot-plan rect').count()).toBeGreaterThan(8);
+  await page
+    .getByRole('button', { name: /^Viña Vieja/ })
+    .first()
+    .click();
+  await expect(page.getByText('No hay riegos registrados.')).toBeVisible();
 });
 
 test('completar una tarea se guarda y se puede deshacer', async ({ page }) => {
@@ -37,37 +50,6 @@ test('si el servidor falla, la tarea vuelve a su estado', async ({ page }) => {
   await task.click();
   await expect(page.getByRole('status')).toContainText('No se ha podido guardar');
   await expect(task).toHaveAttribute('aria-checked', 'false');
-});
-
-test('el panel se personaliza, se recuerda y se restablece', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Editar panel' }).click();
-  await page.getByRole('button', { name: 'Quitar Agua' }).click();
-  await expect(tile(page, 'Agua')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Mover Cielo' }).press('Shift+ArrowDown');
-  await expect(tile(page, 'Cielo')).toHaveAttribute('gs-h', '9');
-
-  const grip = page.getByRole('button', { name: 'Mover Hoy en el campo' });
-  await grip.scrollIntoViewIfNeeded();
-  const from = (await grip.boundingBox())!;
-  await page.mouse.move(from.x + 60, from.y + 20);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 300, from.y + 24, { steps: 6 });
-  await page.mouse.move(from.x + 560, from.y + 24, { steps: 12 });
-  await page.mouse.up();
-  await expect(tile(page, 'Hoy en el campo')).not.toHaveAttribute('gs-x', '0');
-
-  await page.reload();
-  await expect(tile(page, 'Cielo')).toHaveAttribute('gs-h', '9');
-  await expect(tile(page, 'Hoy en el campo')).not.toHaveAttribute('gs-x', '0');
-  await expect(tile(page, 'Agua')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Editar panel' }).click();
-  await page.getByRole('button', { name: 'Agua', exact: true }).click();
-  await expect(tile(page, 'Agua')).toBeVisible();
-  await page.getByRole('button', { name: 'Restablecer' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Restablecer' }).click();
-  await expect(tile(page, 'Cielo')).toHaveAttribute('gs-h', '8');
 });
 
 test('las labores se filtran y ordenan desde la dirección', async ({ page }) => {
@@ -96,7 +78,7 @@ test('el buscador rápido lleva a una parcela con el teclado', async ({ page }) 
   await page.getByRole('combobox', { name: 'Buscar' }).fill('vina');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/parcelas/);
-  await expect(page.getByRole('heading', { name: 'Historial de Viña Vieja' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Viña Vieja' })).toBeVisible();
 });
 
 for (const path of ['/', '/parcelas', '/labores', '/sistema'])

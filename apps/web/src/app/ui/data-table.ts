@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import type { Page } from '@mowapp/shared';
-import { CropSwatch } from './crop';
 import { Icon } from './icon';
 import { State } from './state';
 
@@ -10,13 +9,12 @@ export interface Column<T> {
   /** Si se indica, la columna se puede ordenar por esta clave. */
   sort?: string;
   numeric?: boolean;
-  crop?: (row: T) => string | null;
 }
 
 /** Tabla con orden y paginación en servidor. En móvil cada fila pasa a ser una ficha. */
 @Component({
   selector: 'mw-table',
-  imports: [Icon, State, CropSwatch],
+  imports: [Icon, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -38,14 +36,14 @@ export interface Column<T> {
         text="Prueba con otra palabra o quita algún filtro."
       />
     } @else {
-      <table class="block w-full text-left md:table" [class.opacity-60]="busy()" [attr.aria-busy]="busy()">
+      <table class="block w-full text-left lg:table" [class.opacity-60]="busy()" [attr.aria-busy]="busy()">
         <caption class="sr-only">
           {{
             caption()
           }}
         </caption>
-        <thead class="hidden md:table-header-group">
-          <tr class="border-line border-b-2">
+        <thead class="hidden lg:table-header-group">
+          <tr class="border-line border-b">
             @for (c of columns(); track c.label) {
               <th
                 scope="col"
@@ -54,42 +52,40 @@ export interface Column<T> {
                 [attr.aria-sort]="ariaSort(c)"
               >
                 @if (c.sort) {
-                  <button class="inline-flex min-h-11 items-center gap-1 font-bold" (click)="toggle(c.sort)">
+                  <button
+                    class="inline-flex min-h-11 items-center gap-1 font-semibold"
+                    (click)="toggle(c.sort)"
+                  >
                     {{ c.label }}
                     @if (sort() === c.sort || sort() === '-' + c.sort) {
                       <mw-icon [name]="sort().startsWith('-') ? 'down' : 'up'" [size]="14" />
                     }
                   </button>
                 } @else {
-                  <span class="font-bold">{{ c.label }}</span>
+                  <span class="font-semibold">{{ c.label }}</span>
                 }
               </th>
             }
           </tr>
         </thead>
-        <tbody class="block md:table-row-group">
+        <tbody class="block lg:table-row-group">
           @for (row of rows(); track $index) {
             <tr
-              class="border-line hover:bg-sunken grid grid-cols-2 gap-x-4 gap-y-1 border-b p-4 md:table-row md:p-0"
+              class="border-line hover:bg-sunken grid grid-cols-2 gap-x-4 gap-y-1 border-b p-4 lg:table-row lg:p-0"
             >
               @for (c of columns(); track c.label; let first = $first) {
                 <td
-                  class="md:px-4 md:py-3"
+                  class="lg:px-4 lg:py-3"
                   [class.col-span-2]="first"
-                  [class.font-bold]="first"
-                  [class.md:text-right]="c.numeric"
+                  [class.font-medium]="first"
+                  [class.lg:text-right]="c.numeric"
                   [class.tabular-nums]="c.numeric"
+                  [class.whitespace-nowrap]="c.numeric || c.sort === 'date'"
                 >
                   @if (!first) {
-                    <span class="text-ink-2 block text-sm md:hidden">{{ c.label }}</span>
+                    <span class="text-ink-2 block text-sm lg:hidden">{{ c.label }}</span>
                   }
-                  @if (c.crop) {
-                    <span class="inline-flex items-center gap-2"
-                      ><mw-crop-swatch class="size-5" [crop]="c.crop(row)" />{{ c.text(row) }}</span
-                    >
-                  } @else {
-                    {{ c.text(row) }}
-                  }
+                  {{ c.text(row) }}
                 </td>
               }
             </tr>

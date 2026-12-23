@@ -18,7 +18,7 @@ export const routes: Routes = [
   },
   {
     path: 'sistema',
-    title: 'Sistema visual · Mowapp',
+    title: 'Componentes · Mowapp',
     loadComponent: () => import('./pages/system').then((m) => m.SystemPage),
   },
   { path: '**', redirectTo: '' },

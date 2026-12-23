@@ -12,46 +12,12 @@ import { PaletteLauncher } from './palette';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'shortcut($event)' },
   styles: `
-    .rail {
-      background: #14201b;
-      color: #dfe8e0;
-    }
-    :host-context([data-theme='dark']) .rail {
-      background: #090e1a;
-    }
-    .item {
-      position: relative;
-      transition: color 0.15s;
-    }
-    .item:hover {
-      color: #fff;
-    }
-    .item .patch {
-      position: absolute;
-      inset: 3px 6px;
-      background: #f2c91b;
-      clip-path: polygon(6% 0, 100% 8%, 95% 100%, 0 92%);
-      scale: 0.6;
-      opacity: 0;
-      transition:
-        scale 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4),
-        opacity 0.12s;
-    }
-    .item.on {
-      color: #14201b;
-    }
-    .item.on .patch {
-      scale: 1;
-      opacity: 1;
-    }
-    .item > :not(.patch) {
-      position: relative;
-    }
     main {
       view-transition-name: page;
     }
-    .rail :focus-visible {
-      outline-color: #8fc1ff;
+    .on {
+      background: var(--accent);
+      color: var(--on-accent);
     }
   `,
   template: `
@@ -61,53 +27,47 @@ import { PaletteLauncher } from './palette';
       (click)="skip($event)"
       >Saltar al contenido</a
     >
-    <div class="md:pl-24">
+    <div class="md:pl-56">
       <aside
-        class="rail fixed inset-x-0 bottom-0 z-50 flex pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:w-24 md:flex-col md:py-4"
+        class="bg-surface border-line fixed inset-x-0 bottom-0 z-50 border-t pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:flex md:w-56 md:flex-col md:border-t-0 md:border-r md:p-3"
       >
-        <a routerLink="/" class="mb-5 hidden justify-center md:flex" aria-label="Mowapp, ir al panel">
-          <svg width="44" height="44" viewBox="0 0 32 32" aria-hidden="true">
-            <path fill="#2b9b63" d="M2 3l15-1-2 13-13 3z" />
-            <path fill="#f2c91b" d="M19 2l11 2v14l-13-3z" />
-            <path fill="#8a78f0" d="M2 20l13-3 3 13H3z" />
-            <path fill="#d9607f" d="M17 17l13 3-1 9-9 1z" />
-          </svg>
+        <a routerLink="/" class="title mb-4 hidden min-h-11 items-center gap-2.5 px-2 text-lg md:flex">
+          <img src="icon.svg" alt="" width="28" height="28" />Mowapp
         </a>
-        <nav class="flex w-full justify-around md:flex-col md:gap-1" aria-label="Principal">
+        <nav class="flex gap-1 p-1 md:flex-col md:p-0" aria-label="Principal">
           @for (l of links; track l.path) {
             <a
               [routerLink]="l.path"
               routerLinkActive="on"
               ariaCurrentWhenActive="page"
               [routerLinkActiveOptions]="{ exact: l.path === '/' }"
-              class="item flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-[13px] font-semibold"
+              class="rounded-plot text-ink-2 hover:bg-sunken flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base"
             >
-              <span class="patch"></span>
-              <mw-icon [name]="l.icon" [size]="22" />
-              <span class="narrow">{{ l.label }}</span>
+              <mw-icon [name]="l.icon" />{{ l.label }}
             </a>
           }
         </nav>
-        <div class="mt-auto hidden flex-col items-center gap-1 md:flex">
+        <div class="mt-auto hidden flex-col gap-1 md:flex">
           <button
-            class="grid size-12 place-items-center"
-            aria-label="Buscar (Ctrl K)"
-            title="Buscar (Ctrl K)"
+            class="rounded-plot text-ink-2 hover:bg-sunken flex min-h-11 items-center gap-3 px-3 font-medium"
             (click)="palette.open()"
           >
-            <mw-icon name="search" [size]="22" />
+            <mw-icon name="search" />Buscar<kbd class="ml-auto text-xs">Ctrl K</kbd>
           </button>
           <button
-            class="grid size-12 place-items-center"
-            [attr.aria-label]="themeLabel()"
-            [title]="themeLabel()"
+            class="rounded-plot text-ink-2 hover:bg-sunken flex min-h-11 items-center gap-3 px-3 font-medium"
             (click)="theme.toggle()"
           >
-            <mw-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" [size]="22" />
+            <mw-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />{{
+              theme.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro'
+            }}
           </button>
         </div>
       </aside>
-      <div class="flex justify-end gap-1 px-3 pt-2 md:hidden">
+      <div class="flex items-center justify-end gap-1 px-2 pt-2 md:hidden">
+        <span class="title mr-auto flex items-center gap-2 px-2"
+          ><img src="icon.svg" alt="" width="24" height="24" />Mowapp</span
+        >
         <button class="btn btn-icon" aria-label="Buscar" (click)="palette.open()">
           <mw-icon name="search" />
         </button>
@@ -115,7 +75,11 @@ import { PaletteLauncher } from './palette';
           <mw-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
         </button>
       </div>
-      <main id="contenido" tabindex="-1" class="min-h-dvh px-3 pb-28 outline-none md:px-6 md:pt-6 md:pb-10">
+      <main
+        id="contenido"
+        tabindex="-1"
+        class="mx-auto min-h-dvh max-w-[100rem] px-4 pt-2 pb-28 outline-none md:px-8 md:pt-6 md:pb-10"
+      >
         <router-outlet />
       </main>
     </div>
@@ -130,11 +94,10 @@ export class App {
     { path: '/', label: 'Panel', icon: 'panel' },
     { path: '/parcelas', label: 'Parcelas', icon: 'plots' },
     { path: '/labores', label: 'Labores', icon: 'work' },
-    { path: '/sistema', label: 'Sistema', icon: 'system' },
   ];
 
   protected themeLabel() {
-    return this.theme.theme() === 'dark' ? 'Cambiar a modo día' : 'Cambiar a modo noche';
+    return this.theme.theme() === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
   }
   protected skip(e: Event) {
     e.preventDefault();

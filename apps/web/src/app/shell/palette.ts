@@ -12,14 +12,12 @@ import {
 import { Router } from '@angular/router';
 import { Farm } from '../core/farm';
 import { ThemeService } from '../core/theme';
-import { CropSwatch } from '../ui/crop';
 import { Icon, type IconName } from '../ui/icon';
 
 interface Command {
   label: string;
   hint: string;
-  icon?: IconName;
-  crop?: string | null;
+  icon: IconName;
   run: () => unknown;
 }
 
@@ -27,11 +25,11 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 
 @Component({
   selector: 'mw-palette',
-  imports: [Icon, CropSwatch],
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bg-surface rounded-plot block w-xl max-w-full overflow-hidden' },
   template: `
-    <div class="border-line flex items-center gap-3 border-b-2 px-4">
+    <div class="border-line flex items-center gap-3 border-b px-4">
       <mw-icon name="search" />
       <input
         class="h-16 w-full bg-transparent text-lg outline-none"
@@ -60,11 +58,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
           (pointermove)="active.set(i)"
           (click)="run(c)"
         >
-          @if (c.icon) {
-            <mw-icon [name]="c.icon" />
-          } @else {
-            <mw-crop-swatch class="size-5" [crop]="c.crop ?? null" />
-          }
+          <mw-icon [name]="c.icon" />
           <span class="font-semibold">{{ c.label }}</span>
           <span class="ml-auto text-sm opacity-75">{{ c.hint }}</span>
         </li>
@@ -93,23 +87,17 @@ export class Palette {
     ...this.farm.plots().map((p) => ({
       label: p.name,
       hint: p.crop ?? 'Sin cultivo',
-      crop: p.crop,
+      icon: 'plots' as const,
       run: () => {
         this.farm.plotId.set(p.id);
         return this.router.navigate(['/parcelas']);
       },
     })),
     {
-      label: this.theme.theme() === 'dark' ? 'Cambiar a modo día' : 'Cambiar a modo noche',
+      label: this.theme.theme() === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro',
       hint: 'Acción',
       icon: this.theme.theme() === 'dark' ? 'sun' : 'moon',
       run: () => this.theme.toggle(),
-    },
-    {
-      label: 'Sistema visual',
-      hint: 'Página',
-      icon: 'system',
-      run: () => this.router.navigate(['/sistema']),
     },
   ]);
   protected readonly results = computed(() => {

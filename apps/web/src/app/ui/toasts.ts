@@ -35,7 +35,7 @@ export class Toasts {
   },
   styles: `
     .toast {
-      animation: rise 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+      animation: rise 0.18s ease-out;
     }
     @keyframes rise {
       from {
@@ -46,7 +46,7 @@ export class Toasts {
   `,
   template: `@for (t of toasts.list(); track t.id) {
     <div
-      class="toast bg-primary text-on-primary rounded-plot pointer-events-auto flex min-h-12 max-w-lg items-center gap-3 pl-4"
+      class="toast bg-ink text-surface rounded-plot pointer-events-auto flex min-h-12 max-w-lg items-center gap-3 pl-4"
     >
       <mw-icon [name]="t.tone === 'ok' ? 'check' : 'alert'" />
       <span class="py-3">{{ t.text }}</span>

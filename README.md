@@ -6,7 +6,7 @@ Está pensada para explotaciones pequeñas y medianas, con cualquier cultivo, y 
 
 ## Qué incluye
 
-- **Panel:** widgets que se mueven y cambian de tamaño, con mapa de parcelas, tiempo, tareas, agua, almacén y ventas.
+- **Panel:** resumen de la finca con el plano de parcelas, tareas, tiempo, almacén, lotes, horas, riego y ventas.
 - **Campo:** fincas, parcelas dibujadas sobre el mapa, cultivos y campañas.
 - **Trabajo:** agenda de tareas y registro de labores, riegos, tratamientos, incidencias y cosechas.
 - **Almacén:** existencias, movimientos, avisos de mínimo y lotes con su origen.

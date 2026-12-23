@@ -2,79 +2,87 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { ACTIVITY_LABELS } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { duration, longDate, num } from '../core/format';
-import { CropSwatch } from '../ui/crop';
+import { PlotPlan } from '../ui/plot-drawing';
 import { State } from '../ui/state';
-import { AerialWidget } from '../widgets/aerial';
-import { WaterWidget } from '../widgets/water';
-import { WheelWidget } from '../widgets/wheel';
+import { HoursWidget, IrrigationWidget } from '../widgets/charts';
+import { FarmPlan } from '../widgets/farm-plan';
 
 @Component({
   selector: 'mw-plots',
-  imports: [AerialWidget, WheelWidget, WaterWidget, CropSwatch, State],
+  imports: [FarmPlan, HoursWidget, IrrigationWidget, PlotPlan, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="wide mb-4 text-3xl md:text-4xl">Parcelas</h1>
+    <h1 class="title mb-5 text-2xl">Parcelas</h1>
     @if (farm.data()) {
-      <div class="grid gap-1.5 lg:h-[34rem] lg:grid-cols-[1fr_22rem]">
-        <mw-aerial class="rounded-plot h-[60vw] lg:h-full" />
-        <ul class="bg-surface rounded-plot overflow-auto">
-          @for (p of farm.plots(); track p.id) {
+      <div class="grid gap-4 lg:grid-cols-[1fr_21rem]">
+        <section class="panel" aria-label="Plano de la finca">
+          <mw-farm-plan class="h-72 lg:h-[34rem]" />
+        </section>
+        <ul class="panel overflow-auto lg:h-[calc(34rem+2px)]">
+          @for (s of farm.scene().shapes; track s.plot.id) {
             <li class="border-line border-b last:border-0">
               <button
-                class="hover:bg-sunken flex min-h-[4.2rem] w-full items-stretch gap-3 text-left"
-                [class.bg-sunken]="farm.plotId() === p.id"
-                [attr.aria-pressed]="farm.plotId() === p.id"
-                (click)="farm.toggle(p.id)"
+                class="flex min-h-[4.2rem] w-full items-center gap-3 px-4 py-2 text-left"
+                [class]="farm.plotId() === s.plot.id ? 'bg-accent text-on-accent' : 'hover:bg-sunken'"
+                [attr.aria-pressed]="farm.plotId() === s.plot.id"
+                (click)="farm.toggle(s.plot.id)"
               >
-                <mw-crop-swatch
-                  class="rounded-none! transition-[width] duration-200"
-                  [class]="farm.plotId() === p.id ? 'w-16' : 'w-10'"
-                  [crop]="p.crop"
-                />
-                <span class="flex-1 self-center py-2 leading-tight"
-                  ><b class="block">{{ p.name }}</b
-                  ><span class="text-ink-2 text-sm">{{ p.crop }}</span></span
+                <mw-plot-plan class="h-11 w-14" [shape]="s" [scale]="3" />
+                <span class="min-w-0 flex-1 leading-snug"
+                  ><span class="block font-medium">{{ s.plot.name }}</span
+                  ><span class="text-sm opacity-80">{{ s.plot.crop ?? 'Sin cultivo' }}</span></span
                 >
-                <span class="self-center pr-4 font-semibold tabular-nums">{{ num(p.areaHa ?? 0) }} ha</span>
+                <span class="text-sm whitespace-nowrap tabular-nums">{{ num(s.plot.areaHa ?? 0) }} ha</span>
               </button>
             </li>
           }
         </ul>
       </div>
-      @if (farm.plot(); as p) {
-        <div class="mt-1.5 grid auto-rows-[27rem] gap-1.5 lg:grid-cols-[1.2fr_1fr_1fr]">
-          <section class="bg-surface rounded-plot overflow-auto p-4">
-            <h2 class="wide text-xl">Historial de {{ p.name }}</h2>
-            <p class="text-ink-2">
-              {{ p.variety ? p.variety + ', ' : '' }}desde
-              {{ p.plantedAt ? longDate(p.plantedAt) : 'fecha sin anotar' }}
-            </p>
-            <ol class="mt-3">
-              @for (a of history(); track a.id) {
-                <li class="border-line grid grid-cols-[6.5rem_1fr_auto] gap-3 border-t py-2.5">
-                  <span class="text-ink-2 tabular-nums">{{ longDate(a.date) }}</span>
-                  <span
-                    ><b>{{ labels[a.kind] }}</b> {{ a.notes }}</span
-                  >
-                  <span class="tabular-nums">{{ amount(a) }}</span>
-                </li>
-              } @empty {
-                <li>
-                  <mw-state
-                    title="Sin labores este año"
-                    text="Lo que se registre en esta parcela aparecerá aquí."
-                  />
-                </li>
+      @if (shape(); as s) {
+        <section
+          class="mt-4 grid gap-4 lg:grid-cols-[1fr_1.4fr]"
+          [attr.aria-label]="'Ficha de ' + s.plot.name"
+        >
+          <div class="panel p-5">
+            <h2 class="title text-xl">{{ s.plot.name }}</h2>
+            <mw-plot-plan class="my-4 h-64" [shape]="s" [scale]="0.8" />
+            <dl class="text-sm">
+              @for (f of facts(); track f[0]) {
+                <div class="border-line flex justify-between gap-4 border-t py-2">
+                  <dt class="text-ink-2">{{ f[0] }}</dt>
+                  <dd class="text-right font-medium">{{ f[1] }}</dd>
+                </div>
               }
-            </ol>
-          </section>
-          <mw-wheel class="rounded-plot overflow-hidden" />
-          <mw-water class="rounded-plot overflow-hidden" />
-        </div>
+            </dl>
+          </div>
+          <div class="grid content-start gap-4 md:grid-cols-2">
+            <mw-hours />
+            <mw-irrigation />
+            <div class="panel p-5 md:col-span-2">
+              <h2 class="title mb-2">Últimas labores</h2>
+              <ol>
+                @for (a of history(); track a.id) {
+                  <li class="border-line grid grid-cols-[6.5rem_1fr_auto] gap-3 border-t py-2 text-sm">
+                    <span class="text-ink-2 tabular-nums">{{ longDate(a.date) }}</span>
+                    <span
+                      ><span class="font-medium">{{ labels[a.kind] }}.</span> {{ a.notes }}</span
+                    >
+                    <span class="tabular-nums">{{ amount(a) }}</span>
+                  </li>
+                } @empty {
+                  <li>
+                    <mw-state
+                      title="Sin labores este año"
+                      text="Las que registres en esta parcela aparecerán aquí."
+                    />
+                  </li>
+                }
+              </ol>
+            </div>
+          </div>
+        </section>
       } @else {
-        <p class="text-ink-2 mt-4">
-          Elige una parcela en el plano o en la lista para ver su historial, sus horas y su agua.
-        </p>
+        <p class="text-ink-2 mt-4">Elige una parcela para ver su ficha.</p>
       }
     } @else if (farm.board.status() === 'error') {
       <mw-state
@@ -94,7 +102,21 @@ export class PlotsPage {
   protected readonly labels = ACTIVITY_LABELS;
   protected readonly num = num;
   protected readonly longDate = longDate;
-  protected readonly history = computed(() => this.farm.activities().slice(0, 14));
+  protected readonly shape = computed(
+    () => this.farm.scene().shapes.find((s) => s.plot.id === this.farm.plotId()) ?? null,
+  );
+  protected readonly history = computed(() => this.farm.activities().slice(0, 8));
+  protected readonly facts = computed(() => {
+    const p = this.shape()?.plot;
+    if (!p) return [];
+    return [
+      ['Cultivo', p.crop ?? 'Sin cultivo'],
+      ['Variedad', p.variety ?? 'Sin anotar'],
+      ['Plantado el', p.plantedAt ? longDate(p.plantedAt) : 'Sin anotar'],
+      ['Superficie', `${num(p.areaHa ?? 0)} ha`],
+      ['Lugar', p.location ?? 'Sin anotar'],
+    ];
+  });
 
   protected amount(a: {
     liters: number | null;

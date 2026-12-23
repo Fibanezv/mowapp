@@ -12,8 +12,8 @@ import { type Column, DataTable } from '../ui/data-table';
   imports: [DataTable],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="wide mb-4 text-3xl md:text-4xl">Labores</h1>
-    <div class="mb-1.5 flex flex-wrap items-end gap-3">
+    <h1 class="title mb-5 text-2xl">Labores</h1>
+    <div class="mb-4 flex flex-wrap items-end gap-3">
       <label class="basis-64"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
         <input
@@ -36,8 +36,8 @@ import { type Column, DataTable } from '../ui/data-table';
       <div class="flex flex-wrap gap-1" role="group" aria-label="Tipo de labor">
         @for (k of kinds; track k.id) {
           <button
-            class="rounded-plot min-h-11 px-3 font-semibold"
-            [class]="(kind() ?? '') === k.id ? 'bg-primary text-on-primary' : 'bg-surface hover:bg-sunken'"
+            class="rounded-plot min-h-11 px-3 font-medium"
+            [class]="(kind() ?? '') === k.id ? 'bg-primary text-on-primary' : 'panel hover:bg-sunken'"
             [attr.aria-pressed]="(kind() ?? '') === k.id"
             (click)="filter({ kind: k.id })"
           >
@@ -47,7 +47,7 @@ import { type Column, DataTable } from '../ui/data-table';
       </div>
     </div>
     <mw-table
-      class="bg-surface rounded-plot"
+      class="panel"
       caption="Labores registradas"
       [columns]="columns"
       [page]="data()"
@@ -76,7 +76,8 @@ export class ActivitiesPage {
   protected readonly columns: Column<ActivityView>[] = [
     { label: 'Labor', text: (a) => a.notes ?? ACTIVITY_LABELS[a.kind] },
     { label: 'Tipo', text: (a) => ACTIVITY_LABELS[a.kind] },
-    { label: 'Parcela', sort: 'plot', text: (a) => a.plotName, crop: (a) => a.crop },
+    { label: 'Parcela', sort: 'plot', text: (a) => a.plotName },
+    { label: 'Cultivo', text: (a) => a.crop ?? '–' },
     { label: 'Fecha', sort: 'date', text: (a) => longDate(a.date) },
     { label: 'Tiempo', sort: 'minutes', numeric: true, text: (a) => (a.minutes ? duration(a.minutes) : '–') },
     {

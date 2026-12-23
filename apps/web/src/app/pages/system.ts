@@ -1,42 +1,75 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CROP_FAMILIES } from '@mowapp/shared';
+import { CROP_FAMILIES, type CropFamily } from '@mowapp/shared';
+import type { PlotShape } from '../core/series';
 import { Confirm } from '../ui/confirm';
-import { CROP_LABELS, CropSwatch } from '../ui/crop';
 import { Icon } from '../ui/icon';
+import { PlotPlan } from '../ui/plot-drawing';
 import { State } from '../ui/state';
 import { Toasts } from '../ui/toasts';
+
+const NAMES: Record<CropFamily, string> = {
+  trufa: 'Encinas',
+  cereal: 'Cereal',
+  lavanda: 'Aromáticas',
+  almendro: 'Frutales',
+  vina: 'Viña',
+  otro: 'Huerta',
+};
+
+function sample(family: CropFamily): PlotShape {
+  const corners: [number, number][] = [
+    [0, 2],
+    [22, 0],
+    [25, 15],
+    [2, 17],
+  ];
+  const plot = {
+    id: family,
+    name: NAMES[family],
+    kind: 'parcela',
+    crop: null,
+    variety: null,
+    plantedAt: null,
+  };
+  return {
+    plot: { ...plot, areaHa: null, location: null, center: null, ring: [] },
+    family,
+    corners,
+    points: corners.join(' '),
+    cx: 12,
+    cy: 8,
+    width: 25,
+    angle: -5,
+  };
+}
 
 /** Referencia viva de los componentes; cada módulo nuevo se construye con estas piezas. */
 @Component({
   selector: 'mw-system',
-  imports: [CropSwatch, Icon, State],
+  imports: [PlotPlan, Icon, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="wide text-3xl md:text-4xl">Sistema visual</h1>
-    <p class="text-ink-2 mb-4 max-w-prose">
-      Las piezas con las que se construye cada pantalla, en uso real. Cambia entre día y noche para verlas en
-      los dos modos.
-    </p>
+    <h1 class="title text-2xl">Componentes</h1>
+    <p class="text-ink-2 mt-1 mb-5 max-w-prose">Piezas comunes a todas las pantallas.</p>
 
-    <section class="grid grid-cols-2 gap-1.5 md:grid-cols-3 xl:grid-cols-6" aria-label="Cultivos">
-      @for (f of families; track f) {
-        <figure class="bg-surface rounded-plot overflow-hidden">
-          <mw-crop-swatch class="h-36 w-full rounded-none!" [family]="f" [span]="20" />
-          <figcaption class="px-3 py-2 font-semibold">{{ labels[f] }}</figcaption>
+    <section class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6" aria-label="Dibujo de cultivos">
+      @for (s of samples; track s.family) {
+        <figure class="panel p-3">
+          <mw-plot-plan class="h-32" [shape]="s" />
+          <figcaption class="mt-2 text-sm font-medium">{{ s.plot.name }}</figcaption>
         </figure>
       }
     </section>
 
-    <div class="mt-1.5 grid gap-1.5 lg:grid-cols-3">
-      <section class="bg-surface rounded-plot p-5">
-        <h2 class="wide mb-3 text-xl">Letra</h2>
-        <p class="figure text-6xl">128,4 ha</p>
-        <p class="wide mt-3 text-2xl">Titular ancho</p>
-        <p class="mt-1">Texto normal para leer con calma, a pleno sol y con prisa.</p>
-        <p class="narrow text-ink-2">Texto estrecho para etiquetas con poco sitio.</p>
+    <div class="mt-4 grid gap-4 lg:grid-cols-3">
+      <section class="panel p-5">
+        <h2 class="title mb-3">Letra</h2>
+        <p class="figure text-3xl">128,4 ha</p>
+        <p class="title mt-3 text-lg">Título</p>
+        <p class="mt-1">Texto normal de la aplicación.</p>
       </section>
-      <section class="bg-surface rounded-plot p-5">
-        <h2 class="wide mb-3 text-xl">Acciones y avisos</h2>
+      <section class="panel p-5">
+        <h2 class="title mb-3">Acciones y avisos</h2>
         <div class="flex flex-wrap gap-2">
           <button class="btn btn-primary" (click)="toasts.show('Labor guardada')">Guardar labor</button>
           <button
@@ -52,8 +85,8 @@ import { Toasts } from '../ui/toasts';
         </div>
         <p class="text-ink-2 mt-3">Archivar abre una confirmación de muestra: no cambia ningún dato.</p>
       </section>
-      <form class="bg-surface rounded-plot p-5" novalidate (submit)="submit($event)">
-        <h2 class="wide mb-3 text-xl">Formulario</h2>
+      <form class="panel p-5" novalidate (submit)="submit($event)">
+        <h2 class="title mb-3">Formulario</h2>
         <label class="mb-1 block font-semibold" for="demo-area">Superficie en hectáreas</label>
         <input
           id="demo-area"
@@ -75,16 +108,16 @@ import { Toasts } from '../ui/toasts';
         </p>
         <button class="btn btn-primary mt-2">Comprobar</button>
       </form>
-      <section class="bg-surface rounded-plot p-5">
-        <h2 class="wide mb-3 text-xl">Cargando</h2>
+      <section class="panel p-5">
+        <h2 class="title mb-3">Cargando</h2>
         <mw-state kind="loading" />
       </section>
-      <section class="bg-surface rounded-plot p-5">
-        <h2 class="wide mb-3 text-xl">Vacío</h2>
+      <section class="panel p-5">
+        <h2 class="title mb-3">Vacío</h2>
         <mw-state title="Todavía no hay cosechas" text="Registra la primera y verás aquí sus lotes." />
       </section>
-      <section class="bg-surface rounded-plot p-5">
-        <h2 class="wide mb-3 text-xl">Error</h2>
+      <section class="panel p-5">
+        <h2 class="title mb-3">Error</h2>
         <mw-state
           kind="error"
           title="No se ha podido cargar"
@@ -99,8 +132,7 @@ import { Toasts } from '../ui/toasts';
 export class SystemPage {
   protected readonly toasts = inject(Toasts);
   private readonly confirm = inject(Confirm);
-  protected readonly families = CROP_FAMILIES;
-  protected readonly labels = CROP_LABELS;
+  protected readonly samples = CROP_FAMILIES.map((family) => sample(family));
   protected readonly area = signal('');
   protected readonly touched = signal(false);
   protected readonly error = computed(() => {

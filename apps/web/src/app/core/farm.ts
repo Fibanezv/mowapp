@@ -2,6 +2,7 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { Dashboard, TaskView, Weather } from '@mowapp/shared';
 import { firstValueFrom } from 'rxjs';
+import { aerial } from './series';
 import { Toasts } from '../ui/toasts';
 
 /** Datos de la explotación y parcela seleccionada, compartidos por todos los widgets. */
@@ -15,6 +16,7 @@ export class Farm {
   readonly plotId = signal<string | null>(null);
 
   readonly plots = computed(() => this.data()?.plots ?? []);
+  readonly scene = computed(() => aerial(this.plots()));
   readonly plot = computed(() => this.plots().find((p) => p.id === this.plotId()) ?? null);
   readonly activities = computed(() => this.only(this.data()?.activities ?? []));
   readonly tasks = computed(() => this.only(this.data()?.tasks ?? []));
