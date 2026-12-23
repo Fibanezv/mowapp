@@ -15,6 +15,8 @@ model Organization {
   address     String?         @db.VarChar(200)
   phone       String?         @db.VarChar(40)
   areaUnit    String          @default("ha") @map("area_unit") @db.VarChar(4)
+  /// Euros que cuesta una hora de trabajo. Se copia en cada labor al anotarla.
+  hourCost    Decimal?        @map("hour_cost") @db.Decimal(12, 4)
   createdAt   DateTime        @default(now()) @map("created_at")
   memberships Membership[]
   sessions    LoginSession[]
@@ -32,6 +34,9 @@ model Organization {
   orders      SalesOrder[]
   payments    PaymentRecord[]
   returns     OrderReturn[]
+  suppliers   Supplier[]
+  purchases   Purchase[]
+  expenses    Expense[]
   auditEvents AuditEvent[]
 
   @@map("organizations")
@@ -52,6 +57,8 @@ model User {
   orders              SalesOrder[]
   payments            PaymentRecord[]
   returns             OrderReturn[]
+  purchases           Purchase[]
+  expenses            Expense[]
 
   @@map("users")
 }
@@ -136,6 +143,7 @@ model Plot {
   plantings      Planting[]
   tasks          Task[]
   activities     Activity[]
+  expenses       Expense[]
 
   @@index([organizationId, name])
   @@map("plots")
@@ -190,6 +198,7 @@ model Planting {
   campaign       Campaign?    @relation(fields: [campaignId], references: [id])
   crop           Crop         @relation(fields: [cropId], references: [id])
   activities     Activity[]
+  expenses       Expense[]
 
   @@map("plantings")
 }
@@ -233,6 +242,8 @@ model Activity {
   quantityUnit    String?         @map("quantity_unit") @db.VarChar(20)
   /// La duración es por persona.
   people          Int?
+  /// Euros por hora de cada persona cuando se anotó. Vacío: esas horas no tienen precio.
+  hourCost        Decimal?        @map("hour_cost") @db.Decimal(12, 4)
   quality         String?         @db.VarChar(40)
   destination     String?         @db.VarChar(80)
   notes           String?         @db.Text
@@ -263,8 +274,8 @@ model InventoryItem {
   /// Lo que esperan los pedidos confirmados. La base no admite que pase de `quantity`.
   reserved       Decimal         @default(0) @db.Decimal(14, 3)
   minQuantity    Decimal         @default(0) @map("min_quantity") @db.Decimal(14, 3)
-  /// Euros por unidad, con decimales de céntimo.
-  unitCost       Decimal?        @map("unit_cost") @db.Decimal(12, 4)
+  /// Coste medio por unidad de lo que hay. Lo recalcula cada entrada con precio.
+  unitCost       Decimal?        @map("unit_cost") @db.Decimal(18, 8)
   trackLots      Boolean         @default(false) @map("track_lots")
   notes          String?         @db.Text
   archivedAt     DateTime?       @map("archived_at")
@@ -274,6 +285,7 @@ model InventoryItem {
   lots           Lot[]
   movements      StockMovement[]
   orderLines     OrderLine[]
+  purchaseLines  PurchaseLine[]
 
   @@unique([organizationId, name])
   @@map("inventory_items")
@@ -307,11 +319,15 @@ model StockMovement {
   lotId            String?          @map("lot_id") @db.Char(36)
   kind             String           @db.VarChar(20)
   delta            Decimal          @db.Decimal(14, 3)
+  /// Euros por unidad a los que entró o salió. No cambia aunque después cambie el coste del artículo.
+  unitCost         Decimal?         @map("unit_cost") @db.Decimal(18, 8)
   reason           String           @db.VarChar(200)
   performedAt      DateTime         @map("performed_at") @db.Date
   sourceActivityId String?          @map("source_activity_id") @db.Char(36)
   /// Entrega de un pedido (negativo) o devolución (positivo).
   orderId          String?          @map("order_id") @db.Char(36)
+  /// Compra de la que es entrada.
+  purchaseId       String?          @map("purchase_id") @db.Char(36)
   /// Movimiento que anula. Único: no se puede anular dos veces.
   reversesId       String?          @unique @map("reverses_id") @db.Char(36)
   createdById      String?          @map("created_by_id") @db.Char(36)
@@ -321,7 +337,9 @@ model StockMovement {
   lot              Lot?             @relation(fields: [lotId], references: [id], onDelete: Restrict)
   sourceActivity   Activity?        @relation(fields: [sourceActivityId], references: [id])
   order            SalesOrder?      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  purchase         Purchase?        @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
   returnLine       OrderReturnLine?
+  purchaseLine     PurchaseLine?
   reverses         StockMovement?   @relation("Reversal", fields: [reversesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   reversedBy       StockMovement?   @relation("Reversal")
   createdBy        User?            @relation(fields: [createdById], references: [id])
@@ -472,6 +490,99 @@ model OrderReturnLine {
   movement    StockMovement? @relation(fields: [movementId], references: [id], onDelete: Restrict)
 
   @@map("order_return_lines")
+}
+
+model Supplier {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  name           String       @db.VarChar(160)
+  taxId          String?      @map("tax_id") @db.VarChar(20)
+  email          String?      @db.VarChar(254)
+  phone          String?      @db.VarChar(40)
+  address        String?      @db.VarChar(200)
+  notes          String?      @db.Text
+  archivedAt     DateTime?    @map("archived_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  purchases      Purchase[]
+  expenses       Expense[]
+
+  @@map("suppliers")
+}
+
+model Purchase {
+  id             String          @id @default(uuid()) @db.Char(36)
+  organizationId String          @map("organization_id") @db.Char(36)
+  supplierId     String          @map("supplier_id") @db.Char(36)
+  /// pending → received. Deshacer la recepción la devuelve a pending.
+  status         String          @default("pending") @db.VarChar(20)
+  date           DateTime        @db.Date
+  receivedAt     DateTime?       @map("received_at") @db.Date
+  /// Número de factura o albarán del proveedor.
+  reference      String?         @db.VarChar(60)
+  notes          String?         @db.Text
+  totalCents     Int             @map("total_cents")
+  idempotencyKey String          @map("idempotency_key") @db.VarChar(100)
+  /// Huella de lo que se envió con esa clave.
+  requestHash    String          @map("request_hash") @db.Char(64)
+  createdById    String?         @map("created_by_id") @db.Char(36)
+  createdAt      DateTime        @default(now()) @map("created_at")
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  supplier       Supplier        @relation(fields: [supplierId], references: [id])
+  createdBy      User?           @relation(fields: [createdById], references: [id])
+  lines          PurchaseLine[]
+  movements      StockMovement[]
+
+  @@unique([organizationId, idempotencyKey])
+  @@index([organizationId, date])
+  @@map("purchases")
+}
+
+model PurchaseLine {
+  id              String         @id @default(uuid()) @db.Char(36)
+  purchaseId      String         @map("purchase_id") @db.Char(36)
+  position        Int            @default(0)
+  description     String         @db.VarChar(200)
+  quantity        Decimal        @db.Decimal(14, 3)
+  /// Euros por unidad, con decimales de céntimo.
+  unitPrice       Decimal        @map("unit_price") @db.Decimal(12, 4)
+  totalCents      Int            @map("total_cents")
+  /// Sin artículo es un concepto suelto, como los portes.
+  inventoryItemId String?        @map("inventory_item_id") @db.Char(36)
+  unit            String?        @db.VarChar(20)
+  lotCode         String?        @map("lot_code") @db.VarChar(80)
+  expiresAt       DateTime?      @map("expires_at") @db.Date
+  /// Entrada en el almacén, mientras está recibida.
+  movementId      String?        @unique @map("movement_id") @db.Char(36)
+  purchase        Purchase       @relation(fields: [purchaseId], references: [id])
+  item            InventoryItem? @relation(fields: [inventoryItemId], references: [id])
+  movement        StockMovement? @relation(fields: [movementId], references: [id], onDelete: Restrict)
+
+  @@map("purchase_lines")
+}
+
+/// Lo que se paga sin pasar por el almacén. Sin parcela es un gasto general.
+model Expense {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  category       String       @db.VarChar(20)
+  concept        String?      @db.VarChar(200)
+  date           DateTime     @db.Date
+  amountCents    Int          @map("amount_cents")
+  supplierId     String?      @map("supplier_id") @db.Char(36)
+  plotId         String?      @map("plot_id") @db.Char(36)
+  plantingId     String?      @map("planting_id") @db.Char(36)
+  notes          String?      @db.Text
+  createdById    String?      @map("created_by_id") @db.Char(36)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  supplier       Supplier?    @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  plot           Plot?        @relation(fields: [plotId], references: [id], onDelete: Restrict)
+  planting       Planting?    @relation(fields: [plantingId], references: [id], onDelete: Restrict)
+  createdBy      User?        @relation(fields: [createdById], references: [id])
+
+  @@index([organizationId, date])
+  @@map("expenses")
 }
 
 model AuditEvent {

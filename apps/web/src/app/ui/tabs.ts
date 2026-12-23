@@ -51,6 +51,12 @@ export const SALES_TABS = [
   { path: '/ventas', label: 'Pedidos' },
   { path: '/ventas/clientes', label: 'Clientes' },
 ];
+export const COSTS_TABS = [
+  { path: '/costes', label: 'Resumen' },
+  { path: '/costes/gastos', label: 'Gastos' },
+  { path: '/costes/compras', label: 'Compras' },
+  { path: '/costes/proveedores', label: 'Proveedores' },
+];
 export const STOCK_TABS = [
   { path: '/almacen', label: 'Existencias' },
   { path: '/almacen/movimientos', label: 'Movimientos' },

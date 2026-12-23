@@ -40,6 +40,16 @@ export class MorePage {
       ...(this.session.can('sales.view')
         ? [{ path: '/ventas', label: 'Ventas', text: 'Pedidos, cobros y clientes', icon: 'sales' as const }]
         : []),
+      ...(this.session.can('costs.manage')
+        ? [
+            {
+              path: '/costes',
+              label: 'Costes',
+              text: 'Compras, gastos y lo que cuesta cada parcela',
+              icon: 'payments' as const,
+            },
+          ]
+        : []),
       { path: '/agenda', label: 'Agenda', text: 'Tareas por mes, semana o lista', icon: 'agenda' },
       { path: '/empresa', label: 'Empresa', text: 'Datos y unidades', icon: 'company' },
     ];

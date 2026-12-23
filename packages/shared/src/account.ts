@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AREA_UNITS, type AreaUnit, type Role, ROLES } from './catalog.js';
-import { nameInput as name, optionalText } from './inputs.js';
+import { nameInput as name, optionalText, unitPriceInput } from './inputs.js';
 
 const email = z
   .string()
@@ -31,6 +31,8 @@ export const organizationInput = z.object({
   address: optionalText(200),
   phone: optionalText(40),
   areaUnit: z.enum(AREA_UNITS),
+  /** Euros que cuesta una hora de trabajo. Se aplica a las labores nuevas. */
+  hourCost: unitPriceInput.optional(),
 });
 export type OrganizationInput = z.infer<typeof organizationInput>;
 
@@ -61,6 +63,8 @@ export interface OrganizationView {
   address: string | null;
   phone: string | null;
   areaUnit: AreaUnit;
+  /** `null` si no está puesto o si quien consulta no lleva los costes. */
+  hourCost: number | null;
 }
 
 export interface MemberView {

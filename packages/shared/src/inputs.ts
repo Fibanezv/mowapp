@@ -27,6 +27,22 @@ export const pastDate = z.iso
   // Un día de margen, por la diferencia horaria entre el servidor y quien escribe.
   .refine((d) => Date.parse(d) <= Date.now() + 86_400_000, 'No puede ser una fecha futura');
 
+export const optionalEmail = z
+  .union(
+    [
+      z.literal(''),
+      z.null(),
+      z.string().trim().toLowerCase().max(254).pipe(z.email('Escribe un correo válido')),
+    ],
+    {
+      error: 'Escribe un correo válido',
+    },
+  )
+  .transform((v) => v || null);
+
+/** La crea el formulario al abrirse: reintentar con la misma no repite la operación. */
+export const operationKey = z.uuid('Vuelve a abrir el formulario');
+
 const THOUSANDS = /^\d{1,3}(\.\d{3})+$/;
 
 /** Número escrito a mano, con coma decimal. «1.500» se rechaza: podría ser mil quinientos o uno y medio. */
@@ -50,4 +66,20 @@ export const optionalNumber = (max: number, { decimals = 2, min = 0 } = {}) =>
     if (n > max) return fail('Es un número demasiado grande');
     if (decimals === 0 && !Number.isInteger(n)) return fail('Escribe un número entero');
     return +n.toFixed(decimals);
+  });
+
+/** Euros por unidad, con decimales de céntimo. */
+export const unitPriceInput = optionalNumber(1_000_000, { decimals: 4 });
+export const requiredPrice = unitPriceInput.transform((n, ctx): number => {
+  if (n !== null) return n;
+  ctx.addIssue({ code: 'custom', message: 'Escribe el precio' });
+  return z.NEVER;
+});
+
+/** Importe en euros, mayor que cero. */
+export const requiredAmount = (max: number) =>
+  optionalNumber(max).transform((n, ctx): number => {
+    if (n) return n;
+    ctx.addIssue({ code: 'custom', message: 'Escribe el importe' });
+    return z.NEVER;
   });

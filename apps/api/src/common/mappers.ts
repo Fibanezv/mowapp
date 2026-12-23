@@ -1,9 +1,11 @@
-import { can } from '@mowapp/shared';
+import { can, hoursArePaid } from '@mowapp/shared';
 import type {
   ActivityKind,
   ActivityView,
   CampaignView,
   CropView,
+  ExpenseCategory,
+  ExpenseView,
   FarmView,
   Irrigation,
   ItemCategory,
@@ -20,16 +22,22 @@ import type {
   PlotView,
   Position,
   Priority,
+  PurchaseDetail,
+  PurchaseStatus,
+  PurchaseView,
   Repeat,
   Role,
   TaskStatus,
   TaskView,
 } from '@mowapp/shared';
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
 
 export const isoDate = (d: Date | null) => d?.toISOString().slice(0, 10) ?? null;
 export const toDate = (iso: string | null) => (iso ? new Date(iso) : null);
 export const toNumber = (d: { toNumber(): number } | null) => d?.toNumber() ?? null;
+
+/** Coste por unidad con los decimales que se enseñan. */
+const euros = (d: Prisma.Decimal | null) => d?.toDecimalPlaces(4).toNumber() ?? null;
 
 /** Suma exacta: las cantidades llevan tres decimales. */
 const sum = (rows: { delta: { toNumber(): number } }[]) =>
@@ -94,6 +102,34 @@ export function plotView(p: Prisma.PlotGetPayload<{ include: typeof plotInclude 
   };
 }
 
+type Work = {
+  kind: string;
+  durationMinutes: number | null;
+  people: number | null;
+  hourCost: Prisma.Decimal | null;
+};
+type Moved = { delta: Prisma.Decimal; unitCost: Prisma.Decimal | null };
+
+/** Valor de lo que sale del almacén, en céntimos. Lo que entra resta. */
+export const spentCents = (rows: Moved[]) =>
+  rows
+    .reduce((total, m) => total.minus(m.delta.times(m.unitCost ?? 0)), new Prisma.Decimal(0))
+    .times(100)
+    .round()
+    .toNumber();
+/** Horas de todas las personas por su precio, en céntimos. */
+export const labourCents = (a: Work) =>
+  (a.hourCost ?? new Prisma.Decimal(0))
+    .times((a.durationMinutes ?? 0) * (a.people ?? 1))
+    .dividedBy(60)
+    .times(100)
+    .round()
+    .toNumber();
+/** Tiene horas de trabajo, pero no se sabe a qué precio. */
+export const unpaidHours = (a: Work) => hoursArePaid(a.kind) && !!a.durationMinutes && !a.hourCost;
+/** Lo gastado en una labor: lo que sale con signo negativo. */
+export const usedIn = <T extends Moved>(rows: T[]) => rows.filter((m) => m.delta.lessThan(0));
+
 /** Quién puede corregir una labor: gestión, todas; campo, las suyas. Con la campaña cerrada, nadie. */
 export const activityView =
   (who: { userId: string; role: Role }) =>
@@ -114,16 +150,21 @@ export const activityView =
     destination: a.destination,
     notes: a.notes,
     author: a.createdBy?.name ?? null,
-    inputs: a.movements
-      .filter((m) => m.delta.lessThan(0))
-      .map((m) => ({
-        itemId: m.itemId,
-        item: m.item.name,
-        unit: m.item.unit,
-        lotId: m.lotId,
-        lot: m.lot?.code ?? null,
-        quantity: -m.delta.toNumber(),
-      })),
+    inputs: usedIn(a.movements).map((m) => ({
+      itemId: m.itemId,
+      item: m.item.name,
+      unit: m.item.unit,
+      lotId: m.lotId,
+      lot: m.lot?.code ?? null,
+      quantity: -m.delta.toNumber(),
+    })),
+    cost: can(who.role, 'costs.manage')
+      ? {
+          hourCost: toNumber(a.hourCost),
+          labourCents: labourCents(a),
+          inputsCents: spentCents(usedIn(a.movements)),
+        }
+      : null,
     stored: sum(a.movements.filter((m) => m.delta.greaterThan(0))),
     editable:
       !a.planting?.campaign?.closedAt &&
@@ -210,7 +251,7 @@ export const itemInclude = {
     where: { quantity: { gt: 0 } },
     orderBy: [{ expiresAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
   },
-  _count: { select: { movements: true, orderLines: true } },
+  _count: { select: { movements: true, orderLines: true, purchaseLines: true } },
 } satisfies Prisma.InventoryItemInclude;
 
 export const itemView =
@@ -223,13 +264,13 @@ export const itemView =
     quantity: i.quantity.toNumber(),
     reserved: i.reserved.toNumber(),
     min: i.minQuantity.toNumber(),
-    unitCost: can(who.role, 'stock.manage') ? toNumber(i.unitCost) : null,
+    unitCost: can(who.role, 'stock.manage') ? euros(i.unitCost) : null,
     cropId: i.cropId,
     crop: i.crop?.name ?? null,
     trackLots: i.trackLots,
     notes: i.notes,
     archived: i.archivedAt !== null,
-    used: i._count.movements + i._count.orderLines > 0,
+    used: i._count.movements + i._count.orderLines + i._count.purchaseLines > 0,
     lots: i.lots.map((l) => ({
       id: l.id,
       code: l.code,
@@ -244,6 +285,7 @@ export const movementInclude = {
   lot: { select: { code: true } },
   sourceActivity: { select: { plot: { select: { name: true } } } },
   order: { select: { customer: { select: { name: true } } } },
+  purchase: { select: { supplier: { select: { name: true } } } },
   reversedBy: { select: { id: true } },
   createdBy: { select: { name: true } },
 } satisfies Prisma.StockMovementInclude;
@@ -268,15 +310,19 @@ export const movementView =
       plotName: m.sourceActivity?.plot.name ?? null,
       customer: can(who.role, 'sales.view') ? (m.order?.customer.name ?? null) : null,
       orderId: can(who.role, 'sales.view') ? m.orderId : null,
+      purchaseId: can(who.role, 'costs.manage') ? m.purchaseId : null,
+      supplier: can(who.role, 'costs.manage') ? (m.purchase?.supplier.name ?? null) : null,
+      unitCost: can(who.role, 'stock.manage') ? euros(m.unitCost) : null,
       author: m.createdBy?.name ?? null,
       reversal,
       reversed,
-      // Los insumos se corrigen en su labor y las ventas en su pedido.
+      // Los insumos se corrigen en su labor; las ventas y las compras, en su ficha.
       reversible:
         can(who.role, 'stock.manage') &&
         !reversal &&
         !reversed &&
         !m.orderId &&
+        !m.purchaseId &&
         !(m.sourceActivityId && delta < 0),
     };
   };
@@ -395,4 +441,77 @@ export const orderDetail = (
       unit: l.unit,
     })),
   })),
+});
+
+export const purchaseInclude = {
+  supplier: { select: { name: true } },
+} satisfies Prisma.PurchaseInclude;
+
+export const purchaseView = (
+  p: Prisma.PurchaseGetPayload<{ include: typeof purchaseInclude }>,
+): PurchaseView => ({
+  id: p.id,
+  supplierId: p.supplierId,
+  supplier: p.supplier.name,
+  status: p.status as PurchaseStatus,
+  date: isoDate(p.date) as string,
+  receivedAt: isoDate(p.receivedAt),
+  reference: p.reference,
+  totalCents: p.totalCents,
+});
+
+export const purchaseDetailInclude = {
+  ...purchaseInclude,
+  ...author,
+  lines: {
+    include: { item: { select: { trackLots: true } }, movement: { select: { lotId: true } } },
+    orderBy: [{ position: 'asc' }, { id: 'asc' }],
+  },
+} satisfies Prisma.PurchaseInclude;
+
+export const purchaseDetail = (
+  p: Prisma.PurchaseGetPayload<{ include: typeof purchaseDetailInclude }>,
+): PurchaseDetail => ({
+  ...purchaseView(p),
+  notes: p.notes,
+  author: p.createdBy?.name ?? null,
+  lines: p.lines.map((l) => ({
+    id: l.id,
+    itemId: l.inventoryItemId,
+    description: l.description,
+    quantity: l.quantity.toNumber(),
+    unit: l.unit,
+    unitPrice: l.unitPrice.toNumber(),
+    totalCents: l.totalCents,
+    trackLots: l.item?.trackLots ?? false,
+    lotCode: l.lotCode,
+    expiresAt: isoDate(l.expiresAt),
+    lotId: l.movement?.lotId ?? null,
+  })),
+});
+
+export const expenseInclude = {
+  ...author,
+  supplier: { select: { name: true } },
+  plot: { select: { name: true } },
+  planting: { select: { crop: { select: { name: true } }, campaign: { select: { closedAt: true } } } },
+} satisfies Prisma.ExpenseInclude;
+
+export const expenseView = (
+  e: Prisma.ExpenseGetPayload<{ include: typeof expenseInclude }>,
+): ExpenseView => ({
+  id: e.id,
+  category: e.category as ExpenseCategory,
+  concept: e.concept,
+  date: isoDate(e.date) as string,
+  amountCents: e.amountCents,
+  supplierId: e.supplierId,
+  supplier: e.supplier?.name ?? null,
+  plotId: e.plotId,
+  plotName: e.plot?.name ?? null,
+  plantingId: e.plantingId,
+  crop: e.planting?.crop.name ?? null,
+  notes: e.notes,
+  author: e.createdBy?.name ?? null,
+  locked: !!e.planting?.campaign?.closedAt,
 });

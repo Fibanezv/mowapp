@@ -3,12 +3,15 @@ import { ORDER_STATUSES, type OrderStatus, PAYMENT_METHODS, type PaymentMethod }
 import { listQuery } from './contracts.js';
 import {
   nameInput,
+  operationKey,
   optionalDate,
+  optionalEmail,
   optionalId,
-  optionalNumber,
   optionalText,
   pastDate,
+  requiredAmount,
   requiredId,
+  requiredPrice,
 } from './inputs.js';
 import { someQuantity, stockQuantity } from './stock.js';
 
@@ -23,19 +26,6 @@ export const lineCents = (quantity: number, unitPrice: number) =>
 export const orderCents = (lines: { quantity: number; unitPrice: number }[]) =>
   lines.reduce((sum, l) => sum + lineCents(l.quantity, l.unitPrice), 0);
 
-const optionalEmail = z
-  .union(
-    [
-      z.literal(''),
-      z.null(),
-      z.string().trim().toLowerCase().max(254).pipe(z.email('Escribe un correo válido')),
-    ],
-    {
-      error: 'Escribe un correo válido',
-    },
-  )
-  .transform((v) => v || null);
-
 export const customerInput = z.object({
   name: nameInput,
   taxId: optionalText(20),
@@ -49,9 +39,6 @@ export const customerInput = z.object({
 });
 export type CustomerInput = z.infer<typeof customerInput>;
 
-/** La crea el formulario al abrirse: reintentar con la misma no repite la operación. */
-const operationKey = z.uuid('Vuelve a abrir el formulario');
-
 export const orderLineInput = z
   .object({
     /** Sin artículo es un concepto suelto, como el reparto. */
@@ -61,11 +48,7 @@ export const orderLineInput = z
     description: optionalText(200),
     quantity: someQuantity,
     /** Euros por unidad. */
-    unitPrice: optionalNumber(1_000_000, { decimals: 4 }).transform((n, ctx): number => {
-      if (n !== null) return n;
-      ctx.addIssue({ code: 'custom', message: 'Escribe el precio' });
-      return z.NEVER;
-    }),
+    unitPrice: requiredPrice,
   })
   .refine((l) => l.itemId || l.description, { path: ['description'], message: 'Escribe qué es' });
 export type OrderLineInput = z.infer<typeof orderLineInput>;
@@ -115,11 +98,7 @@ export type ReturnInput = z.infer<typeof returnInput>;
 
 export const paymentInput = z.object({
   key: operationKey,
-  amount: optionalNumber(MAX_ORDER_CENTS / 100).transform((n, ctx): number => {
-    if (n) return n;
-    ctx.addIssue({ code: 'custom', message: 'Escribe el importe' });
-    return z.NEVER;
-  }),
+  amount: requiredAmount(MAX_ORDER_CENTS / 100),
   method: z.enum(PAYMENT_METHODS),
   date: pastDate,
   notes: optionalText(200),

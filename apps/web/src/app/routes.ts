@@ -141,6 +141,42 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'costes',
+        canActivate: [allowed('costs.manage')],
+        children: [
+          {
+            path: '',
+            title: 'Costes · Mowapp',
+            loadComponent: () => import('./pages/costs').then((m) => m.CostsPage),
+          },
+          {
+            path: 'gastos',
+            title: 'Gastos · Mowapp',
+            loadComponent: () => import('./pages/expenses').then((m) => m.ExpensesPage),
+          },
+          {
+            path: 'compras',
+            title: 'Compras · Mowapp',
+            loadComponent: () => import('./pages/purchases').then((m) => m.PurchasesPage),
+          },
+          {
+            path: 'compras/:id',
+            title: 'Compra · Mowapp',
+            loadComponent: () => import('./pages/purchase').then((m) => m.PurchasePage),
+          },
+          {
+            path: 'proveedores',
+            title: 'Proveedores · Mowapp',
+            loadComponent: () => import('./pages/suppliers').then((m) => m.SuppliersPage),
+          },
+          {
+            path: 'proveedores/:id',
+            title: 'Proveedor · Mowapp',
+            loadComponent: () => import('./pages/supplier').then((m) => m.SupplierPage),
+          },
+        ],
+      },
+      {
         path: 'mas',
         title: 'Más · Mowapp',
         loadComponent: () => import('./pages/more').then((m) => m.MorePage),

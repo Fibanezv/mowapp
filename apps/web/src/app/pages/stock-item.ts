@@ -152,7 +152,7 @@ export class StockItemPage {
     const rows: [string, string | null | false][] = [
       ['Categoría', ITEM_CATEGORY_LABELS[i.category]],
       ['Mínimo', i.min ? quantity(i.min, i.unit) : 'Sin aviso'],
-      ['Coste', i.unitCost !== null && `${price(i.unitCost)} por ${i.unit}`],
+      ['Coste medio', i.unitCost !== null && `${price(i.unitCost)} por ${i.unit}`],
       ['Valor', i.unitCost !== null && price(+(i.unitCost * i.quantity).toFixed(2))],
       ['Cultivo', i.crop],
       ['Por lotes', i.trackLots ? 'Sí' : 'No'],

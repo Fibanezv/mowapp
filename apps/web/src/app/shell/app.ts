@@ -122,6 +122,8 @@ export class App {
     ];
     if (this.session.can('sales.view'))
       links.push({ path: '/ventas', label: 'Ventas', icon: 'sales', only: 'wide' });
+    if (this.session.can('costs.manage'))
+      links.push({ path: '/costes', label: 'Costes', icon: 'payments', only: 'wide' });
     if (this.session.can('team.manage'))
       links.push({ path: '/equipo', label: 'Equipo', icon: 'team', only: 'wide' });
     links.push(

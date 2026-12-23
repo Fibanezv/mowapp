@@ -1,7 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import type { CampaignView } from '@mowapp/shared';
-import { Farm } from '../core/farm';
 import { todayIso } from '../core/format';
 import { live } from '../core/records';
 import { readPeriod } from '../core/series';
@@ -9,7 +16,7 @@ import { DateRange } from '../ui/date-range';
 
 const OTHER = 'otras';
 
-/** Elige las fechas de horas, riego y ventas. Se guardan en la dirección. */
+/** Elige unas fechas, hasta dos años. Se guardan en la dirección; vacías son los últimos doce meses. */
 @Component({
   selector: 'mw-period',
   imports: [DateRange],
@@ -17,7 +24,7 @@ const OTHER = 'otras';
   host: { class: 'flex flex-wrap items-end gap-3' },
   template: `
     <label class="basis-56 max-sm:w-full max-sm:basis-full"
-      ><span class="mb-1 block text-sm font-semibold">Horas, riego y ventas</span>
+      ><span class="mb-1 block text-sm font-semibold">{{ label() }}</span>
       <select class="field" (change)="choose($event)">
         @for (o of options(); track o.id) {
           <option [value]="o.id" [selected]="o.id === chosen()">{{ o.label }}</option>
@@ -30,18 +37,20 @@ const OTHER = 'otras';
         <p class="text-danger basis-full text-sm font-medium" role="alert">{{ problem() }}</p>
       }
     }
-    @if (farm.periodFailed()) {
+    @if (failed()) {
       <p class="text-danger flex basis-full flex-wrap items-center gap-3 font-medium" role="alert">
         No se han podido cargar estas fechas.
-        <button class="btn btn-quiet" (click)="farm.retryPeriod()">Reintentar</button>
+        <button class="btn btn-quiet" (click)="retry.emit()">Reintentar</button>
       </p>
     }
   `,
 })
 export class PeriodPicker {
+  readonly label = input.required<string>();
+  readonly failed = input(false);
+  readonly retry = output();
   readonly from = input('');
   readonly to = input('');
-  protected readonly farm = inject(Farm);
   private readonly router = inject(Router);
   protected readonly other = OTHER;
   private readonly campaigns = live<CampaignView[]>(() => '/api/v1/campaigns');

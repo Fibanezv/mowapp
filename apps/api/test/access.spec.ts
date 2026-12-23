@@ -4,7 +4,17 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeApi } from '../src/app.js';
 import type { PrismaService } from '../src/common/prisma.service.js';
-import { address, login, PASSWORD, orderLine, samples, start, tenant, unique } from './helpers.js';
+import {
+  address,
+  login,
+  PASSWORD,
+  orderLine,
+  purchaseLine,
+  samples,
+  start,
+  tenant,
+  unique,
+} from './helpers.js';
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 type Tenant = Awaited<ReturnType<typeof tenant>>;
@@ -111,6 +121,22 @@ describe('todas las rutas', () => {
     const giveBack = await db.orderReturn.create({
       data: { organizationId, orderId: order.id, date: day, idempotencyKey: 'ajena' },
     });
+    const supplier = await db.supplier.create({ data: { organizationId, name: 'Ajeno' } });
+    const purchase = await db.purchase.create({
+      data: {
+        organizationId,
+        supplierId: supplier.id,
+        date: day,
+        totalCents: 100,
+        idempotencyKey: 'ajena',
+        requestHash: '',
+        lines: { create: { description: 'Ajena', quantity: 1, unitPrice: 1, totalCents: 100 } },
+      },
+      include: { lines: true },
+    });
+    const expense = await db.expense.create({
+      data: { organizationId, category: 'otros', date: day, amountCents: 100 },
+    });
     const own = await db.plot.create({ data: { organizationId: mine.id, name: 'Propia' } });
     const ownCrop = await db.crop.create({
       data: { organizationId: mine.id, name: 'Propio', varieties: [] },
@@ -162,6 +188,25 @@ describe('todas las rutas', () => {
       },
       'post /payments/{id}/cancel': { id: payment.id },
       'post /returns/{id}/cancel': { id: giveBack.id },
+      ...archivable('suppliers', supplier.id, bodies.supplier),
+      'get /suppliers/{id}': { id: supplier.id },
+      'get /purchases/{id}': { id: purchase.id },
+      'put /purchases/{id}': {
+        id: purchase.id,
+        body: { ...bodies.purchase, supplierId: supplier.id, key: NO_ID },
+      },
+      'patch /purchases/{id}': {
+        id: purchase.id,
+        body: { supplierId: supplier.id, date: '2026-01-01', reference: '', notes: 'Mía', lines: [] },
+      },
+      'delete /purchases/{id}': { id: purchase.id },
+      'post /purchases/{id}/receive': {
+        id: purchase.id,
+        body: { date: '2026-01-01', lines: [{ lineId: purchase.lines[0]!.id, lotCode: '', expiresAt: '' }] },
+      },
+      'post /purchases/{id}/undo-receipt': { id: purchase.id },
+      'put /expenses/{id}': { id: expense.id, body: bodies.expense },
+      'delete /expenses/{id}': { id: expense.id },
       'get /weather/{id}': { id: plot.id },
       'delete /profile/sessions/{id}': { id: device },
       'patch /team/{id}': { id: member, body: { role: 'viewer' } },
@@ -186,10 +231,17 @@ describe('todas las rutas', () => {
       data: { organizationId: mine.id, name: 'Propio', unit: 'kg', trackLots: true },
     });
     const sale = { ...bodies.order, key: NO_ID, customerId: ownCustomer.id };
+    const ownSupplier = await db.supplier.create({ data: { organizationId: mine.id, name: 'Propio' } });
+    const buy = { ...bodies.purchase, key: NO_ID, supplierId: ownSupplier.id };
     const links: [string, object, string][] = [
       ['/orders', { ...sale, customerId: customer.id }, 'customerId'],
       ['/orders', { ...sale, lines: [orderLine({ itemId: item.id })] }, 'lines.0.itemId'],
       ['/orders', { ...sale, lines: [orderLine({ itemId: ownItem.id, lotId: lot.id })] }, 'lines.0.lotId'],
+      ['/purchases', { ...buy, supplierId: supplier.id }, 'supplierId'],
+      ['/purchases', { ...buy, lines: [purchaseLine({ itemId: item.id })] }, 'lines.0.itemId'],
+      ['/expenses', { ...bodies.expense, supplierId: supplier.id }, 'supplierId'],
+      ['/expenses', { ...bodies.expense, plotId: plot.id }, 'plotId'],
+      ['/expenses', { ...bodies.expense, plotId: own.id, plantingId: planting.id }, 'plantingId'],
       ['/plots', { ...bodies.plot, farmId: farm.id }, 'farmId'],
       ['/plantings', { ...bodies.planting, plotId: plot.id }, 'plotId'],
       ['/plantings', { ...bodies.planting, cropId: crop.id }, 'cropId'],

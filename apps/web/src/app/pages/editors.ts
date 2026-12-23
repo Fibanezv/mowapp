@@ -30,7 +30,9 @@ import {
   type MovementInput,
   movementInput,
   type MovementKind,
+  hoursArePaid,
   optionalNumber,
+  type OrganizationView,
   type PersonView,
   PLANTING_LABELS,
   PLANTING_STATUSES,
@@ -49,7 +51,7 @@ import {
 } from '@mowapp/shared';
 import { firstValueFrom } from 'rxjs';
 import { Farm } from '../core/farm';
-import { expiry, fieldNumber, quantity, todayIso } from '../core/format';
+import { expiry, fieldNumber, price, quantity, todayIso } from '../core/format';
 import { Records } from '../core/records';
 import { Session } from '../core/session';
 import { apiMessage } from '../ui/form';
@@ -105,7 +107,7 @@ export const lotOptions = (lots: Lots, unit: string) => [
   })),
 ];
 /** Código que se propone para un lote nuevo: la fecha y, si ya hay uno ese día, un número. */
-const newLotCode = (lots: Lots, date: string) => {
+export const newLotCode = (lots: Lots, date: string) => {
   const base = date.slice(2).replaceAll('-', '');
   let code = base;
   for (let n = 2; lots.some((l) => l.code === code); n++) code = `${base}-${n}`;
@@ -347,9 +349,11 @@ export class Editors {
 
   activity(row?: ActivityView, defaults: Values = {}) {
     return this.open<ActivityInput>(async () => {
-      const [plantings, items] = await Promise.all([
+      const withCosts = this.session.can('costs.manage');
+      const [plantings, items, company] = await Promise.all([
         this.records.get<PlantingView[]>('/plantings'),
         this.records.get<ItemView[]>('/items'),
+        withCosts ? this.records.get<OrganizationView>('/organization') : null,
       ]);
       const products = this.products(items, row);
       const stored = row?.stored ?? 0;
@@ -374,6 +378,7 @@ export class Editors {
           date: row?.date ?? todayIso(),
           hours: row?.minutes ? fieldNumber(+(row.minutes / 60).toFixed(2)) : '',
           people: fieldNumber(row?.people ?? null),
+          ...(withCosts && { hourCost: fieldNumber(row?.cost?.hourCost ?? null) }),
           cubicMeters: row?.liters ? fieldNumber(row.liters / 1000) : '',
           quantity: fieldNumber(row?.quantity ?? null),
           unit: row?.unit ?? '',
@@ -399,6 +404,7 @@ export class Editors {
         },
         change: (key, v) => {
           if (key === 'plotId') return { ...v, plantingId: guess(v['plotId']) };
+          if (key === 'kind' && withCosts) return { ...v, hourCost: '' };
           const line = /^inputs\.(\d+)\.itemId$/.exec(key);
           if (line) {
             const lots = products.get(String(v[key]))?.lots ?? [];
@@ -476,6 +482,14 @@ export class Editors {
           list.push({ key: 'hours', label: 'Horas', type: 'decimal', half: true, hint: 'De cada persona.' });
           if (!extra.includes('water'))
             list.push({ key: 'people', label: 'Personas', type: 'decimal', half: true });
+          if (withCosts && v['hours'])
+            list.push({
+              key: 'hourCost',
+              label: 'Coste por hora (€)',
+              type: 'decimal',
+              half: true,
+              hint: this.hourHint(kind, company?.hourCost ?? null),
+            });
           return [
             ...list,
             {
@@ -490,6 +504,13 @@ export class Editors {
         ...this.remover('/activities', row, 'esta labor'),
       };
     });
+  }
+
+  private hourHint(kind: ActivityKind, company: number | null) {
+    if (!hoursArePaid(kind)) return 'Vacío: las horas de riego no cuentan como trabajo.';
+    return company === null
+      ? 'De cada persona. El habitual se pone en Empresa.'
+      : `De cada persona. Vacío: ${price(company)}, el de la empresa.`;
   }
 
   /** Productos que se pueden elegir: los del almacén y los que ya tenía la labor, aunque se hayan agotado. */
@@ -648,7 +669,13 @@ export class Editors {
               half: true,
               hint: 'Vacío: sin aviso.',
             },
-            { key: 'unitCost', label: 'Coste por unidad (€)', type: 'decimal', half: true },
+            {
+              key: 'unitCost',
+              label: 'Coste medio por unidad (€)',
+              type: 'decimal',
+              half: true,
+              hint: 'Se recalcula con cada compra. Cambiarlo no altera lo ya gastado.',
+            },
           ];
           if (v['category'] === 'cosecha' || v['cropId'])
             list.push({
@@ -696,6 +723,7 @@ export class Editors {
           date: todayIso(),
           reason: '',
           expiresAt: '',
+          unitCost: '',
         }),
         change: (key, v) => (key === 'itemId' ? suggest(v) : v),
         fields: (v) => {
@@ -744,6 +772,16 @@ export class Editors {
               { key: 'lotCode', label: 'Lote', half: true, hint: 'Si ya existe, se suma a ese lote.' },
               { key: 'expiresAt', label: 'Caduca el', type: 'date', half: true, hint: 'Opcional.' },
             );
+          if (now === 'entrada')
+            list.push({
+              key: 'unitCost',
+              label: item ? `Precio por ${item.unit} (€)` : 'Precio por unidad (€)',
+              type: 'decimal',
+              hint:
+                item && item.unitCost !== null
+                  ? `Vacío: ${price(item.unitCost)}, el coste medio de ahora.`
+                  : 'Opcional.',
+            });
           return [...list, { key: 'reason', label: 'Motivo', suggestions: REASONS[now] }];
         },
         schema: movementInput,

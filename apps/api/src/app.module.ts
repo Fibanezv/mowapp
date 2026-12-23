@@ -24,6 +24,10 @@ import { MovementsController } from './modules/stock/movements.controller.js';
 import { CustomersController } from './modules/sales/customers.controller.js';
 import { OrdersController } from './modules/sales/orders.controller.js';
 import { CancellationsController } from './modules/sales/cancellations.controller.js';
+import { SuppliersController } from './modules/costs/suppliers.controller.js';
+import { PurchasesController } from './modules/costs/purchases.controller.js';
+import { ExpensesController } from './modules/costs/expenses.controller.js';
+import { CostsController } from './modules/costs/costs.controller.js';
 import { PeopleController } from './modules/people/people.controller.js';
 
 @Module({
@@ -48,6 +52,10 @@ import { PeopleController } from './modules/people/people.controller.js';
     CustomersController,
     OrdersController,
     CancellationsController,
+    SuppliersController,
+    PurchasesController,
+    ExpensesController,
+    CostsController,
     WeatherController,
   ],
   providers: [

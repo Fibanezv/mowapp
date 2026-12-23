@@ -41,7 +41,7 @@ test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }
   await dialog.getByLabel('Nombre').fill(name);
   await dialog.getByLabel('Unidad', { exact: true }).fill('kg');
   await dialog.getByLabel('Avisar si baja de').fill('5');
-  await dialog.getByLabel('Coste por unidad').fill('0,385');
+  await dialog.getByLabel('Coste medio por unidad').fill('0,385');
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('searchbox').fill(name);

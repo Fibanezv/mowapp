@@ -21,7 +21,7 @@ import { inUse, mustExist, pickCrop } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { amount, lockItems } from './ledger.js';
+import { amount, lockItems, priceOld } from './ledger.js';
 
 type Item = Prisma.InventoryItemGetPayload<object>;
 
@@ -85,9 +85,17 @@ export class ItemsController {
       const unit = !sameUnit(input.unit, before.unit);
       if ((unit || input.trackLots !== before.trackLots) && (await used(tx, id)))
         throw unit
-          ? fieldError('unit', 'Ya tiene movimientos o pedidos en esta unidad. Crea otro artículo.')
-          : fieldError('trackLots', 'Ya tiene movimientos o pedidos: no se puede cambiar si lleva lotes');
-      return columns(input);
+          ? fieldError('unit', 'Ya tiene movimientos, pedidos o compras en esta unidad. Crea otro artículo.')
+          : fieldError(
+              'trackLots',
+              'Ya tiene movimientos, pedidos o compras: no se puede cambiar si lleva lotes',
+            );
+      const data = columns(input);
+      // El formulario enseña cuatro decimales: guardarlo sin tocar el coste no lo redondea.
+      if (before.unitCost?.toDecimalPlaces(4).equals(data.unitCost ?? -1))
+        return { ...data, unitCost: before.unitCost };
+      if (!before.unitCost && data.unitCost !== null) await priceOld(tx, id, data.unitCost);
+      return data;
     }).catch(nameTaken);
   }
 
@@ -119,7 +127,8 @@ export class ItemsController {
   async remove(@Who() who: Identity, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
     await this.audit.run(who, 'item.delete', id, async (tx) => {
       mustExist((await lockItems(tx, who.organizationId, [id])).get(id) ?? null);
-      if (await used(tx, id)) throw inUse('Este artículo ya tiene movimientos o pedidos. Puedes archivarlo.');
+      if (await used(tx, id))
+        throw inUse('Este artículo ya tiene movimientos, pedidos o compras. Puedes archivarlo.');
       await tx.inventoryItem.delete({ where: { id } });
     });
   }
@@ -143,6 +152,7 @@ export class ItemsController {
 
 const used = async (tx: Prisma.TransactionClient, id: string) =>
   (await tx.stockMovement.count({ where: { itemId: id } })) ||
-  (await tx.orderLine.count({ where: { inventoryItemId: id } }));
+  (await tx.orderLine.count({ where: { inventoryItemId: id } })) ||
+  (await tx.purchaseLine.count({ where: { inventoryItemId: id } }));
 
 const columns = ({ min, ...data }: ItemInput) => ({ ...data, minQuantity: min ?? 0 });

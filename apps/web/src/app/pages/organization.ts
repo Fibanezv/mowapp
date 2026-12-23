@@ -9,13 +9,14 @@ import {
 } from '@mowapp/shared';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { fieldNumber } from '../core/format';
 import { Session } from '../core/session';
 import { Field, Form } from '../ui/form';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
 import { Toasts } from '../ui/toasts';
 
-const EMPTY = { name: '', taxId: '', address: '', phone: '', areaUnit: 'ha' };
+const EMPTY = { name: '', taxId: '', address: '', phone: '', areaUnit: 'ha', hourCost: '' };
 
 @Component({
   selector: 'mw-organization',
@@ -80,6 +81,15 @@ const EMPTY = { name: '', taxId: '', address: '', phone: '', areaUnit: 'ha' };
             (valueChange)="set('areaUnit', $event)"
             [error]="form.error('areaUnit')"
           />
+          <mw-field
+            class="sm:col-span-2"
+            label="Coste de una hora de trabajo (€)"
+            type="decimal"
+            hint="Con los seguros sociales. Al ponerlo por primera vez se aplica también a las labores que no tienen precio; después, solo a las nuevas."
+            [value]="values().hourCost"
+            (valueChange)="set('hourCost', $event)"
+            [error]="form.error('hourCost')"
+          />
           @if (form.problem()) {
             <p class="text-danger font-medium sm:col-span-2" role="alert">{{ form.problem() }}</p>
           }
@@ -123,6 +133,9 @@ export class OrganizationPage {
       ['Teléfono', o.phone || 'Sin anotar'],
       ['Dirección', o.address || 'Sin anotar'],
       ['Unidad de superficie', unit],
+      ...(this.session.can('costs.manage')
+        ? [['Coste de una hora de trabajo', o.hourCost ? `${o.hourCost} €` : 'Sin anotar']]
+        : []),
     ];
   }
   protected set(key: keyof typeof EMPTY, value: string) {
@@ -144,4 +157,5 @@ const toValues = (o: OrganizationView) => ({
   address: o.address ?? '',
   phone: o.phone ?? '',
   areaUnit: o.areaUnit as string,
+  hourCost: fieldNumber(o.hourCost),
 });

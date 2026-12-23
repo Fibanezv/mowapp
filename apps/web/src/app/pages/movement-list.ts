@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MOVEMENT_LABELS, type MovementView, type Page } from '@mowapp/shared';
-import { longDate, num, quantity } from '../core/format';
+import { longDate, num, price, quantity } from '../core/format';
 import { live, Records } from '../core/records';
 import { Confirm } from '../ui/confirm';
 import { Icon } from '../ui/icon';
@@ -57,6 +57,14 @@ import { State } from '../ui/state';
                   [class.ml-3]="m.lot && !lotId()"
                   [routerLink]="['/ventas/pedidos', m.orderId]"
                   >Ver pedido</a
+                >
+              }
+              @if (m.purchaseId) {
+                <a
+                  class="text-ink-2 inline-block py-1 text-sm underline underline-offset-4"
+                  [class.ml-3]="m.lot && !lotId()"
+                  [routerLink]="['/costes/compras', m.purchaseId]"
+                  >Ver compra</a
                 >
               }
             </div>
@@ -156,6 +164,8 @@ export class MovementList {
     return [
       alone ? (m.reason.startsWith(label) ? '' : label) : m.reason,
       m.customer && `para ${m.customer}`,
+      m.supplier && `de ${m.supplier}`,
+      m.kind === 'entrada' && m.unitCost !== null && `a ${price(m.unitCost)}`,
       m.author,
     ]
       .filter(Boolean)

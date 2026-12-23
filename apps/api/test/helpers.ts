@@ -59,6 +59,7 @@ export const removeOrganization = (db: PrismaService, id: string) =>
     await tx.loginSession.deleteMany({ where });
     await tx.orderReturnLine.deleteMany({ where: { return: where } });
     await tx.orderReturn.deleteMany({ where });
+    await tx.purchaseLine.deleteMany({ where: { purchase: where } });
     await tx.stockMovement.deleteMany({ where: { ...where, reversesId: { not: null } } });
     await tx.stockMovement.deleteMany({ where });
     await tx.paymentRecord.deleteMany({ where });
@@ -66,6 +67,9 @@ export const removeOrganization = (db: PrismaService, id: string) =>
     await tx.salesOrder.deleteMany({ where });
     await tx.orderCounter.deleteMany({ where });
     await tx.customer.deleteMany({ where });
+    await tx.purchase.deleteMany({ where });
+    await tx.expense.deleteMany({ where });
+    await tx.supplier.deleteMany({ where });
     await tx.lot.deleteMany({ where });
     await tx.inventoryItem.deleteMany({ where });
     await tx.activity.deleteMany({ where });
@@ -170,6 +174,26 @@ export const samples = (plotId: string, cropId: string) => ({
     lines: [orderLine({ description: 'Reparto' })],
     confirm: false,
   },
+  supplier: { name: 'Proveedor', taxId: '', email: '', phone: '', address: '', notes: '' },
+  /** Con una línea suelta. La clave tiene que ser distinta en cada compra. */
+  purchase: {
+    supplierId: '',
+    date: '2026-01-12',
+    reference: '',
+    notes: '',
+    lines: [purchaseLine({ description: 'Portes' })],
+    receive: false,
+  },
+  expense: {
+    category: 'servicios',
+    concept: '',
+    date: '2026-01-12',
+    amount: '10',
+    supplierId: '',
+    plotId: '',
+    plantingId: '',
+    notes: '',
+  },
   payment: { amount: '1', method: 'efectivo', date: '2026-01-13', notes: '', refund: false },
 });
 
@@ -179,5 +203,14 @@ export const orderLine = (more: object = {}) => ({
   description: '',
   quantity: '1',
   unitPrice: '1',
+  ...more,
+});
+export const purchaseLine = (more: object = {}) => ({
+  itemId: '',
+  description: '',
+  quantity: '1',
+  unitPrice: '1',
+  lotCode: '',
+  expiresAt: '',
   ...more,
 });

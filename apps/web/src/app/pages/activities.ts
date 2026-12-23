@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { Router } from '@angular/router';
 import { ACTIVITY_KINDS, ACTIVITY_LABELS, type ActivityView, type Page } from '@mowapp/shared';
 import { Farm } from '../core/farm';
-import { duration, longDate } from '../core/format';
+import { duration, longDate, money } from '../core/format';
 import { live } from '../core/records';
 import { Session } from '../core/session';
 import { DateRange } from '../ui/date-range';
@@ -13,6 +13,10 @@ import { State } from '../ui/state';
 import { Tabs, WORK_TABS } from '../ui/tabs';
 import { measure, summary } from './activity-text';
 import { Editors } from './editors';
+
+/** Mano de obra y productos. Un guion si no hay nada que valorar. */
+const cost = ({ cost: c }: ActivityView) =>
+  c && c.labourCents + c.inputsCents ? money(c.labourCents + c.inputsCents) : '–';
 
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
@@ -75,7 +79,7 @@ import { Editors } from './editors';
       <mw-table
         class="panel"
         caption="Labores registradas"
-        [columns]="columns"
+        [columns]="columns()"
         [page]="data()"
         [sort]="sort() ?? '-date'"
         [busy]="list.isLoading()"
@@ -108,7 +112,7 @@ export class ActivitiesPage {
     { id: '', label: 'Todas' },
     ...ACTIVITY_KINDS.map((id) => ({ id: id as string, label: ACTIVITY_LABELS[id] })),
   ];
-  protected readonly columns: Column<ActivityView>[] = [
+  protected readonly columns = computed<Column<ActivityView>[]>(() => [
     { label: 'Labor', text: summary },
     { label: 'Tipo', text: (a) => ACTIVITY_LABELS[a.kind] },
     { label: 'Parcela', sort: 'plot', text: (a) => a.plotName },
@@ -125,7 +129,8 @@ export class ActivitiesPage {
       numeric: true,
       text: (a) => measure(a) || '–',
     },
-  ];
+    ...(this.session.can('costs.manage') ? [{ label: 'Coste', numeric: true, text: cost }] : []),
+  ]);
 
   protected readonly list = live<Page<ActivityView>>(() => {
     const params: Record<string, string> = {};

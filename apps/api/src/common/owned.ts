@@ -26,6 +26,12 @@ export async function pickPlot(tx: Tx, organizationId: string, id: string | null
   const row = await tx.plot.findFirst({ where: { id, organizationId } });
   if (!row || (row.archivedAt && id !== current)) throw fieldError('plotId', 'Elige una parcela de la lista');
 }
+/** Cultivo de esa parcela. Deja bloqueada su campaña, que tiene que estar abierta. */
+export async function pickPlanting(tx: Tx, organizationId: string, plotId: string, id: string) {
+  const row = await tx.planting.findFirst({ where: { id, plotId, organizationId } });
+  if (!row) throw fieldError('plantingId', 'Elige un cultivo de esta parcela');
+  await openCampaign(tx, organizationId, row.campaignId);
+}
 export async function pickCrop(tx: Tx, organizationId: string, id: string, current?: string | null) {
   const row = await tx.crop.findFirst({ where: { id, organizationId } });
   if (!row || (row.archivedAt && id !== current)) throw fieldError('cropId', 'Elige un cultivo de la lista');

@@ -21,6 +21,7 @@ import {
   type ActivityView,
   can,
   type HarvestTotal,
+  hoursArePaid,
   type Page,
   type PeriodQuery,
   periodQuery,
@@ -30,7 +31,7 @@ import { Allow, Anyone, type Identity, OrgId, Who } from '../../common/access.js
 import { Audit } from '../../common/audit.js';
 import { fieldError } from '../../common/errors.js';
 import { activityInclude, activityView, live, toNumber } from '../../common/mappers.js';
-import { inUse, mustExist, openCampaign, pickPlot } from '../../common/owned.js';
+import { inUse, mustExist, openCampaign, pickPlanting, pickPlot } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -135,7 +136,7 @@ export class ActivitiesController {
           throw new ConflictException('Esta tarea ya tiene su labor registrada');
         await setStatus(tx, organizationId, taskId, 'done');
       }
-      const data = await this.columns(tx, organizationId, input);
+      const data = await this.columns(tx, who, input);
       const { id } = await tx.activity.create({
         data: { ...data, organizationId, taskId, createdById: userId },
       });
@@ -153,7 +154,7 @@ export class ActivitiesController {
   ): Promise<ActivityView> {
     const row = await this.audit.run(who, 'activity.update', id, async (tx) => {
       const before = await this.editable(tx, who, id);
-      const data = await this.columns(tx, who.organizationId, input, before);
+      const data = await this.columns(tx, who, input, before);
       const stored = await storedFrom(tx, id);
       if (stored) {
         if (
@@ -211,19 +212,30 @@ export class ActivitiesController {
     return row;
   }
 
+  /** El precio de la hora se queda con la labor: cambiar el de la empresa no toca lo ya anotado. */
+  private async hourCost(
+    tx: Prisma.TransactionClient,
+    who: Identity,
+    { kind, hourCost }: ActivityInput,
+    before?: { kind: string; hourCost: Prisma.Decimal | null },
+  ) {
+    if (can(who.role, 'costs.manage') && hourCost !== undefined) {
+      if (hourCost !== null) return hourCost;
+    } else if (before && hoursArePaid(before.kind) === hoursArePaid(kind)) return before.hourCost;
+    if (!hoursArePaid(kind)) return null;
+    const { organizationId: id } = who;
+    return (await tx.organization.findUniqueOrThrow({ where: { id } })).hourCost;
+  }
+
   private async columns(
     tx: Prisma.TransactionClient,
-    organizationId: string,
+    who: Identity,
     input: ActivityInput,
-    before?: { plotId: string },
+    before?: { plotId: string; kind: string; hourCost: Prisma.Decimal | null },
   ) {
+    const { organizationId } = who;
     await pickPlot(tx, organizationId, input.plotId, before?.plotId);
-    if (input.plantingId) {
-      const { plotId, plantingId } = input;
-      const planting = await tx.planting.findFirst({ where: { id: plantingId, plotId, organizationId } });
-      if (!planting) throw fieldError('plantingId', 'Elige un cultivo de esta parcela');
-      await openCampaign(tx, organizationId, planting.campaignId);
-    }
+    if (input.plantingId) await pickPlanting(tx, organizationId, input.plotId, input.plantingId);
     return {
       kind: input.kind,
       plotId: input.plotId,
@@ -231,6 +243,7 @@ export class ActivitiesController {
       performedAt: new Date(input.date),
       durationMinutes: input.hours === null ? null : Math.round(input.hours * 60),
       people: input.people,
+      hourCost: await this.hourCost(tx, who, input, before),
       waterLiters: input.cubicMeters === null ? null : Math.round(input.cubicMeters * 1000),
       quantity: input.quantity,
       quantityUnit: input.unit,

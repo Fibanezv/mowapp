@@ -9,6 +9,7 @@ import {
   optionalText,
   pastDate,
   requiredId,
+  unitPriceInput,
 } from './inputs.js';
 
 /* Almacén: artículos, movimientos y lotes. */
@@ -28,7 +29,7 @@ export const itemInput = z.object({
   /** Por debajo de esta cantidad se avisa. Vacío o cero: sin aviso. */
   min: stockQuantity,
   /** Euros por unidad. */
-  unitCost: optionalNumber(1_000_000, { decimals: 4 }),
+  unitCost: unitPriceInput,
   cropId: optionalId,
   trackLots: z.boolean(),
   notes: optionalText(2000),
@@ -65,6 +66,8 @@ export const movementInput = z
     /** Lote de una entrada: si no existe, se crea. */
     lotCode: optionalText(80),
     expiresAt: optionalDate,
+    /** Euros por unidad de una entrada. Vacío: entra al coste medio que ya tiene el artículo. */
+    unitCost: unitPriceInput.optional(),
   })
   .superRefine((m, ctx) => {
     const need = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
@@ -72,7 +75,7 @@ export const movementInput = z
     if (m.kind === 'ajuste' && !m.reason) need('reason', 'Explica por qué cambia');
   })
   .transform((m) =>
-    m.kind === 'entrada' ? { ...m, lotId: null } : { ...m, lotCode: null, expiresAt: null },
+    m.kind === 'entrada' ? { ...m, lotId: null } : { ...m, lotCode: null, expiresAt: null, unitCost: null },
   );
 export type MovementInput = z.infer<typeof movementInput>;
 
@@ -107,14 +110,14 @@ export interface ItemView extends StockView {
   /** Lo que esperan los pedidos confirmados. Está dentro de `quantity`, pero no se puede gastar. */
   reserved: number;
   category: ItemCategory;
-  /** `null` si no está puesto o si quien consulta no lleva el almacén. */
+  /** Coste medio de lo que hay. `null` si no se conoce o si quien consulta no lleva el almacén. */
   unitCost: number | null;
   cropId: string | null;
   crop: string | null;
   trackLots: boolean;
   notes: string | null;
   archived: boolean;
-  /** Con movimientos o pedidos: no se puede borrar ni cambiar su unidad. */
+  /** Con movimientos, pedidos o compras: no se puede borrar ni cambiar su unidad. */
   used: boolean;
   /** Lotes con existencias; primero los que antes caducan. */
   lots: { id: string; code: string; quantity: number; reserved: number; expiresAt: string | null }[];
@@ -138,6 +141,11 @@ export interface MovementView {
   customer: string | null;
   /** Pedido del que es entrega o devolución, para quien puede ver las ventas. */
   orderId: string | null;
+  /** Compra de la que es entrada y su proveedor, para quien lleva los costes. */
+  purchaseId: string | null;
+  supplier: string | null;
+  /** Euros por unidad a los que se movió, para quien lleva el almacén. */
+  unitCost: number | null;
   author: string | null;
   /** Es la anulación de otro. */
   reversal: boolean;

@@ -98,6 +98,13 @@ export class Palette {
         ['Movimientos', '/almacen/movimientos'],
         ['Lotes', '/almacen/lotes'],
         ...(this.session.can('sales.view') ? ([['Clientes', '/ventas/clientes']] as const) : []),
+        ...(this.session.can('costs.manage')
+          ? ([
+              ['Gastos', '/costes/gastos'],
+              ['Compras', '/costes/compras'],
+              ['Proveedores', '/costes/proveedores'],
+            ] as const)
+          : []),
       ] as const
     ).map(([label, path]) => ({
       label,
@@ -113,6 +120,28 @@ export class Palette {
       : []),
     ...(this.session.can('sales.manage')
       ? [{ label: 'Nuevo pedido', hint: 'Acción', icon: 'plus' as const, run: () => this.newOrder() }]
+      : []),
+    ...(this.session.can('costs.manage')
+      ? [
+          {
+            label: 'Anotar gasto',
+            hint: 'Acción',
+            icon: 'plus' as const,
+            run: () => this.newCost('expense'),
+          },
+          {
+            label: 'Nueva compra',
+            hint: 'Acción',
+            icon: 'plus' as const,
+            run: () => this.newCost('purchase'),
+          },
+          {
+            label: 'Costes',
+            hint: 'Página',
+            icon: 'payments' as const,
+            run: () => this.router.navigate(['/costes']),
+          },
+        ]
       : []),
     ...(this.session.can('sales.view')
       ? [
@@ -176,6 +205,11 @@ export class Palette {
     const { injector } = this;
     const { SalesEditors } = await import('../pages/sales-editors');
     await injector.get(SalesEditors).order();
+  }
+  private async newCost(what: 'expense' | 'purchase') {
+    const { injector } = this;
+    const { CostsEditors } = await import('../pages/costs-editors');
+    await injector.get(CostsEditors)[what]();
   }
 
   protected search(e: Event) {

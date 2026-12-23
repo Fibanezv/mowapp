@@ -10,7 +10,15 @@ import {
   type TaskStatus,
 } from './catalog.js';
 import { listQuery } from './contracts.js';
-import { optionalDate, optionalId, optionalNumber, optionalText, pastDate, requiredId } from './inputs.js';
+import {
+  optionalDate,
+  optionalId,
+  optionalNumber,
+  optionalText,
+  pastDate,
+  requiredId,
+  unitPriceInput,
+} from './inputs.js';
 import { entryInput, inputLine } from './stock.js';
 
 /* Trabajo: tareas, labores y cosechas. */
@@ -75,6 +83,9 @@ export const ACTIVITY_FIELDS: Record<ActivityKind, readonly ('water' | 'quantity
     cosecha: ['quantity', 'harvest'],
   };
 
+/** En un riego, las horas son las que ha estado abierto: solo cuestan si se les pone precio a mano. */
+export const hoursArePaid = (kind: string) => kind !== 'riego';
+
 export const activityInput = z
   .object({
     kind: z.enum(ACTIVITY_KINDS),
@@ -84,6 +95,8 @@ export const activityInput = z
     /** Por persona. */
     hours: optionalNumber(1000),
     people: optionalNumber(500, { decimals: 0, min: 1 }),
+    /** Euros por hora de cada persona. Vacío: el de la empresa. Solo lo cambia quien lleva los costes. */
+    hourCost: unitPriceInput.optional(),
     cubicMeters: optionalNumber(1_000_000, { decimals: 3 }),
     quantity: optionalNumber(100_000_000),
     unit: optionalText(20),
@@ -198,6 +211,8 @@ export interface ActivityView {
   }[];
   /** Cosecha: lo que ya ha entrado en el almacén. */
   stored: number;
+  /** `null` si quien consulta no lleva los costes. `hourCost` es `null` si las horas no tienen precio. */
+  cost: { hourCost: number | null; labourCents: number; inputsCents: number } | null;
   /** Quien consulta puede corregirla o borrarla. */
   editable: boolean;
 }

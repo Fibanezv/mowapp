@@ -94,7 +94,7 @@ export class MovementsController {
       const { id } = await move(
         tx,
         who,
-        { itemId, lotId, kind, delta, reason, date: new Date(input.date) },
+        { itemId, lotId, kind, delta, reason, date: new Date(input.date), unitCost: input.unitCost ?? null },
         (left, reserved) =>
           fieldError(
             'quantity',
@@ -125,6 +125,7 @@ export class MovementsController {
       if (before.reversesId) throw refuse('Esto ya es una anulación. Anota un movimiento nuevo.');
       if (before.reversedBy) throw refuse('Este movimiento ya está anulado');
       if (before.orderId) throw refuse('Es de un pedido: se corrige desde el pedido');
+      if (before.purchaseId) throw refuse('Es de una compra: se corrige desde la compra');
       if (before.sourceActivityId && before.delta.lessThan(0))
         throw refuse('Es el insumo de una labor: se corrige desde la labor');
       const created = await reverse(tx, who, before);

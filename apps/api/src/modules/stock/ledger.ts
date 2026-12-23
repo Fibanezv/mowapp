@@ -14,6 +14,8 @@ import { Prisma } from '../../generated/prisma/client.js';
 /*
  * Todo cambio de existencias pasa por aquí. El saldo del artículo y el del lote son la suma de sus
  * movimientos: se cambian a la vez que se crea cada uno, con la fila del artículo bloqueada.
+ * El coste del artículo es el medio de lo que hay: una entrada con precio lo recalcula y una salida se
+ * lleva el que haya. Cada movimiento guarda el suyo, así que lo ya gastado no cambia de precio.
  * Lo reservado es la suma de los pedidos confirmados: sigue en el almacén, pero nadie más puede gastarlo.
  */
 
@@ -89,6 +91,9 @@ interface Move {
   date: Date;
   sourceActivityId?: string | null;
   orderId?: string | null;
+  purchaseId?: string | null;
+  /** Euros por unidad. Sin él, el movimiento va al coste medio del artículo. */
+  unitCost?: Prisma.Decimal | number | null;
   reversesId?: string;
 }
 /** Error cuando no hay bastante: recibe lo que queda libre y lo que está reservado. */
@@ -103,17 +108,60 @@ const balance = async (tx: Tx, { itemId, lotId }: Pick<Move, 'itemId' | 'lotId'>
   return { item, lot, left, reserved: (lot ?? item).reserved.toNumber() };
 };
 
+type Priced = { id: string; quantity: Prisma.Decimal; unitCost: Prisma.Decimal | null };
+
+/** Lo que se movió sin saber su precio toma el primero que se conoce. */
+export async function priceOld(tx: Tx, itemId: string, unitCost: Prisma.Decimal | number) {
+  await tx.stockMovement.updateMany({ where: { itemId, unitCost: null }, data: { unitCost } });
+}
+
+/**
+ * Coste medio después de sumar `value` euros a lo que hay, con `quantity` unidades al final. Si no queda
+ * nada, o saldría negativo porque lo que entró caro ya se ha gastado, se mantiene el que había.
+ */
+function average(item: Priced, value: Prisma.Decimal, quantity: Prisma.Decimal) {
+  if (!item.unitCost) return null;
+  const total = item.quantity.times(item.unitCost).plus(value);
+  if (!quantity.greaterThan(0) || total.lessThan(0)) return item.unitCost;
+  return total.dividedBy(quantity).toDecimalPlaces(8);
+}
+
+/** Corrige el precio de una entrada. La diferencia va a lo que queda; lo gastado conserva su coste. */
+export async function reprice(tx: Tx, movementId: string, unitCost: Prisma.Decimal | number) {
+  const row = await tx.stockMovement.findUniqueOrThrow({
+    where: { id: movementId },
+    include: { item: true },
+  });
+  const left = Prisma.Decimal.min(row.delta, row.item.quantity);
+  const change = new Prisma.Decimal(unitCost).minus(row.unitCost ?? 0).times(left);
+  await tx.stockMovement.update({ where: { id: movementId }, data: { unitCost } });
+  await tx.inventoryItem.update({
+    where: { id: row.itemId },
+    data: { unitCost: average(row.item, change, row.item.quantity) },
+  });
+}
+
 /** Crea el movimiento y cambia los saldos. Los artículos tienen que estar ya bloqueados. */
 export async function move(tx: Tx, who: Identity, m: Move, short: Short) {
-  const { date, delta, ...data } = m;
+  const { date, delta, unitCost, ...data } = m;
   const { item, lot, left, reserved } = await balance(tx, m);
   if (left.plus(delta).lessThan(0)) throw short(left.toNumber(), reserved);
-  await tx.inventoryItem.update({ where: { id: item.id }, data: { quantity: item.quantity.plus(delta) } });
+  const quantity = item.quantity.plus(delta);
+  const price = unitCost == null ? item.unitCost : new Prisma.Decimal(unitCost);
+  if (price && !item.unitCost) await priceOld(tx, item.id, price);
+  await tx.inventoryItem.update({
+    where: { id: item.id },
+    data: {
+      quantity,
+      unitCost: item.unitCost && price ? average(item, price.times(delta), quantity) : price,
+    },
+  });
   if (lot) await tx.lot.update({ where: { id: lot.id }, data: { quantity: lot.quantity.plus(delta) } });
   return tx.stockMovement.create({
     data: {
       ...data,
       delta,
+      unitCost: price,
       reason: m.reason.slice(0, 200),
       performedAt: date,
       organizationId: who.organizationId,
@@ -144,7 +192,7 @@ export async function reverse(
   who: Identity,
   row: Prisma.StockMovementGetPayload<{ include: { item: true } }>,
 ) {
-  const { itemId, lotId, sourceActivityId, orderId } = row;
+  const { itemId, lotId, sourceActivityId, orderId, purchaseId, unitCost } = row;
   return move(
     tx,
     who,
@@ -153,6 +201,8 @@ export async function reverse(
       lotId,
       sourceActivityId,
       orderId,
+      purchaseId,
+      unitCost,
       kind: row.kind as MovementKind,
       delta: row.delta.negated(),
       reason: `Anulación: ${row.reason}`,

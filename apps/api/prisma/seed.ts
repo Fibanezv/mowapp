@@ -22,6 +22,9 @@ const PEOPLE = [
   ['Carla Mas', 'consulta@ejemplo.test', 'viewer'],
 ] as const;
 
+/** Euros por hora de trabajo. */
+const HOUR_COST = 14.5;
+
 const db = createPrisma();
 const DAY = 86_400_000;
 const today = new Date(new Date().toISOString().slice(0, 10));
@@ -178,9 +181,13 @@ const PLOTS = [
 async function reset() {
   await db.orderReturnLine.deleteMany();
   await db.orderReturn.deleteMany();
+  await db.purchaseLine.deleteMany();
   // Las anulaciones, antes que los movimientos que anulan.
   await db.stockMovement.deleteMany({ where: { reversesId: { not: null } } });
   await db.stockMovement.deleteMany();
+  await db.purchase.deleteMany();
+  await db.expense.deleteMany();
+  await db.supplier.deleteMany();
   await db.paymentRecord.deleteMany();
   await db.orderLine.deleteMany();
   await db.lot.deleteMany();
@@ -205,7 +212,7 @@ async function reset() {
 
 async function main() {
   await reset();
-  const org = await db.organization.create({ data: { name: 'Finca Los Quejigos' } });
+  const org = await db.organization.create({ data: { name: 'Finca Los Quejigos', hourCost: HOUR_COST } });
   const organizationId = org.id;
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const people = new Map<string, string>();
@@ -439,6 +446,7 @@ async function main() {
       kind: a.kind,
       performedAt: daysAgo(a.day),
       durationMinutes: a.minutes ?? null,
+      hourCost: a.minutes && a.kind !== 'riego' ? HOUR_COST : null,
       waterLiters: a.liters ?? null,
       quantity: a.qty ?? null,
       quantityUnit: a.unit ?? null,
@@ -537,6 +545,7 @@ async function main() {
         lotId: lot?.id ?? null,
         kind: 'entrada',
         delta: quantity,
+        unitCost: s.cost ?? null,
         reason: 'Existencias iniciales',
         performedAt: daysAgo(90),
         createdAt: daysAgo(90),
@@ -555,6 +564,7 @@ async function main() {
       kind: 'insumo',
       performedAt: daysAgo(5),
       durationMinutes: 120,
+      hourCost: HOUR_COST,
       createdById: people.get('worker')!,
       notes: 'Abonado de invierno',
       movements: {
@@ -563,6 +573,7 @@ async function main() {
           itemId: compost,
           kind: 'salida',
           delta: -120,
+          unitCost: 0.42,
           reason: 'Insumo en Los Almendros',
           performedAt: daysAgo(5),
           createdAt: daysAgo(5),
@@ -572,6 +583,92 @@ async function main() {
     },
   });
   await db.inventoryItem.update({ where: { id: compost }, data: { quantity: 380 } });
+
+  const suppliers = new Map<string, string>();
+  for (const [name, more] of [
+    ['Agrocomercial La Vega', { taxId: 'B00000003', phone: '600 000 003', email: 'ventas@ejemplo.test' }],
+    ['Taller Hermanos Ruiz', { phone: '600 000 004' }],
+    ['Combustibles del Alto', { taxId: 'B00000004' }],
+  ] as const)
+    suppliers.set(name, (await db.supplier.create({ data: { organizationId, name, ...more } })).id);
+  // Una compra que ya está en el almacén, con sus portes, y otra por recibir.
+  const copper = { itemId: items.get('Cobre 50 %')!, kind: 'entrada' };
+  const arrived = await db.stockMovement.findFirstOrThrow({ where: copper });
+  await db.purchase.create({
+    data: {
+      organizationId,
+      supplierId: suppliers.get('Agrocomercial La Vega')!,
+      status: 'received',
+      date: daysAgo(90),
+      receivedAt: daysAgo(90),
+      reference: 'A-1042',
+      totalCents: 22_080,
+      idempotencyKey: 'ejemplo-1',
+      requestHash: '',
+      createdById: manager,
+      movements: { connect: { id: arrived.id } },
+      lines: {
+        create: [
+          {
+            description: 'Cobre 50 %',
+            quantity: 18,
+            unit: 'kg',
+            unitPrice: 11.6,
+            totalCents: 20_880,
+            inventoryItemId: copper.itemId,
+            lotCode: 'CU-118',
+            expiresAt: daysAgo(-420),
+            movementId: arrived.id,
+          },
+          { position: 1, description: 'Portes', quantity: 1, unitPrice: 12, totalCents: 1200 },
+        ],
+      },
+    },
+  });
+  await db.stockMovement.update({ where: { id: arrived.id }, data: { reason: 'Compra' } });
+  await db.purchase.create({
+    data: {
+      organizationId,
+      supplierId: suppliers.get('Agrocomercial La Vega')!,
+      date: daysAgo(2),
+      totalCents: 45_000,
+      idempotencyKey: 'ejemplo-2',
+      requestHash: '',
+      createdById: manager,
+      lines: {
+        create: {
+          description: 'Abono orgánico',
+          quantity: 1000,
+          unit: 'kg',
+          unitPrice: 0.45,
+          totalCents: 45_000,
+          inventoryItemId: compost,
+        },
+      },
+    },
+  });
+  const expenses: [string, string | null, number, number, string | null, string | null][] = [
+    ['servicios', 'Vendimiadora', 96, 640, null, 'Viña Vieja'],
+    ['servicios', 'Cosechadora de trigo', 150, 890, null, 'El Llano'],
+    ['agua', null, 60, 212.4, null, 'Huerto de Casa'],
+    ['maquinaria', 'Cambio de aceite y filtros del tractor', 45, 285.5, 'Taller Hermanos Ruiz', null],
+    ['combustible', 'Gasolina de las motosierras', 20, 46.8, 'Combustibles del Alto', null],
+    ['energia', 'Bombeo del pozo', 30, 134.25, null, null],
+    ['seguros', 'Seguro agrario', 200, 1150, null, null],
+  ];
+  await db.expense.createMany({
+    data: expenses.map(([category, concept, day, euros, supplier, plot]) => ({
+      organizationId,
+      category,
+      concept,
+      date: daysAgo(day),
+      amountCents: Math.round(euros * 100),
+      supplierId: supplier ? suppliers.get(supplier)! : null,
+      plotId: plot ? at(plot).id : null,
+      plantingId: plot ? at(plot).planting : null,
+      createdById: manager,
+    })),
+  });
 
   const customers = new Map<string, string>();
   for (const [name, more] of [
@@ -617,6 +714,7 @@ async function main() {
         kind: 'cosecha',
         performedAt: daysAgo(lot.day),
         durationMinutes: 240,
+        hourCost: HOUR_COST,
         quantity: lot.qty,
         quantityUnit: 'kg',
         notes: `Lote ${lot.code}`,

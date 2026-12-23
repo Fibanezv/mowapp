@@ -42,7 +42,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 export const ROLE_HELP: Record<Role, string> = {
   owner: 'Puede hacer todo, también gestionar el equipo y los datos de la empresa.',
-  manager: 'Planifica el trabajo y lleva el almacén y las ventas.',
+  manager: 'Planifica el trabajo y lleva el almacén, las compras, los costes y las ventas.',
   worker: 'Completa tareas y anota labores, con lo que gastan del almacén. No ve las ventas.',
   sales: 'Lleva clientes, pedidos y cobros.',
   viewer: 'Consulta la finca sin cambiar nada. No ve las ventas.',
@@ -105,4 +105,37 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   tarjeta: 'Tarjeta',
   bizum: 'Bizum',
   otro: 'Otra',
+};
+
+export const PURCHASE_STATUSES = ['pending', 'received'] as const;
+export type PurchaseStatus = (typeof PURCHASE_STATUSES)[number];
+export const PURCHASE_STATUS_LABELS: Record<PurchaseStatus, string> = {
+  pending: 'Por recibir',
+  received: 'Recibida',
+};
+
+export const EXPENSE_CATEGORIES = [
+  'servicios',
+  'maquinaria',
+  'combustible',
+  'agua',
+  'energia',
+  'transporte',
+  'arrendamiento',
+  'seguros',
+  'impuestos',
+  'otros',
+] as const;
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  servicios: 'Trabajos contratados',
+  maquinaria: 'Maquinaria y reparaciones',
+  combustible: 'Combustible',
+  agua: 'Agua',
+  energia: 'Electricidad',
+  transporte: 'Transporte',
+  arrendamiento: 'Arrendamiento',
+  seguros: 'Seguros',
+  impuestos: 'Impuestos y tasas',
+  otros: 'Otros gastos',
 };

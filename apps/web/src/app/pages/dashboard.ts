@@ -92,7 +92,14 @@ interface Fact {
         <mw-weather />
         <mw-stock />
         <mw-lots class="md:max-xl:col-span-2" />
-        <mw-period class="mt-2 md:col-span-2 xl:col-span-3" [from]="from() ?? ''" [to]="to() ?? ''" />
+        <mw-period
+          class="mt-2 md:col-span-2 xl:col-span-3"
+          label="Horas, riego y ventas"
+          [from]="from() ?? ''"
+          [to]="to() ?? ''"
+          [failed]="farm.periodFailed()"
+          (retry)="farm.retryPeriod()"
+        />
         <mw-hours />
         <mw-irrigation [class.xl:col-span-2]="!farm.data()?.orders" />
         @if (farm.data()?.orders) {

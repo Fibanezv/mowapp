@@ -26,6 +26,9 @@ import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import type { Planting, Prisma } from '../../generated/prisma/client.js';
 
+const used = async (tx: Prisma.TransactionClient, plantingId: string) =>
+  (await tx.activity.count({ where: { plantingId } })) || (await tx.expense.count({ where: { plantingId } }));
+
 @Controller('plantings')
 export class PlantingsController {
   constructor(
@@ -73,8 +76,8 @@ export class PlantingsController {
   ): Promise<PlantingView> {
     const row = await this.audit.run(who, 'planting.update', id, async (tx) => {
       const before = await this.editable(tx, who, id);
-      if (before.plotId !== input.plotId && (await tx.activity.count({ where: { plantingId: id } })))
-        throw inUse('Este cultivo ya tiene labores anotadas y no se puede cambiar de parcela');
+      if (before.plotId !== input.plotId && (await used(tx, id)))
+        throw inUse('Este cultivo ya tiene labores o gastos y no se puede cambiar de parcela');
       const data = await this.columns(tx, who.organizationId, input, before);
       return tx.planting.update({ where: { id }, data, include: plantingInclude });
     });
@@ -87,8 +90,8 @@ export class PlantingsController {
   async remove(@Who() who: Identity, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
     await this.audit.run(who, 'planting.delete', id, async (tx) => {
       await this.editable(tx, who, id);
-      if (await tx.activity.count({ where: { plantingId: id } }))
-        throw inUse('Este cultivo ya tiene labores anotadas. Puedes darlo por terminado.');
+      if (await used(tx, id))
+        throw inUse('Este cultivo ya tiene labores o gastos. Puedes darlo por terminado.');
       await tx.planting.delete({ where: { id } });
     });
   }

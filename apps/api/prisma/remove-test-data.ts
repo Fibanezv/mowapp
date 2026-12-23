@@ -29,6 +29,9 @@ const orderId = { in: orders };
 
 const items = await db.inventoryItem.findMany({ where: { name } });
 const where = { itemId: { in: items.map((i) => i.id) } };
+const purchases = { OR: [{ supplier: { name } }, { lines: { some: { item: { name } } } }] };
+const bought = (await db.purchase.findMany({ where: purchases, select: { id: true } })).map((p) => p.id);
+await db.purchaseLine.deleteMany({ where: { purchaseId: { in: bought } } });
 await db.stockMovement.deleteMany({ where: { ...where, reversesId: { not: null } } });
 await db.stockMovement.deleteMany({ where });
 await db.orderLine.deleteMany({ where: { orderId } });
@@ -39,10 +42,13 @@ if (orders.length)
     SELECT COALESCE(MAX(number), 0) FROM sales_orders
     WHERE sales_orders.organization_id = order_counters.organization_id)`;
 await db.customer.deleteMany({ where: { name } });
+await db.purchase.deleteMany({ where: { id: { in: bought } } });
 await db.lot.deleteMany({ where });
 await db.inventoryItem.deleteMany({ where: { id: where.itemId } });
 
 const plot = { name };
+await db.expense.deleteMany({ where: { OR: [{ supplier: { name } }, { plot }, { concept: name }] } });
+await db.supplier.deleteMany({ where: { name } });
 await db.activity.deleteMany({ where: { plot } });
 await db.task.deleteMany({ where: { plot } });
 await db.planting.deleteMany({ where: { plot } });
