@@ -9,7 +9,7 @@ import {
   TASK_STATUSES,
   type TaskStatus,
 } from './catalog.js';
-import { listQuery } from './contracts.js';
+import { listQuery, placeQuery } from './contracts.js';
 import {
   optionalDate,
   optionalId,
@@ -54,7 +54,7 @@ export const taskQuery = listQuery.extend({
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
   mine: z.enum(['true', 'false']).default('false'),
-  plotId: z.uuid().optional(),
+  ...placeQuery.shape,
 });
 export type TaskQuery = z.infer<typeof taskQuery>;
 
@@ -154,7 +154,7 @@ export type ActivityInput = z.infer<typeof activityInput>;
 
 export const activityQuery = listQuery.extend({
   kind: z.enum(ACTIVITY_KINDS).optional(),
-  plotId: z.uuid().optional(),
+  ...placeQuery.shape,
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
   sort: z.enum(['date', '-date', 'plot', '-plot', 'minutes', '-minutes']).default('-date'),
@@ -162,14 +162,18 @@ export const activityQuery = listQuery.extend({
 export type ActivityQuery = z.infer<typeof activityQuery>;
 export const periodQuery = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional() });
 export type PeriodQuery = z.infer<typeof periodQuery>;
+export const harvestQuery = periodQuery.extend(placeQuery.shape);
+export type HarvestQuery = z.infer<typeof harvestQuery>;
 export const rangeQuery = z.object({ from: z.iso.date(), to: z.iso.date() });
 export type RangeQuery = z.infer<typeof rangeQuery>;
 
 export interface TaskView {
   id: string;
   title: string;
+  /** `null`: de toda la empresa. */
   plotId: string | null;
   plotName: string | null;
+  farmId: string | null;
   assigneeId: string | null;
   assignee: string | null;
   dueAt: string | null;
@@ -187,6 +191,7 @@ export interface ActivityView {
   kind: ActivityKind;
   date: string;
   plotId: string;
+  farmId: string | null;
   plotName: string;
   plantingId: string | null;
   crop: string | null;

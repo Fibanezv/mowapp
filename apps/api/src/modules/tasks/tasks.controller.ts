@@ -28,7 +28,7 @@ import { Allow, Anyone, type Identity, Who } from '../../common/access.js';
 import { Audit } from '../../common/audit.js';
 import { fieldError } from '../../common/errors.js';
 import { taskInclude, taskView, toDate } from '../../common/mappers.js';
-import { inUse, pickPerson, pickPlot } from '../../common/owned.js';
+import { inPlace, inUse, pickPerson, pickPlot } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -44,7 +44,7 @@ export class TasksController {
   @Anyone()
   @Get()
   async list(@Who() who: Identity, @Query(new ZodPipe(taskQuery)) query: TaskQuery): Promise<Page<TaskView>> {
-    const { page, pageSize, q, state, from, to, mine, plotId } = query;
+    const { page, pageSize, q, state, from, to, mine } = query;
     const where: Prisma.TaskWhereInput = {
       organizationId: who.organizationId,
       ...(state !== 'all' && { status: state === 'done' ? 'done' : { not: 'done' } }),
@@ -52,7 +52,7 @@ export class TasksController {
         dueAt: { ...(from && { gte: new Date(from) }), ...(to && { lte: new Date(to) }) },
       }),
       ...(mine === 'true' && { assigneeId: who.userId }),
-      ...(plotId && { plotId }),
+      ...inPlace(query),
       ...(q && {
         OR: [{ title: { contains: q } }, { notes: { contains: q } }, { plot: { name: { contains: q } } }],
       }),

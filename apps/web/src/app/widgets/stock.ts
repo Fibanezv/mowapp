@@ -13,7 +13,7 @@ import { Tile } from '../ui/tile';
   imports: [Icon, RouterLink, State, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <mw-tile title="Almacén" link="/almacen" [note]="low() ? low() + ' bajo mínimo' : ''">
+    <mw-tile title="Almacén" link="/almacen" [note]="note()">
       <ul class="flex flex-1 flex-col justify-between gap-3">
         @for (s of rows().slice(0, 6); track s.id) {
           <li>
@@ -71,5 +71,8 @@ export class StockWidget {
       }))
       .sort((a, b) => Number(b.low) - Number(a.low)),
   );
-  protected readonly low = computed(() => this.rows().filter((s) => s.low).length);
+  protected readonly note = computed(() => {
+    const low = this.rows().filter((s) => s.low).length;
+    return [this.farm.scoped() && 'Toda la empresa', low && `${low} bajo mínimo`].filter(Boolean).join('. ');
+  });
 }

@@ -69,7 +69,7 @@ export class TaskSheet {
   protected readonly statuses = TASK_STATUSES;
   protected readonly labels = TASK_LABELS;
   protected readonly facts = [
-    ['Parcela', this.task.plotName ?? 'Toda la finca'],
+    ['Parcela', this.task.plotName ?? 'Toda la empresa'],
     ['Responsable', this.task.assignee ?? 'Sin asignar'],
     [
       'Fecha',

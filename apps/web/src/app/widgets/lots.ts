@@ -12,7 +12,11 @@ import { Tile } from '../ui/tile';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mw-tile title="Lotes" link="/almacen/lotes">
-      @if (lots().length) {
+      @if (farm.lotsFailed()) {
+        <mw-state kind="error" title="No se han podido cargar" action="Reintentar" (act)="farm.retryLots()" />
+      } @else if (!farm.lots()) {
+        <mw-state kind="loading" />
+      } @else if (lots().length) {
         <ul class="flex flex-col gap-4">
           @for (l of lots(); track l.id) {
             <li class="border-line [&:not(:first-child)]:border-t [&:not(:first-child)]:pt-4">
@@ -35,27 +39,24 @@ import { Tile } from '../ui/tile';
           }
         </ul>
       } @else {
-        <mw-state title="Sin lotes" text="Esta parcela no tiene cosechas con lote." />
+        <mw-state title="Sin lotes" text="Aquí salen las cosechas guardadas con lote." />
       }
     </mw-tile>
   `,
 })
 export class LotsWidget {
-  private readonly farm = inject(Farm);
+  protected readonly farm = inject(Farm);
   protected readonly num = num;
   protected readonly quantity = quantity;
   protected readonly shortDate = shortDate;
   protected readonly lots = computed(() =>
-    this.farm
-      .lots()
-      .slice(0, 4)
-      .map((l) => ({
-        ...l,
-        buyers: !l.sales
-          ? ''
-          : l.sales.length
-            ? `Vendido a ${l.sales.map((s) => `${s.customer} (${quantity(s.quantity, l.unit)})`).join(', ')}`
-            : 'Sin ventas',
-      })),
+    (this.farm.lots() ?? []).slice(0, 4).map((l) => ({
+      ...l,
+      buyers: !l.sales
+        ? ''
+        : l.sales.length
+          ? `Vendido a ${l.sales.map((s) => `${s.customer} (${quantity(s.quantity, l.unit)})`).join(', ')}`
+          : 'Sin ventas',
+    })),
   );
 }

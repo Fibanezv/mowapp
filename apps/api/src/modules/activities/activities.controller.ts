@@ -24,14 +24,15 @@ import {
   hoursArePaid,
   type Page,
   type PeriodQuery,
-  periodQuery,
+  type HarvestQuery,
+  harvestQuery,
   sameUnit,
 } from '@mowapp/shared';
 import { Allow, Anyone, type Identity, OrgId, Who } from '../../common/access.js';
 import { Audit } from '../../common/audit.js';
 import { fieldError } from '../../common/errors.js';
 import { activityInclude, activityView, live, toNumber } from '../../common/mappers.js';
-import { inUse, mustExist, openCampaign, pickPlanting, pickPlot } from '../../common/owned.js';
+import { inPlace, inUse, mustExist, openCampaign, pickPlanting, pickPlot } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -56,12 +57,12 @@ export class ActivitiesController {
     @Who() who: Identity,
     @Query(new ZodPipe(activityQuery)) query: ActivityQuery,
   ): Promise<Page<ActivityView>> {
-    const { page, pageSize, q, kind, plotId, sort } = query;
+    const { page, pageSize, q, kind, sort } = query;
     const where: Prisma.ActivityWhereInput = {
       organizationId: who.organizationId,
       ...between(query),
       ...(kind && { kind }),
-      ...(plotId && { plotId }),
+      ...inPlace(query),
       ...(q && {
         OR: [
           { notes: { contains: q } },
@@ -97,10 +98,16 @@ export class ActivitiesController {
   @Get('harvests')
   async harvests(
     @OrgId() organizationId: string,
-    @Query(new ZodPipe(periodQuery)) period: PeriodQuery,
+    @Query(new ZodPipe(harvestQuery)) query: HarvestQuery,
   ): Promise<HarvestTotal[]> {
     const rows = await this.db.activity.findMany({
-      where: { organizationId, kind: 'cosecha', quantity: { not: null }, ...between(period) },
+      where: {
+        organizationId,
+        kind: 'cosecha',
+        quantity: { not: null },
+        ...between(query),
+        ...inPlace(query),
+      },
       include: activityInclude,
     });
     const totals = new Map<string, HarvestTotal>();

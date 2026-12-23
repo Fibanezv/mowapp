@@ -1,9 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   ACTIVITY_LABELS,
   type ActivityView,
-  type FarmView,
   IRRIGATION_LABELS,
   type Page,
   PLANTING_LABELS,
@@ -20,13 +19,25 @@ import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FIELD_TABS, Tabs } from '../ui/tabs';
 import { HoursWidget, IrrigationWidget } from '../widgets/charts';
-import { FarmPlan } from '../widgets/farm-plan';
+import { FarmPlans } from '../widgets/farm-plans';
+import { PlacePicker } from '../widgets/place';
 import { amount, summary } from './activity-text';
 import { Editors } from './editors';
 
 @Component({
   selector: 'mw-plots',
-  imports: [FarmPlan, HoursWidget, Icon, IrrigationWidget, PlotPlan, RouterLink, Scene, State, Tabs],
+  imports: [
+    FarmPlans,
+    HoursWidget,
+    Icon,
+    IrrigationWidget,
+    PlacePicker,
+    PlotPlan,
+    RouterLink,
+    Scene,
+    State,
+    Tabs,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -37,19 +48,9 @@ import { Editors } from './editors';
     </header>
     <mw-tabs label="Campo" [tabs]="tabs" />
     @if (farm.data()) {
-      @if (farms().length > 1 || archived().length) {
+      @if (farm.many() || archived().length) {
         <div class="mb-4 flex flex-wrap items-end gap-3">
-          @if (farms().length > 1) {
-            <label class="w-56"
-              ><span class="mb-1 block text-sm font-semibold">Finca</span>
-              <select class="field" (change)="chooseFarm($event)">
-                <option value="">Todas</option>
-                @for (f of farms(); track f.id) {
-                  <option [value]="f.id" [selected]="f.id === farm.farmId()">{{ f.name }}</option>
-                }
-              </select>
-            </label>
-          }
+          <mw-place [plots]="false" [farmId]="farm.farmId()" (changed)="farm.chooseFarm($event.farmId)" />
           @if (archived().length) {
             <button
               class="btn btn-quiet"
@@ -89,32 +90,41 @@ import { Editors } from './editors';
         </div>
       } @else {
         <div class="grid gap-4 lg:grid-cols-[1fr_21rem]">
-          <section class="panel" aria-label="Plano de la finca">
-            <mw-farm-plan class="h-72 lg:h-[34rem]" />
-          </section>
-          <ul class="panel overflow-auto lg:h-[calc(34rem+2px)]" aria-label="Lista de parcelas">
-            @for (p of farm.shown(); track p.id) {
-              <li class="border-line border-b last:border-0">
-                <button
-                  class="flex min-h-[4.2rem] w-full items-center gap-3 px-4 py-2 text-left"
-                  [class]="farm.plotId() === p.id ? 'bg-accent text-on-accent' : 'hover:bg-sunken'"
-                  [attr.aria-pressed]="farm.plotId() === p.id"
-                  (click)="farm.toggle(p.id)"
-                >
-                  @if (shapes().get(p.id); as s) {
-                    <mw-plot-plan class="h-11 w-14" [shape]="s" [scale]="3" />
-                  } @else {
-                    <span class="text-ink-2 grid h-11 w-14 place-items-center"><mw-icon name="plots" /></span>
-                  }
-                  <span class="min-w-0 flex-1 leading-snug"
-                    ><span class="block font-medium">{{ p.name }}</span
-                    ><span class="text-sm opacity-80">{{ p.crop ?? 'Sin cultivo' }}</span></span
+          <mw-farm-plans class="min-h-72 content-stretch lg:min-h-[calc(34rem+2px)]" />
+          <ul class="panel overflow-auto lg:h-0 lg:min-h-full" aria-label="Lista de parcelas">
+            @for (r of rows(); track r.plot?.id ?? r.site.id) {
+              @if (r.plot; as p) {
+                <li class="border-line border-b last:border-0">
+                  <button
+                    class="flex min-h-[4.2rem] w-full items-center gap-3 px-4 py-2 text-left"
+                    [class]="farm.plotId() === p.id ? 'bg-accent text-on-accent' : 'hover:bg-sunken'"
+                    [attr.aria-pressed]="farm.plotId() === p.id"
+                    (click)="farm.toggle(p.id)"
                   >
-                  <span class="text-sm whitespace-nowrap tabular-nums">{{
-                    p.areaHa ? farm.area(p.areaHa) : ''
-                  }}</span>
-                </button>
-              </li>
+                    @if (shapes().get(p.id); as s) {
+                      <mw-plot-plan class="h-11 w-14" [shape]="s" [scale]="3" />
+                    } @else {
+                      <span class="text-ink-2 grid h-11 w-14 place-items-center"
+                        ><mw-icon name="plots"
+                      /></span>
+                    }
+                    <span class="min-w-0 flex-1 leading-snug"
+                      ><span class="block font-medium">{{ p.name }}</span
+                      ><span class="text-sm opacity-80">{{ p.crop ?? 'Sin cultivo' }}</span></span
+                    >
+                    <span class="text-sm whitespace-nowrap tabular-nums">{{
+                      p.areaHa ? farm.area(p.areaHa) : ''
+                    }}</span>
+                  </button>
+                </li>
+              } @else {
+                <li class="border-line border-b px-4 py-2">
+                  <h2 class="title text-sm">{{ r.site.name }}</h2>
+                  @if (!r.site.plots.length) {
+                    <p class="text-ink-2 text-sm">Sin parcelas</p>
+                  }
+                </li>
+              }
             } @empty {
               <li class="p-5"><mw-state title="Esta finca no tiene parcelas" /></li>
             }
@@ -259,8 +269,6 @@ export class PlotsPage {
   protected readonly showArchived = signal(false);
   protected readonly canEdit = computed(() => this.session.can('field.edit'));
 
-  private readonly farmList = live<FarmView[]>(() => '/api/v1/farms');
-  protected readonly farms = computed(() => (this.farmList.hasValue() ? this.farmList.value() : []));
   private readonly archivedList = live<PlotView[]>(() => '/api/v1/plots?archived=true');
   protected readonly archived = computed(() =>
     this.archivedList.hasValue() ? this.archivedList.value() : [],
@@ -286,13 +294,21 @@ export class PlotsPage {
       !this.farm.tasks().length,
   );
 
-  protected readonly shapes = computed(() => new Map(this.farm.scene().shapes.map((s) => [s.plot.id, s])));
+  protected readonly shapes = this.farm.shapes;
+  /** Las parcelas, con el nombre de su finca delante si se ven varias. */
+  protected readonly rows = computed(() => {
+    const sites = this.farm.visible();
+    return sites.flatMap((site) => [
+      ...(sites.length > 1 ? [{ site, plot: null }] : []),
+      ...site.plots.map((plot) => ({ site, plot })),
+    ]);
+  });
   protected readonly facts = computed(() => {
     const p = this.farm.plot();
     if (!p) return [];
     const rows: [string, string | null | undefined][] = [
       ['Superficie', p.areaHa ? this.farm.area(p.areaHa, 2) : 'Sin anotar'],
-      ['Finca', this.farms().find((f) => f.id === p.farmId)?.name],
+      ['Finca', this.farm.plotSite()?.id === 'none' ? null : this.farm.plotSite()?.name],
       ['Riego', p.irrigation && IRRIGATION_LABELS[p.irrigation]],
       ['Suelo', p.soil],
       ['Referencia', p.reference],
@@ -301,16 +317,6 @@ export class PlotsPage {
     return rows.filter(([, value]) => value);
   });
 
-  constructor() {
-    // El filtro de finca es solo de esta página: el panel siempre muestra todo.
-    inject(DestroyRef).onDestroy(() => this.farm.farmId.set(''));
-  }
-
-  protected chooseFarm(event: Event) {
-    this.farm.farmId.set((event.target as HTMLSelectElement).value);
-    const plot = this.farm.plot();
-    if (plot && !this.farm.shown().includes(plot)) this.farm.plotId.set(null);
-  }
   protected plantingDetail(p: PlantingView) {
     return [
       p.campaign,

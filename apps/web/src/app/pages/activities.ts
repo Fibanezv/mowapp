@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ACTIVITY_KINDS, ACTIVITY_LABELS, type ActivityView, type Page } from '@mowapp/shared';
-import { Farm } from '../core/farm';
 import { duration, longDate, money } from '../core/format';
 import { live } from '../core/records';
 import { Session } from '../core/session';
@@ -11,6 +10,7 @@ import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { Tabs, WORK_TABS } from '../ui/tabs';
+import { PlacePicker } from '../widgets/place';
 import { measure, summary } from './activity-text';
 import { Editors } from './editors';
 
@@ -21,7 +21,7 @@ const cost = ({ cost: c }: ActivityView) =>
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
   selector: 'mw-activities',
-  imports: [DataTable, DateRange, Icon, Scene, State, Tabs],
+  imports: [DataTable, DateRange, Icon, PlacePicker, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -34,7 +34,7 @@ const cost = ({ cost: c }: ActivityView) =>
     </header>
     <mw-tabs label="Labores" [tabs]="tabs" />
     <div class="mb-4 flex flex-wrap items-end gap-3">
-      <label class="basis-64"
+      <label class="basis-64 max-sm:w-full max-sm:basis-full"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
         <input
           class="field"
@@ -44,15 +44,7 @@ const cost = ({ cost: c }: ActivityView) =>
           (input)="search($event)"
         />
       </label>
-      <label class="basis-52"
-        ><span class="mb-1 block text-sm font-semibold">Parcela</span>
-        <select class="field" (change)="filter({ plotId: value($event) })">
-          <option value="">Todas</option>
-          @for (p of farm.plots(); track p.id) {
-            <option [value]="p.id" [selected]="p.id === plotId()">{{ p.name }}</option>
-          }
-        </select>
-      </label>
+      <mw-place [farmId]="farmId() ?? ''" [plotId]="plotId() ?? ''" (changed)="filter({ ...$event })" />
       <mw-date-range [from]="from() ?? ''" [to]="to() ?? ''" (changed)="filter($event)" />
       <div class="flex flex-wrap gap-1" role="group" aria-label="Tipo de labor">
         @for (k of kinds; track k.id) {
@@ -94,7 +86,6 @@ const cost = ({ cost: c }: ActivityView) =>
   `,
 })
 export class ActivitiesPage {
-  protected readonly farm = inject(Farm);
   protected readonly session = inject(Session);
   protected readonly editors = inject(Editors);
   protected readonly tabs = WORK_TABS;
@@ -102,6 +93,7 @@ export class ActivitiesPage {
   private readonly router = inject(Router);
   readonly q = input<string>();
   readonly kind = input<string>();
+  readonly farmId = input<string>();
   readonly plotId = input<string>();
   readonly from = input<string>();
   readonly to = input<string>();
@@ -134,7 +126,7 @@ export class ActivitiesPage {
 
   protected readonly list = live<Page<ActivityView>>(() => {
     const params: Record<string, string> = {};
-    for (const key of ['q', 'kind', 'plotId', 'from', 'to', 'sort', 'page'] as const) {
+    for (const key of ['q', 'kind', 'farmId', 'plotId', 'from', 'to', 'sort', 'page'] as const) {
       const value = this[key]();
       if (value) params[key] = value;
     }
@@ -148,7 +140,13 @@ export class ActivitiesPage {
 
   /** No hay ninguna labor, ni siquiera sin filtros. */
   protected readonly first = computed(
-    () => this.list.hasValue() && !this.list.value().total && !this.q() && !this.kind() && !this.plotId(),
+    () =>
+      this.list.hasValue() &&
+      !this.list.value().total &&
+      !this.q() &&
+      !this.kind() &&
+      !this.farmId() &&
+      !this.plotId(),
   );
 
   private timer?: ReturnType<typeof setTimeout>;

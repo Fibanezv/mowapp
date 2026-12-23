@@ -10,6 +10,7 @@ import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
 import { apiMessage } from '../ui/form';
 import { Toasts } from '../ui/toasts';
+import { PlacePicker } from '../widgets/place';
 import { TaskRow } from '../widgets/task-row';
 import { Editors } from './editors';
 
@@ -24,7 +25,7 @@ const PER_PAGE = 30;
 /** Tareas en calendario o en lista. La vista, la fecha y los filtros viven en la dirección. */
 @Component({
   selector: 'mw-agenda',
-  imports: [DragDropModule, Icon, State, TaskRow],
+  imports: [DragDropModule, Icon, PlacePicker, State, TaskRow],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .cdk-drag-preview {
@@ -44,7 +45,12 @@ const PER_PAGE = 30;
         <button class="btn btn-primary" (click)="editors.task()"><mw-icon name="plus" />Nueva tarea</button>
       }
     </header>
-    <div class="mb-4 flex flex-wrap items-center gap-3">
+    <div class="mb-4 flex flex-wrap items-end gap-3">
+      <mw-place
+        [farmId]="farmId() ?? ''"
+        [plotId]="plotId() ?? ''"
+        (changed)="go({ farmId: $event.farmId || null, plotId: $event.plotId || null, pagina: null })"
+      />
       <div class="panel flex p-1" role="group" aria-label="Vista">
         @for (v of views; track v.id) {
           <button
@@ -211,7 +217,7 @@ const PER_PAGE = 30;
                     <span [class.line-through]="t.status === 'done'">{{ t.title }}</span>
                     @if (view() === 'semana') {
                       <span class="text-ink-2 mt-0.5 block text-xs font-normal"
-                        >{{ t.plotName ?? 'Toda la finca' }}{{ t.assignee ? ', ' + t.assignee : '' }}</span
+                        >{{ t.plotName ?? 'Toda la empresa' }}{{ t.assignee ? ', ' + t.assignee : '' }}</span
                       >
                     }
                   </button>
@@ -259,6 +265,8 @@ export class AgendaPage {
   readonly mias = input<string>();
   readonly hechas = input<string>();
   readonly pagina = input<string>();
+  readonly farmId = input<string>();
+  readonly plotId = input<string>();
 
   protected readonly editors = inject(Editors);
   private readonly router = inject(Router);
@@ -286,7 +294,12 @@ export class AgendaPage {
   protected readonly dayTitle = computed(() => dayName(this.day()));
 
   protected readonly list = live<Page<TaskView>>(() => {
-    const mine = { mine: String(this.mias() === '1') };
+    const [farmId, plotId] = [this.farmId(), this.plotId()];
+    const mine = {
+      mine: String(this.mias() === '1'),
+      ...(farmId && { farmId }),
+      ...(plotId && { plotId }),
+    };
     if (this.view() === 'lista') {
       const state = this.hechas() ? 'done' : 'open';
       return { url: '/api/v1/tasks', params: { ...mine, state, page: this.page(), pageSize: PER_PAGE } };

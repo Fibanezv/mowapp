@@ -2,12 +2,15 @@ import { HttpClient, type HttpErrorResponse, type HttpInterceptorFn } from '@ang
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { type CanActivateFn, Router } from '@angular/router';
 import { can, type LoginInput, type PasswordInput, type Permission, type SessionView } from '@mowapp/shared';
+import { apiMessage } from '../ui/form';
+import { Toasts } from '../ui/toasts';
 import { catchError, firstValueFrom, throwError } from 'rxjs';
 
 /** Quién ha entrado y qué puede hacer. */
 @Injectable({ providedIn: 'root' })
 export class Session {
   private readonly http = inject(HttpClient);
+  private readonly toasts = inject(Toasts);
   private readonly state = signal<SessionView | null>(null);
   readonly view = this.state.asReadonly();
   /** Con sesión y sin nada pendiente: ya se puede usar la aplicación. */
@@ -48,6 +51,14 @@ export class Session {
   async logout() {
     await firstValueFrom(this.http.post('/api/v1/auth/logout', {}));
     this.leave('/entrar');
+  }
+  /** Para botones: avisa si no se ha podido. */
+  async exit() {
+    try {
+      await this.logout();
+    } catch (error) {
+      this.toasts.show(apiMessage(error), 'error');
+    }
   }
   /** Recarga la página, para que no quede en memoria ningún dato de la sesión anterior. */
   leave(to: string) {

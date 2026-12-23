@@ -67,7 +67,7 @@ export const live = {
 } satisfies Prisma.StockMovementWhereInput;
 export const activityInclude = {
   createdBy: { select: { name: true } },
-  plot: { select: { name: true } },
+  plot: { select: { name: true, farmId: true } },
   planting: { select: { crop: { select: { name: true } }, campaign: { select: { closedAt: true } } } },
   movements: {
     where: live,
@@ -139,6 +139,7 @@ export const activityView =
     date: isoDate(a.performedAt) as string,
     plotId: a.plotId,
     plotName: a.plot.name,
+    farmId: a.plot.farmId,
     plantingId: a.plantingId,
     crop: a.planting?.crop.name ?? null,
     minutes: a.durationMinutes,
@@ -173,7 +174,7 @@ export const activityView =
   });
 
 export const taskInclude = {
-  plot: { select: { name: true } },
+  plot: { select: { name: true, farmId: true } },
   assignee: { select: { name: true } },
   activity: { select: { id: true } },
 } satisfies Prisma.TaskInclude;
@@ -183,6 +184,7 @@ export const taskView = (t: Prisma.TaskGetPayload<{ include: typeof taskInclude 
   title: t.title,
   plotId: t.plotId,
   plotName: t.plot?.name ?? null,
+  farmId: t.plot?.farmId ?? null,
   assigneeId: t.assigneeId,
   assignee: t.assignee?.name ?? null,
   dueAt: isoDate(t.dueAt),

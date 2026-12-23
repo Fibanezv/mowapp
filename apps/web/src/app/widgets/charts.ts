@@ -13,7 +13,7 @@ const span = (farm: Farm) => {
 /** Filtro de las labores que suma el gráfico. */
 const rows = (farm: Farm, more: Record<string, string> = {}) => ({
   ...farm.figures().range,
-  ...(farm.plotId() && { plotId: farm.plotId() }),
+  ...farm.place(),
   ...more,
 });
 const sum = (rows: { value: number }[]) => rows.reduce((s, m) => s + m.value, 0);
@@ -90,7 +90,7 @@ export class SalesWidget {
   protected readonly farm = inject(Farm);
   protected readonly eur = eur;
   protected readonly note = computed(() =>
-    this.farm.plotId() ? `Toda la finca. ${span(this.farm)}` : span(this.farm),
+    this.farm.scoped() ? `Toda la empresa. ${span(this.farm)}` : span(this.farm),
   );
   private readonly orders = computed(() => this.farm.figures().orders ?? []);
   protected readonly paid = computed(() =>

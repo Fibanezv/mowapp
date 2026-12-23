@@ -13,7 +13,7 @@ const STRONG_WIND = 50;
   imports: [Icon, Tile, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <mw-tile title="Tiempo" [note]="farm.plot()?.name ?? ''">
+    <mw-tile title="Tiempo" [note]="farm.weatherPlace()">
       @if (farm.weather(); as w) {
         <div class="mb-3 flex items-end gap-4">
           <p class="figure text-4xl">{{ round(w.temperature) }} °C</p>

@@ -16,9 +16,10 @@ import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
 import { HoursWidget, IrrigationWidget, SalesWidget } from '../widgets/charts';
-import { FarmPlan } from '../widgets/farm-plan';
+import { FarmPlans } from '../widgets/farm-plans';
 import { LotsWidget } from '../widgets/lots';
 import { PeriodPicker } from '../widgets/period';
+import { PlacePicker } from '../widgets/place';
 import { StockWidget } from '../widgets/stock';
 import { TasksWidget } from '../widgets/tasks';
 import { WeatherWidget } from '../widgets/weather';
@@ -28,6 +29,8 @@ interface Fact {
   value: string;
   warn: boolean;
   note?: string;
+  /** No depende de la finca ni de la parcela. */
+  shared?: boolean;
   link: string;
   query?: Params;
 }
@@ -39,7 +42,8 @@ interface Fact {
     RouterLink,
     Icon,
     State,
-    FarmPlan,
+    FarmPlans,
+    PlacePicker,
     TasksWidget,
     WeatherWidget,
     StockWidget,
@@ -50,14 +54,25 @@ interface Fact {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="mb-5 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
-      <h1 class="title text-2xl">{{ session.view()?.organization?.name }}</h1>
-      @if (farm.plot(); as p) {
-        <button class="btn bg-accent text-on-accent" (click)="farm.plotId.set(null)">
-          Solo {{ p.name }}<mw-icon name="close" [size]="16" /><span class="sr-only"
-            >Quitar la selección</span
-          >
-        </button>
+    <header class="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+      <div class="min-w-0">
+        <nav class="text-ink-2 flex min-h-6 flex-wrap items-center gap-x-1 text-sm" aria-label="Dónde estás">
+          @for (c of trail(); track c.label) {
+            <button
+              class="hover:text-ink -my-2 min-h-10 font-medium underline-offset-4 hover:underline"
+              (click)="c.go()"
+            >
+              {{ c.label }}</button><mw-icon name="right" [size]="14" />
+          } @empty {
+            {{ session.view()?.organization?.name }}
+          }
+        </nav>
+        <h1 class="title text-2xl">{{ heading() }}</h1>
+      </div>
+      @if (farm.plots().length) {
+        <div class="flex gap-3 max-sm:w-full">
+          <mw-place [farmId]="farm.farmId()" [plotId]="farm.plotId() ?? ''" (changed)="choose($event)" />
+        </div>
       }
     </header>
     @if (farm.data()) {
@@ -81,13 +96,14 @@ interface Fact {
             @if (f.note) {
               <dd class="text-danger text-sm font-medium">{{ f.note }}</dd>
             }
+            @if (f.shared && farm.scoped()) {
+              <dd class="text-ink-2 text-sm">Toda la empresa</dd>
+            }
           </div>
         }
       </dl>
       <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <section class="panel md:col-span-2" aria-label="Plano de la finca">
-          <mw-farm-plan class="h-72 md:h-[30rem]" />
-        </section>
+        <mw-farm-plans class="min-h-72 md:col-span-2 md:min-h-[calc(30rem+2px)]" />
         <mw-tasks class="block md:max-xl:col-span-2 xl:h-[calc(30rem+2px)]" />
         <mw-weather />
         <mw-stock />
@@ -109,7 +125,7 @@ interface Fact {
     } @else if (farm.board.status() === 'error') {
       <mw-state
         kind="error"
-        title="No se ha podido cargar la finca"
+        title="No se ha podido cargar el panel"
         text="El servidor no responde o faltan los datos de ejemplo."
         action="Reintentar"
         (act)="farm.board.reload()"
@@ -132,6 +148,33 @@ export class DashboardPage {
     inject(DestroyRef).onDestroy(() => this.farm.period.set(null));
   }
 
+  protected readonly heading = computed(() => {
+    const { plot, site, many, sites } = this.farm;
+    if (plot()) return plot()!.name;
+    if (site()) return site()!.name;
+    if (many()) return 'Todas las fincas';
+    const only = sites()[0];
+    return only && only.id !== 'none' ? only.name : this.session.view()?.organization.name;
+  });
+  /** Los niveles por encima del que se está viendo. */
+  protected readonly trail = computed(() => {
+    const levels: { label: string; go: () => void }[] = [];
+    const plot = this.farm.plot();
+    if (this.farm.many() && this.farm.scoped())
+      levels.push({ label: 'Todas las fincas', go: () => this.farm.chooseFarm('') });
+    if (plot) {
+      const site = this.farm.plotSite();
+      if (this.farm.many() && site)
+        levels.push({ label: site.name, go: () => this.farm.chooseFarm(site.id) });
+      else levels.push({ label: 'Todas las parcelas', go: () => this.farm.plotId.set(null) });
+    }
+    return levels;
+  });
+  protected choose({ farmId, plotId }: { farmId: string; plotId: string }) {
+    if (farmId !== this.farm.farmId()) this.farm.chooseFarm(farmId);
+    this.farm.plotId.set(plotId || null);
+  }
+
   protected readonly facts = computed<Fact[]>(() => {
     const d = this.farm.data();
     if (!d) return [];
@@ -141,10 +184,13 @@ export class DashboardPage {
       .filter((t) => t.status !== 'done' && t.dueAt && dayDiff(t.dueAt) < 0).length;
     const low = d.stock.filter(isLow).length;
     const owed = d.owed;
-    const area = (plot ? [plot] : d.plots).reduce((s, p) => s + (p.areaHa ?? 0), 0);
+    const plots = plot ? [plot] : this.farm.visible().flatMap((s) => s.plots);
+    const area = plots.reduce((s, p) => s + (p.areaHa ?? 0), 0);
     return [
       {
-        label: plot ? 'Superficie' : `Superficie en ${d.plots.length} parcelas`,
+        label: plot
+          ? 'Superficie'
+          : `Superficie en ${plots.length === 1 ? '1 parcela' : `${plots.length} parcelas`}`,
         value: this.farm.area(area),
         warn: false,
         link: '/campo',
@@ -154,12 +200,13 @@ export class DashboardPage {
         value: String(late),
         warn: late > 0,
         link: '/agenda',
-        query: { vista: 'lista' },
+        query: { vista: 'lista', ...this.farm.place() },
       },
       {
         label: 'Productos bajo mínimo',
         value: String(low),
         warn: low > 0,
+        shared: true,
         link: '/almacen',
         query: low ? { mostrar: 'low' } : {},
       },
@@ -167,6 +214,7 @@ export class DashboardPage {
         ? [
             {
               label: 'Pendiente de cobro',
+              shared: true,
               value: eur(owed.pendingCents),
               warn: false,
               note: owed.overdueCents ? `${eur(owed.overdueCents)} vencidos` : '',

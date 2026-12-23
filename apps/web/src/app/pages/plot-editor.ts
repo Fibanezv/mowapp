@@ -73,7 +73,7 @@ const EMPTY = {
         (submit)="submit($event)"
       >
         <mw-plot-map
-          class="panel h-[26rem] lg:sticky lg:top-6 lg:h-[calc(100dvh-10rem)] lg:min-h-[28rem]"
+          class="panel h-[26rem] lg:sticky lg:top-22 lg:h-[calc(100dvh-14rem)] lg:min-h-[28rem]"
           [(ring)]="ring"
           [others]="others()"
         />
@@ -195,7 +195,7 @@ export class PlotEditorPage {
         if (plot) {
           this.values.set(this.toValues(plot));
           this.ring.set(plot.ring.slice(0, -1));
-        } else this.values.update((v) => ({ ...v, farmId: this.farm.farmId() }));
+        } else this.values.update((v) => ({ ...v, farmId: this.farm.farmId().replace('none', '') }));
         this.initial = this.snapshot();
         this.started.set(true);
       });

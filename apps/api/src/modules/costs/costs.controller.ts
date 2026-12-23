@@ -13,7 +13,7 @@ import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 
-const plot = { select: { name: true, areaHa: true } } as const;
+const plot = { select: { name: true, areaHa: true, farm: { select: { id: true, name: true } } } } as const;
 const planting = { select: { crop: { select: { name: true } } } } as const;
 
 /**
@@ -62,13 +62,15 @@ export class CostsController {
     const rows = new Map<string, CostRow>();
     const rowOf = (
       plotId: string,
-      p: { name: string; areaHa: Prisma.Decimal | null },
+      p: { name: string; areaHa: Prisma.Decimal | null; farm: { id: string; name: string } | null },
       crop: string | null,
     ) => {
       const key = `${plotId}|${crop ?? ''}`;
       const row = rows.get(key) ?? {
         plotId,
         plotName: p.name,
+        farmId: p.farm?.id ?? null,
+        farmName: p.farm?.name ?? null,
         areaHa: toNumber(p.areaHa),
         crop,
         labourCents: 0,

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { type CostSummary, EXPENSE_CATEGORY_LABELS, type GeneralCost } from '@mowapp/shared';
-import { type CostGroup, costGroups } from '../core/cost-groups';
+import { type CostBy, type CostGroup, costGroups } from '../core/cost-groups';
+import { Farm } from '../core/farm';
 import { money, todayIso } from '../core/format';
 import { live } from '../core/records';
 import { lastYear, readPeriod } from '../core/series';
@@ -14,7 +15,13 @@ import { CostsEditors } from './costs-editors';
 
 const some = (cents: number) => (cents ? money(cents) : '–');
 
-/** Lo que cuesta cada parcela o cultivo. Un producto cuenta cuando se gasta, no cuando se compra. */
+const WAYS: { id: CostBy; param: string | null; label: string; column: string }[] = [
+  { id: 'farm', param: 'finca', label: 'Por finca', column: 'Finca' },
+  { id: 'plot', param: null, label: 'Por parcela', column: 'Parcela' },
+  { id: 'crop', param: 'cultivo', label: 'Por cultivo', column: 'Cultivo' },
+];
+
+/** Lo que cuesta cada finca, parcela o cultivo. Un producto cuenta cuando se gasta, no cuando se compra. */
 @Component({
   selector: 'mw-costs',
   imports: [Icon, PeriodPicker, RouterLink, State, Tabs],
@@ -69,14 +76,14 @@ const some = (cents: number) => (cents ? money(cents) : '–');
           <div
             class="border-line flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3 max-sm:px-4"
           >
-            <h2 id="reparto" class="title">{{ by() === 'plot' ? 'Por parcela' : 'Por cultivo' }}</h2>
+            <h2 id="reparto" class="title">{{ way().label }}</h2>
             <div class="flex gap-1" role="group" aria-label="Agrupar los costes">
-              @for (o of ways; track o.id) {
+              @for (o of ways(); track o.id) {
                 <button
                   class="rounded-plot min-h-11 px-3 font-medium"
                   [class]="by() === o.id ? 'bg-primary text-on-primary' : 'panel hover:bg-sunken'"
                   [attr.aria-pressed]="by() === o.id"
-                  (click)="group(o.id)"
+                  (click)="group(o.param)"
                 >
                   {{ o.label }}
                 </button>
@@ -91,7 +98,7 @@ const some = (cents: number) => (cents ? money(cents) : '–');
               <thead class="hidden lg:table-header-group">
                 <tr class="border-line border-b text-sm">
                   <th scope="col" class="px-5 py-3 font-semibold">
-                    {{ by() === 'plot' ? 'Parcela' : 'Cultivo' }}
+                    {{ way().column }}
                   </th>
                   @for (c of columns(); track c.label) {
                     <th scope="col" class="px-5 py-3 text-right font-semibold">{{ c.label }}</th>
@@ -104,11 +111,11 @@ const some = (cents: number) => (cents ? money(cents) : '–');
                     class="border-line grid grid-cols-2 gap-x-4 gap-y-1 border-b p-4 last:border-0 lg:table-row lg:p-0"
                   >
                     <th scope="row" class="col-span-2 font-normal lg:px-5 lg:py-3">
-                      @if (g.plotId) {
+                      @if (by() !== 'crop') {
                         <a
                           class="inline-flex min-h-11 items-center font-medium underline decoration-[var(--line)] decoration-2 underline-offset-4 hover:decoration-current lg:-my-2.5"
                           routerLink="/labores"
-                          [queryParams]="{ plotId: g.plotId, from: period().from, to: period().to }"
+                          [queryParams]="{ ...g.place, from: period().from, to: period().to }"
                           >{{ g.name }}<span class="sr-only">. Ver sus labores</span></a
                         >
                       } @else {
@@ -124,11 +131,11 @@ const some = (cents: number) => (cents ? money(cents) : '–');
                         [class.font-medium]="c.strong"
                       >
                         <span class="text-ink-2 block text-sm lg:hidden">{{ c.label }}</span>
-                        @if (c.expenses && g.plotId && g.expensesCents) {
+                        @if (c.expenses && by() !== 'crop' && g.expensesCents) {
                           <a
                             class="inline-flex min-h-11 items-center underline underline-offset-4 -my-2.5"
                             routerLink="/costes/gastos"
-                            [queryParams]="{ plotId: g.plotId, from: period().from, to: period().to }"
+                            [queryParams]="{ ...g.place, from: period().from, to: period().to }"
                             >{{ c.text(g) }}</a
                           >
                         } @else {
@@ -178,18 +185,20 @@ const some = (cents: number) => (cents ? money(cents) : '–');
 export class CostsPage {
   readonly from = input<string>();
   readonly to = input<string>();
-  /** `cultivo` o, sin indicar, por parcela. */
+  /** `finca`, `cultivo` o, sin indicar, por parcela. */
   readonly por = input<string>();
   protected readonly editors = inject(CostsEditors);
   private readonly session = inject(Session);
   private readonly router = inject(Router);
   protected readonly tabs = COSTS_TABS;
   protected readonly money = money;
-  protected readonly ways = [
-    { id: 'plot', label: 'Por parcela' },
-    { id: 'crop', label: 'Por cultivo' },
-  ] as const;
-  protected readonly by = computed(() => (this.por() === 'cultivo' ? 'crop' : 'plot'));
+  private readonly farm = inject(Farm);
+  /** Por finca solo si hay más de una. */
+  protected readonly ways = computed(() => WAYS.filter((w) => w.id !== 'farm' || this.farm.many()));
+  protected readonly way = computed(
+    () => this.ways().find((w) => w.param === this.por()) ?? WAYS.find((w) => w.id === 'plot')!,
+  );
+  protected readonly by = computed(() => this.way().id);
   /** Con unas fechas a medias o imposibles se siguen viendo los últimos doce meses. */
   protected readonly period = computed(() => readPeriod(this.from(), this.to()) ?? lastYear(todayIso()));
   protected readonly resource = live<CostSummary>(() => ({
@@ -245,8 +254,8 @@ export class CostsPage {
     return list;
   });
 
-  protected group(by: 'plot' | 'crop') {
-    const queryParams = { por: by === 'crop' ? 'cultivo' : null };
+  protected group(por: string | null) {
+    const queryParams = { por };
     void this.router.navigate([], { queryParams, queryParamsHandling: 'merge', replaceUrl: true });
   }
   /** Nombre de cada coste general y dónde se ve de qué se compone. */

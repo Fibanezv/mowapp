@@ -64,7 +64,7 @@ export class TaskRow {
   protected readonly detail = computed(() => {
     const t = this.task();
     return [
-      t.plotName ?? 'Toda la finca',
+      t.plotName ?? 'Toda la empresa',
       t.assignee,
       t.status === 'in_progress' && 'en curso',
       t.priority === 'high' && t.status !== 'done' && 'prioridad alta',

@@ -67,6 +67,10 @@
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklab, currentColor 45%, transparent) transparent;
   }
+  html {
+    /* Lo que ocupa la cabecera, para que no tape lo enfocado. */
+    scroll-padding-top: 5rem;
+  }
   body {
     background: var(--canvas);
     color: var(--ink);

@@ -10,6 +10,12 @@ export const listQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(12),
 });
 
+/** `none`: parcelas que no están en ninguna finca. */
+export const farmFilter = z.union([z.uuid(), z.literal('none')]).optional();
+/** De qué finca o parcela se quieren los datos; vacío, de toda la empresa. */
+export const placeQuery = z.object({ farmId: farmFilter, plotId: z.uuid().optional() });
+export type PlaceQuery = z.infer<typeof placeQuery>;
+
 export interface Page<T> {
   items: T[];
   total: number;
@@ -73,11 +79,14 @@ export interface LotJourney {
 }
 
 export interface Dashboard {
+  /** Las que están en uso, por nombre. */
+  farms: { id: string; name: string }[];
   plots: PlotView[];
   tasks: TaskView[];
   /** Actividad de los últimos doce meses. */
   activities: ActivityView[];
   stock: StockView[];
+  /** Los últimos de toda la empresa. */
   lots: LotJourney[];
   /** Pedidos confirmados y entregados de los últimos doce meses. `null` si quien consulta no puede ver las ventas. */
   orders: OrderView[] | null;

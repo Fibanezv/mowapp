@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
 import type { ActivityView, CampaignView, HarvestTotal, Page } from '@mowapp/shared';
 import { longDate, num, todayIso } from '../core/format';
 import { live } from '../core/records';
@@ -8,12 +8,13 @@ import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { Tabs, WORK_TABS } from '../ui/tabs';
+import { PlacePicker } from '../widgets/place';
 import { Editors } from './editors';
 
 /** Lo recogido en cada campaña, por cultivo y parcela. */
 @Component({
   selector: 'mw-harvests',
-  imports: [DataTable, Icon, Scene, State, Tabs],
+  imports: [DataTable, Icon, PlacePicker, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -25,15 +26,18 @@ import { Editors } from './editors';
       }
     </header>
     <mw-tabs label="Labores" [tabs]="tabs" />
-    <label class="mb-4 block w-full max-w-72"
-      ><span class="mb-1 block text-sm font-semibold">Periodo</span>
-      <select class="field" (change)="choose($event)">
-        <option value="">Todo</option>
-        @for (c of dated(); track c.id) {
-          <option [value]="c.id" [selected]="c.id === campaignId()">{{ c.name }}</option>
-        }
-      </select>
-    </label>
+    <div class="mb-4 flex flex-wrap items-end gap-3">
+      <label class="basis-72 max-sm:w-full max-sm:basis-full"
+        ><span class="mb-1 block text-sm font-semibold">Periodo</span>
+        <select class="field" (change)="choose($event)">
+          <option value="">Todo</option>
+          @for (c of dated(); track c.id) {
+            <option [value]="c.id" [selected]="c.id === campaignId()">{{ c.name }}</option>
+          }
+        </select>
+      </label>
+      <mw-place [farmId]="place().farmId" [plotId]="place().plotId" (changed)="place.set($event)" />
+    </div>
     @if (totals.hasValue() && totals.value().length) {
       <ul class="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Totales por cultivo">
         @for (t of totals.value(); track $index) {
@@ -101,15 +105,20 @@ export class HarvestsPage {
     const c = this.dated().find((x) => x.id === this.campaignId());
     return c ? { from: c.startDate!, ...(c.endDate && { to: c.endDate }) } : {};
   });
-  protected readonly page = linkedSignal({ source: this.period, computation: () => 1 });
+  protected readonly place = signal({ farmId: '', plotId: '' });
+  private readonly filters = computed(() => {
+    const { farmId, plotId } = this.place();
+    return { ...this.period(), ...(farmId && { farmId }), ...(plotId && { plotId }) };
+  });
+  protected readonly page = linkedSignal({ source: this.filters, computation: () => 1 });
   private readonly ready = computed(() => this.campaigns.hasValue() || this.campaigns.status() === 'error');
 
   protected readonly totals = live<HarvestTotal[]>(() =>
-    this.ready() ? { url: '/api/v1/activities/harvests', params: this.period() } : undefined,
+    this.ready() ? { url: '/api/v1/activities/harvests', params: this.filters() } : undefined,
   );
   protected readonly list = live<Page<ActivityView>>(() =>
     this.ready()
-      ? { url: '/api/v1/activities', params: { ...this.period(), kind: 'cosecha', page: this.page() } }
+      ? { url: '/api/v1/activities', params: { ...this.filters(), kind: 'cosecha', page: this.page() } }
       : undefined,
   );
   protected readonly data = linkedSignal<Page<ActivityView> | null, Page<ActivityView> | null>({
@@ -118,7 +127,12 @@ export class HarvestsPage {
   });
   /** No hay ninguna cosecha en ningún periodo. */
   protected readonly first = computed(
-    () => this.list.hasValue() && !this.list.value().total && !this.campaignId(),
+    () =>
+      this.list.hasValue() &&
+      !this.list.value().total &&
+      !this.campaignId() &&
+      !this.place().farmId &&
+      !this.place().plotId,
   );
   protected readonly columns: Column<ActivityView>[] = [
     { label: 'Cultivo', text: (a) => a.crop ?? 'Cosecha' },

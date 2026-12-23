@@ -1,11 +1,14 @@
 import { httpResource } from '@angular/common/http';
 import { computed, inject, Injectable, linkedSignal, signal } from '@angular/core';
-import type { Dashboard, PeriodFigures, TaskView, Weather } from '@mowapp/shared';
+import type { Dashboard, LotJourney, PeriodFigures, TaskView, Weather } from '@mowapp/shared';
 import { num, todayIso } from './format';
-import { aerial, lastYear, type Period } from './series';
+import { lastYear, type Period } from './series';
+import { groupByFarm } from './sites';
 import { live, Records } from './records';
 import { Session } from './session';
 import { Toasts } from '../ui/toasts';
+
+const FARM_KEY = 'mowapp.finca';
 
 /** Datos de la explotación y parcela seleccionada, compartidos por todos los widgets. */
 @Injectable({ providedIn: 'root' })
@@ -19,11 +22,36 @@ export class Farm {
   readonly plotId = signal<string | null>(null);
 
   readonly plots = computed(() => this.data()?.plots ?? []);
-  /** Finca elegida en la página de parcelas; vacía, todas. */
-  readonly farmId = signal('');
-  readonly shown = computed(() => this.plots().filter((p) => !this.farmId() || p.farmId === this.farmId()));
-  readonly scene = computed(() => aerial(this.shown()));
+  /** Empresa → fincas → parcelas. Las parcelas sin finca forman un grupo aparte. */
+  readonly sites = computed(() => groupByFarm(this.data()?.farms ?? [], this.plots()));
+  /** Con una sola finca no hay nada que elegir. */
+  readonly many = computed(() => this.sites().length > 1);
   readonly plot = computed(() => this.plots().find((p) => p.id === this.plotId()) ?? null);
+  /** Finca de la parcela elegida. */
+  readonly plotSite = computed(() => {
+    const plot = this.plot();
+    return (plot && this.sites().find((s) => s.plots.includes(plot))) ?? null;
+  });
+  private readonly chosen = signal(localStorage.getItem(FARM_KEY) ?? '');
+  /** Finca que se está viendo en el panel y en Campo; vacía, todas. Se recuerda en este navegador. */
+  readonly farmId = computed(() => {
+    const id = this.chosen();
+    if (!this.many() || !this.sites().some((s) => s.id === id)) return '';
+    return this.plotSite()?.id ?? id;
+  });
+  readonly site = computed(() => this.sites().find((s) => s.id === this.farmId()) ?? null);
+  readonly visible = computed(() => (this.farmId() ? [this.site()!] : this.sites()));
+  /** Lo que se está viendo, para pedirlo o enlazarlo. */
+  readonly place = computed((): Record<string, string> => {
+    const [plotId, farmId] = [this.plotId(), this.farmId()];
+    if (plotId) return { plotId };
+    return farmId ? { farmId } : {};
+  });
+  readonly scoped = computed(() => Object.keys(this.place()).length > 0);
+  readonly shapes = computed(
+    () =>
+      new Map(this.sites().flatMap((s) => s.scene.shapes.map((shape) => [shape.plot.id, shape] as const))),
+  );
 
   /** Fechas elegidas en el panel; sin ellas, los últimos doce meses. */
   readonly period = signal<Period | null>(null, {
@@ -53,12 +81,33 @@ export class Farm {
   });
   readonly activities = computed(() => this.only(this.figures().activities));
   readonly tasks = computed(() => this.only(this.data()?.tasks ?? []));
-  readonly lots = computed(() => this.only(this.data()?.lots ?? []));
+  private readonly lotsRes = live<LotJourney[]>(() =>
+    this.session.ready() && this.scoped()
+      ? { url: '/api/v1/dashboard/lots', params: this.place() }
+      : undefined,
+  );
+  /** `null` mientras se cargan. */
+  readonly lots = computed(() => {
+    if (!this.scoped()) return this.data()?.lots ?? [];
+    return this.lotsRes.hasValue() ? this.lotsRes.value() : null;
+  });
+  readonly lotsFailed = computed(() => this.scoped() && this.lotsRes.status() === 'error');
 
-  /** Sin parcela elegida se usa la primera que esté dibujada. */
+  /** Sin parcela elegida se usa la primera de la finca que esté dibujada. */
   readonly weatherPlot = computed(() => {
-    const plot = this.plot() ?? this.plots().find((p) => p.center);
+    const plot =
+      this.plot() ??
+      this.visible()
+        .flatMap((s) => s.plots)
+        .find((p) => p.center);
     return plot?.center ? plot : null;
+  });
+  /** De dónde es la previsión, si hay más de una finca. */
+  readonly weatherPlace = computed(() => {
+    const plot = this.plot();
+    if (plot) return plot.name;
+    const from = this.weatherPlot();
+    return (this.many() && this.sites().find((s) => from && s.plots.includes(from))?.name) || '';
   });
   private readonly weatherRes = httpResource<Weather>(() => {
     const id = this.weatherPlot()?.id;
@@ -76,12 +125,21 @@ export class Farm {
       : `${num(ha ?? 0, decimals)} ha`;
   }
 
+  /** Pasa a ver una finca entera; vacía, todas. */
+  chooseFarm(id: string) {
+    this.chosen.set(id);
+    localStorage.setItem(FARM_KEY, id);
+    this.plotId.set(null);
+  }
   toggle(id: string) {
     this.plotId.update((current) => (current === id ? null : id));
   }
 
   retryPeriod() {
     this.periodRes.reload();
+  }
+  retryLots() {
+    this.lotsRes.reload();
   }
   retryWeather() {
     this.weatherRes.reload();
@@ -107,8 +165,10 @@ export class Farm {
     this.board.update((d) => d && { ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, status } : t)) });
   }
 
-  private only<T extends { plotId: string | null }>(rows: T[]) {
+  private only<T extends { plotId: string | null; farmId: string | null }>(rows: T[]) {
     const id = this.plotId();
-    return id ? rows.filter((r) => r.plotId === id) : rows;
+    if (id) return rows.filter((r) => r.plotId === id);
+    const farm = this.farmId();
+    return farm ? rows.filter((r) => r.plotId && (r.farmId ?? 'none') === farm) : rows;
   }
 }

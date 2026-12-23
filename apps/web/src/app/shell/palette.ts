@@ -11,6 +11,7 @@ import {
   untracked,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import type { PlotView } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { Session } from '../core/session';
 import { ThemeService } from '../core/theme';
@@ -35,7 +36,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
       <mw-icon name="search" />
       <input
         class="h-16 w-full bg-transparent text-lg outline-none"
-        placeholder="Ir a una parcela, página o acción"
+        placeholder="Ir a una finca, parcela, página o acción"
         aria-label="Buscar"
         role="combobox"
         aria-expanded="true"
@@ -47,7 +48,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
       />
     </div>
     <ul id="palette-list" role="listbox" aria-label="Resultados" class="max-h-[50vh] overflow-auto p-2">
-      @for (c of results(); track c.label; let i = $index) {
+      @for (c of results(); track $index; let i = $index) {
         <!-- El teclado se gestiona desde el campo de búsqueda. -->
         <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
         <li
@@ -167,9 +168,20 @@ export class Palette {
         ]
       : []),
     { label: 'Mi cuenta', hint: 'Página', icon: 'person', run: () => this.router.navigate(['/cuenta']) },
+    ...(this.farm.many()
+      ? this.farm.sites().map((s) => ({
+          label: s.name,
+          hint: s.id === 'none' ? 'Parcelas' : 'Finca',
+          icon: 'plots' as const,
+          run: () => {
+            this.farm.chooseFarm(s.id);
+            return this.router.navigate(['/']);
+          },
+        }))
+      : []),
     ...this.farm.plots().map((p) => ({
       label: p.name,
-      hint: p.crop ?? 'Sin cultivo',
+      hint: [p.crop ?? 'Sin cultivo', this.farm.many() && this.farmName(p)].filter(Boolean).join(', '),
       icon: 'plots' as const,
       run: () => {
         this.farm.plotId.set(p.id);
@@ -193,6 +205,10 @@ export class Palette {
       const first = this.results()[0];
       if (this.waiting() && first) untracked(() => this.run(first));
     });
+  }
+
+  private farmName(plot: PlotView) {
+    return this.farm.sites().find((s) => s.plots.includes(plot))?.name;
   }
 
   /** Los formularios se cargan al usarlos, para no pesar en el arranque. */

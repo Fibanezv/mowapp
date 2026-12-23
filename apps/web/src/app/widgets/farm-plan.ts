@@ -6,10 +6,12 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { Farm } from '../core/farm';
 import type { PlotShape } from '../core/series';
+import type { Site } from '../core/sites';
 import { PlotDrawing } from '../ui/plot-drawing';
 import { State } from '../ui/state';
 
@@ -58,7 +60,7 @@ import { State } from '../ui/state';
     }
   `,
   template: `
-    @if (!farm.scene().shapes.length) {
+    @if (!scene().shapes.length) {
       <mw-state
         class="p-5"
         title="Todavía no hay parcelas dibujadas"
@@ -69,9 +71,9 @@ import { State } from '../ui/state';
       class="absolute inset-0 h-full w-full"
       [attr.viewBox]="viewBox()"
       role="group"
-      aria-label="Plano de parcelas"
+      [attr.aria-label]="'Plano de parcelas' + (site() ? ', ' + site()!.name : '')"
     >
-      @for (s of farm.scene().shapes; track s.plot.id) {
+      @for (s of scene().shapes; track s.plot.id) {
         <g
           class="plot"
           role="button"
@@ -88,7 +90,7 @@ import { State } from '../ui/state';
           <polygon class="rim" [attr.points]="s.points" />
         </g>
       }
-      @for (s of farm.scene().shapes; track s.plot.id) {
+      @for (s of scene().shapes; track s.plot.id) {
         <text
           text-anchor="middle"
           aria-hidden="true"
@@ -111,13 +113,15 @@ import { State } from '../ui/state';
 })
 export class FarmPlan {
   protected readonly farm = inject(Farm);
+  readonly site = input<Site>();
+  protected readonly scene = computed(() => this.site()?.scene ?? { shapes: [], height: 60 });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly size = signal({ w: 800, h: 460 });
-  protected readonly viewBox = computed(() => `-2 -2 104 ${this.farm.scene().height + 4}`);
+  protected readonly viewBox = computed(() => `-2 -2 104 ${this.scene().height + 4}`);
   /** Unidades de plano que ocupa un píxel: mantiene el texto al mismo tamaño siempre. */
   protected readonly px = computed(() => {
     const { w, h } = this.size();
-    return Math.max(104 / w, (this.farm.scene().height + 4) / h);
+    return Math.max(104 / w, (this.scene().height + 4) / h);
   });
   /** En pantallas pequeñas se dibujan menos plantas, más grandes. */
   protected readonly detail = computed(() => (this.px() > 0.2 ? 1.6 : 1));

@@ -72,7 +72,10 @@ export function live<T>(request: () => string | HttpResourceRequest | undefined)
   let seen = records.changes();
   effect(() => {
     const now = records.changes();
-    if (now !== seen) untracked(() => resource.reload());
+    const status = resource.status();
+    // Mientras carga, `reload` no hace nada: se espera a que termine, porque puede traer lo de antes.
+    if (now === seen || status === 'loading') return;
+    if (status !== 'idle') untracked(() => resource.reload());
     seen = now;
   });
   return resource;

@@ -5,6 +5,8 @@ import {
   type ItemCategory,
   type LotJourney,
   type PeriodFigures,
+  type PlaceQuery,
+  placeQuery,
   type RangeQuery,
   rangeQuery,
 } from '@mowapp/shared';
@@ -22,6 +24,7 @@ import {
   taskInclude,
   taskView,
 } from '../../common/mappers.js';
+import { inPlace } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { Anyone, type Identity, Who } from '../../common/access.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
@@ -41,7 +44,13 @@ export class DashboardController {
     const { organizationId } = who;
     const sales = can(who.role, 'sales.view');
     const since = new Date(Date.now() - YEAR);
-    const [plots, tasks, items, lots, figures, owed] = await Promise.all([
+    const [farms, plots, tasks, items, lots, figures, owed] = await Promise.all([
+      this.db.farm.findMany({
+        // Una finca archivada sigue contando mientras le queden parcelas en uso.
+        where: { organizationId, OR: [{ archivedAt: null }, { plots: { some: { archivedAt: null } } }] },
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' },
+      }),
       this.db.plot.findMany({
         where: { organizationId, archivedAt: null },
         include: plotInclude,
@@ -61,11 +70,12 @@ export class DashboardController {
         where: { organizationId, archivedAt: null },
         orderBy: { name: 'asc' },
       }),
-      this.journeys(organizationId),
+      this.journeys(who, {}),
       this.figures(who, { gte: since }),
       sales ? this.owed(organizationId) : null,
     ]);
     return {
+      farms,
       plots: plots.map(plotView),
       tasks: tasks.map(taskView),
       stock: items.map((i) => ({
@@ -76,10 +86,16 @@ export class DashboardController {
         quantity: i.quantity.toNumber(),
         min: i.minQuantity.toNumber(),
       })),
-      lots: sales ? lots : lots.map((l) => ({ ...l, sales: null })),
+      lots,
       ...figures,
       owed,
     };
+  }
+
+  /** Los últimos lotes de una finca o de una parcela. */
+  @Get('lots')
+  lots(@Who() who: Identity, @Query(new ZodPipe(placeQuery)) place: PlaceQuery): Promise<LotJourney[]> {
+    return this.journeys(who, place);
   }
 
   /** Labores y ventas entre dos fechas, para ver otro periodo o una campaña. */
@@ -131,9 +147,11 @@ export class DashboardController {
   }
 
   /** Los últimos lotes que han entrado, con sus ventas. */
-  private async journeys(organizationId: string): Promise<LotJourney[]> {
+  private async journeys(who: Identity, place: PlaceQuery): Promise<LotJourney[]> {
+    const { organizationId } = who;
+    const from = place.farmId || place.plotId ? { sourceActivity: { is: inPlace(place) } } : {};
     const rows = await this.db.lot.findMany({
-      where: { organizationId, movements: { some: { ...live, kind: 'entrada' } } },
+      where: { organizationId, movements: { some: { ...live, kind: 'entrada', ...from } } },
       include: lotInclude,
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take: 6,
@@ -166,11 +184,11 @@ export class DashboardController {
         item: lot.item,
         unit: lot.unit,
         plotId: origin?.plotId ?? null,
-        plotName: origin?.plotName ?? null,
+        plotName: [...new Set(lot.origins.map((o) => o.plotName))].join(', ') || null,
         harvestedAt: origin?.date ?? null,
         entered: lot.entered,
         remaining: lot.quantity,
-        sales: soldFrom(lot.id),
+        sales: can(who.role, 'sales.view') ? soldFrom(lot.id) : null,
       };
     });
   }

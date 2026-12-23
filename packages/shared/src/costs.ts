@@ -5,7 +5,7 @@ import {
   PURCHASE_STATUSES,
   type PurchaseStatus,
 } from './catalog.js';
-import { listQuery } from './contracts.js';
+import { farmFilter, listQuery } from './contracts.js';
 import {
   nameInput,
   operationKey,
@@ -110,6 +110,7 @@ export const expenseQuery = listQuery.extend({
   category: z.enum(EXPENSE_CATEGORIES).optional(),
   /** `none`: los que no son de ninguna parcela. */
   plotId: z.union([z.uuid(), z.literal('none')]).optional(),
+  farmId: farmFilter,
   supplierId: z.uuid().optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
@@ -194,6 +195,8 @@ interface CostCents {
 export interface CostRow extends CostCents {
   plotId: string;
   plotName: string;
+  farmId: string | null;
+  farmName: string | null;
   areaHa: number | null;
   /** `null`: no se indicó el cultivo. */
   crop: string | null;

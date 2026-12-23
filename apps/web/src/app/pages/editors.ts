@@ -39,7 +39,6 @@ import {
   type PlantingInput,
   plantingInput,
   type PlantingView,
-  type PlotView,
   PRIORITIES,
   PRIORITY_LABELS,
   REPEAT_LABELS,
@@ -54,7 +53,7 @@ import { Farm } from '../core/farm';
 import { expiry, fieldNumber, price, quantity, todayIso } from '../core/format';
 import { Records } from '../core/records';
 import { Session } from '../core/session';
-import { apiMessage } from '../ui/form';
+import { apiMessage, type Option } from '../ui/form';
 import { type FieldDef, FormDialog, type FormSpec, type Values } from '../ui/form-dialog';
 import { FormRows } from '../ui/form-rows';
 import { Toasts } from '../ui/toasts';
@@ -314,7 +313,7 @@ export class Editors {
             key: 'plotId',
             label: 'Parcela',
             half: true,
-            options: this.plotOptions('Toda la finca', row?.plotId, row?.plotName),
+            options: this.plotOptions('Toda la empresa', row?.plotId, row?.plotName),
           },
           {
             key: 'assigneeId',
@@ -824,8 +823,13 @@ export class Editors {
     });
   }
 
-  private plotOptions(empty: string, id?: string | null, name?: string | null) {
-    const list = named(this.farm.plots() as PlotView[]);
+  /** Parcelas para elegir, por finca; la de la ficha también, aunque se haya archivado. */
+  plotOptions(empty: string, id?: string | null, name?: string | null) {
+    const list: Option[] = this.farm
+      .sites()
+      .flatMap((s) =>
+        s.plots.map((p) => ({ value: p.id, label: p.name, ...(this.farm.many() && { group: s.name }) })),
+      );
     if (id && !list.some((p) => p.value === id)) list.push({ value: id, label: `${name} (archivada)` });
     return [none(empty), ...list];
   }

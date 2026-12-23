@@ -1,4 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
+import type { PlaceQuery } from '@mowapp/shared';
 import type { Prisma } from '../generated/prisma/client.js';
 import { fieldError } from './errors.js';
 
@@ -8,6 +9,12 @@ export function mustExist<T>(row: T | null): T {
   if (!row) throw new NotFoundException();
   return row;
 }
+
+/** Filtro de lo que cuelga de una parcela, por parcela o por finca. */
+export const inPlace = ({ farmId, plotId }: PlaceQuery) => ({
+  ...(plotId && { plotId }),
+  ...(farmId && { plot: { is: { farmId: farmId === 'none' ? null : farmId } } }),
+});
 
 /** Lo que tiene historial no se borra. */
 export const inUse = (message: string) => new ConflictException({ code: 'en_uso', message });

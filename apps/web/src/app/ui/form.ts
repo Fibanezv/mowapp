@@ -70,6 +70,12 @@ export class Form<T> {
 
 let ids = 0;
 
+export interface Option {
+  value: string;
+  label: string;
+  group?: string;
+}
+
 /** Campo con etiqueta, ayuda y error. Con `options` es un desplegable. */
 @Component({
   selector: 'mw-field',
@@ -78,7 +84,7 @@ let ids = 0;
   template: `
     <label class="mb-1 block text-sm font-semibold" [attr.for]="id">{{ label() }}</label>
     <div class="relative">
-      @if (options(); as list) {
+      @if (options()) {
         <select
           class="field"
           [id]="id"
@@ -86,8 +92,18 @@ let ids = 0;
           [attr.aria-describedby]="describedBy()"
           (change)="read($event)"
         >
-          @for (o of list; track o.value) {
-            <option [value]="o.value" [selected]="o.value === value()">{{ o.label }}</option>
+          @for (g of groups(); track $index) {
+            @if (g.name) {
+              <optgroup [label]="g.name">
+                @for (o of g.options; track o.value) {
+                  <option [value]="o.value" [selected]="o.value === value()">{{ o.label }}</option>
+                }
+              </optgroup>
+            } @else {
+              @for (o of g.options; track o.value) {
+                <option [value]="o.value" [selected]="o.value === value()">{{ o.label }}</option>
+              }
+            }
           }
         </select>
       } @else if (type() === 'area') {
@@ -152,7 +168,16 @@ export class Field {
   readonly autocomplete = input('off');
   readonly hint = input('');
   readonly error = input('');
-  readonly options = input<{ value: string; label: string }[] | null>(null);
+  readonly options = input<Option[] | null>(null);
+  /** Las opciones seguidas del mismo grupo van juntas. */
+  protected readonly groups = computed(() => {
+    const groups: { name: string; options: Option[] }[] = [];
+    for (const o of this.options() ?? []) {
+      if (groups.at(-1)?.name !== (o.group ?? '')) groups.push({ name: o.group ?? '', options: [] });
+      groups.at(-1)!.options.push(o);
+    }
+    return groups;
+  });
   protected readonly id = `campo-${++ids}`;
   protected readonly shown = signal(false);
   protected readonly describedBy = computed(() =>

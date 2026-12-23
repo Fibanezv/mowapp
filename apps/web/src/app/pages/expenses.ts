@@ -1,17 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from '@mowapp/shared';
-import { Farm } from '../core/farm';
 import { DateRange } from '../ui/date-range';
 import { Icon } from '../ui/icon';
 import { COSTS_TABS, Tabs } from '../ui/tabs';
+import { PlacePicker } from '../widgets/place';
 import { CostsEditors } from './costs-editors';
 import { ExpenseList } from './expense-list';
 
 /** Los filtros viven en la dirección, como en los pedidos. */
 @Component({
   selector: 'mw-expenses-page',
-  imports: [DateRange, ExpenseList, Icon, Tabs],
+  imports: [DateRange, ExpenseList, Icon, PlacePicker, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -40,6 +40,12 @@ import { ExpenseList } from './expense-list';
           </select>
         </label>
       }
+      <mw-place
+        loose="Gastos generales"
+        [farmId]="farmId() ?? ''"
+        [plotId]="plotId() ?? ''"
+        (changed)="filter({ ...$event })"
+      />
       <mw-date-range [from]="from() ?? ''" [to]="to() ?? ''" (changed)="filter($event)" />
       @if (active()) {
         <button class="btn btn-quiet" (click)="clear()">Quitar filtros</button>
@@ -51,11 +57,11 @@ import { ExpenseList } from './expense-list';
 export class ExpensesPage {
   readonly q = input<string>();
   readonly category = input<string>();
+  readonly farmId = input<string>();
   readonly plotId = input<string>();
   readonly from = input<string>();
   readonly to = input<string>();
   protected readonly editors = inject(CostsEditors);
-  private readonly farm = inject(Farm);
   private readonly router = inject(Router);
   protected readonly tabs = COSTS_TABS;
   protected readonly selects = computed(() => [
@@ -68,21 +74,12 @@ export class ExpensesPage {
         ...EXPENSE_CATEGORIES.map((id) => ({ id: id as string, label: EXPENSE_CATEGORY_LABELS[id] })),
       ],
     },
-    {
-      key: 'plotId',
-      label: 'Parcela',
-      value: this.plotId() ?? '',
-      options: [
-        { id: '', label: 'Todas' },
-        { id: 'none', label: 'Gastos generales' },
-        ...this.farm.plots().map((p) => ({ id: p.id, label: p.name })),
-      ],
-    },
   ]);
   protected readonly filters = computed(() => {
     const all = {
       q: this.q(),
       category: this.category(),
+      farmId: this.farmId(),
       plotId: this.plotId(),
       from: this.from(),
       to: this.to(),

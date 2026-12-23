@@ -88,6 +88,37 @@ describe('parcelas', () => {
   });
 });
 
+describe('filtros por finca', () => {
+  it('labores, tareas, cosechas y lotes se piden por finca o sin finca', async () => {
+    const farm = await create('farms', { ...forms.farm, name: 'La de los filtros' });
+    const inside = await create('plots', { ...forms.plot, name: 'Dentro', farmId: farm });
+    const outside = await create('plots', { ...forms.plot, name: 'Fuera', farmId: '' });
+    const mine = [];
+    for (const plotId of [inside, outside]) {
+      mine.push(await create('activities', { ...forms.activity, plotId }));
+      await create('tasks', { ...forms.task, plotId });
+    }
+    const read = async (path: string) => (await as.viewer('get', path).expect(200)).body;
+    const activities = async (farmId: string) =>
+      (await read(`/activities?pageSize=100&farmId=${farmId}`)).items.map((a: { id: string }) => a.id);
+    expect(await activities(farm)).toEqual([mine[0]]);
+    expect(await activities('none')).toContain(mine[1]);
+    expect(await activities('none')).not.toContain(mine[0]);
+    const tasks = (await read(`/tasks?farmId=${farm}`)).items;
+    expect(tasks.map((t: { plotId: string; farmId: string }) => [t.plotId, t.farmId])).toEqual([
+      [inside, farm],
+    ]);
+    // Una tarea de toda la empresa no es de ninguna finca.
+    const general = await create('tasks', { ...forms.task, plotId: '' });
+    const loose = (await read('/tasks?pageSize=500&farmId=none')).items;
+    expect(loose.map((t: { id: string }) => t.id)).not.toContain(general);
+    expect(await read(`/activities/harvests?farmId=${farm}`)).toEqual([]);
+    expect(await read(`/dashboard/lots?farmId=${farm}`)).toEqual([]);
+    await as.viewer('get', '/dashboard/lots?farmId=otra').expect(422);
+    expect((await read('/dashboard')).farms).toContainEqual({ id: farm, name: 'La de los filtros' });
+  });
+});
+
 describe('cultivos y campañas', () => {
   it('no repite nombres en el catálogo', async () => {
     await create('crops', { ...forms.crop, name: 'Olivo' });

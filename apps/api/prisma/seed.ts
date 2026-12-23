@@ -212,7 +212,7 @@ async function reset() {
 
 async function main() {
   await reset();
-  const org = await db.organization.create({ data: { name: 'Finca Los Quejigos', hourCost: HOUR_COST } });
+  const org = await db.organization.create({ data: { name: 'Agrícola Los Quejigos', hourCost: HOUR_COST } });
   const organizationId = org.id;
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const people = new Map<string, string>();

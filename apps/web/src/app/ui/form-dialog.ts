@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 import { filter } from 'rxjs/operators';
-import { Field, Form } from './form';
+import { Field, Form, type Option } from './form';
 
 export type Values = Record<string, string | boolean>;
 
@@ -11,7 +11,7 @@ export interface FieldDef {
   key: string;
   label: string;
   type?: 'text' | 'date' | 'decimal' | 'area' | 'check';
-  options?: { value: string; label: string }[];
+  options?: Option[];
   suggestions?: readonly string[];
   hint?: string;
   rows?: number;

@@ -5,6 +5,8 @@ import { costGroups } from './cost-groups';
 const row = (plotId: string, crop: string | null, areaHa: number | null, labourCents: number): CostRow => ({
   plotId,
   plotName: `Parcela ${plotId}`,
+  farmId: plotId === 'C' ? null : 'f1',
+  farmName: plotId === 'C' ? null : 'Alta',
   areaHa,
   crop,
   labourCents,
@@ -22,11 +24,18 @@ describe('costes agrupados', () => {
       ['Parcela A', 'Olivo', 1200, 600],
     ]);
   });
+  it('por finca, con las parcelas sin finca aparte', () => {
+    const groups = costGroups([...rows, row('C', null, 1, 0)], 'farm');
+    expect(groups.map((g) => [g.name, g.detail, g.totalCents, g.place])).toEqual([
+      ['Alta', 'Parcela A, Parcela B', 5200, { farmId: 'f1' }],
+      ['Sin finca', 'Parcela C', 100, { farmId: 'none' }],
+    ]);
+  });
   it('por cultivo, con la superficie de sus parcelas', () => {
     const groups = costGroups(rows, 'crop');
-    expect(groups.map((g) => [g.name, g.detail, g.totalCents, g.perHaCents, g.plotId])).toEqual([
-      ['Olivo', 'Parcela A, Parcela B', 5000, 1000, null],
-      ['Sin indicar el cultivo', 'Parcela A', 200, 100, null],
+    expect(groups.map((g) => [g.name, g.detail, g.totalCents, g.perHaCents, g.place])).toEqual([
+      ['Olivo', 'Parcela A, Parcela B', 5000, 1000, {}],
+      ['Sin indicar el cultivo', 'Parcela A', 200, 100, {}],
     ]);
   });
   it('sin la superficie de todas no hay coste por hectárea', () => {

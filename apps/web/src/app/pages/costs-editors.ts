@@ -20,7 +20,6 @@ import {
   supplierInput,
   type SupplierView,
 } from '@mowapp/shared';
-import { Farm } from '../core/farm';
 import { fieldNumber, money, price, quantity, todayIso } from '../core/format';
 import { Records } from '../core/records';
 import type { FieldDef } from '../ui/form-dialog';
@@ -55,7 +54,6 @@ export class CostsEditors {
   private readonly editors = inject(Editors);
   private readonly records = inject(Records);
   private readonly toasts = inject(Toasts);
-  private readonly farm = inject(Farm);
 
   supplier(row?: SupplierView) {
     return this.editors.open<SupplierInput>(() => ({
@@ -351,9 +349,6 @@ export class CostsEditors {
         this.suppliers(row),
         this.records.get<PlantingView[]>('/plantings'),
       ]);
-      const plots = named(this.farm.plots());
-      if (row?.plotId && !plots.some((p) => p.value === row.plotId))
-        plots.push({ value: row.plotId, label: `${row.plotName} (archivada)` });
       const inPlot = (plotId: unknown) => plantings.filter((p) => p.plotId === plotId && !p.locked);
       /** Con un solo cultivo en curso no hace falta preguntar. */
       const guess = (plotId: unknown) => {
@@ -394,7 +389,7 @@ export class CostsEditors {
               key: 'plotId',
               label: 'Parcela',
               half: true,
-              options: [none('Gasto general'), ...plots],
+              options: this.editors.plotOptions('Gasto general', row?.plotId, row?.plotName),
               hint: v['plotId'] ? '' : 'No se reparte entre las parcelas.',
             },
           ];

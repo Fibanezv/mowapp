@@ -23,7 +23,7 @@ import { Allow, type Identity, OrgId, Who } from '../../common/access.js';
 import { Audit } from '../../common/audit.js';
 import { fieldError } from '../../common/errors.js';
 import { expenseInclude, expenseView } from '../../common/mappers.js';
-import { mustExist, openCampaign, pickPlanting, pickPlot } from '../../common/owned.js';
+import { inPlace, mustExist, openCampaign, pickPlanting, pickPlot } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import type { Prisma } from '../../generated/prisma/client.js';
@@ -45,10 +45,11 @@ export class ExpensesController {
     @OrgId() organizationId: string,
     @Query(new ZodPipe(expenseQuery)) query: ExpenseQuery,
   ): Promise<Page<ExpenseView>> {
-    const { page, pageSize, q, category, plotId, supplierId, from, to, sort } = query;
+    const { page, pageSize, q, category, plotId, farmId, supplierId, from, to, sort } = query;
     const where: Prisma.ExpenseWhereInput = {
       organizationId,
       ...(category && { category }),
+      ...inPlace({ farmId }),
       ...(plotId && { plotId: plotId === 'none' ? null : plotId }),
       ...(supplierId && { supplierId }),
       ...((from || to) && {

@@ -12,7 +12,7 @@ import { TaskRow } from './task-row';
     <mw-tile
       title="Tareas"
       link="/agenda"
-      [query]="{ vista: 'lista' }"
+      [query]="query()"
       [note]="open() + (open() === 1 ? ' pendiente' : ' pendientes')"
     >
       @if (rows().length) {
@@ -29,6 +29,7 @@ import { TaskRow } from './task-row';
 })
 export class TasksWidget {
   protected readonly farm = inject(Farm);
+  protected readonly query = computed(() => ({ vista: 'lista', ...this.farm.place() }));
   protected readonly rows = computed(() =>
     [...this.farm.tasks()].sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done')),
   );

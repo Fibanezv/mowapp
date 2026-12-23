@@ -14,7 +14,7 @@ test.describe('sin sesión', () => {
     await expect(page.getByRole('alert')).toHaveText('El correo o la contraseña no son correctos');
     await fillLogin(page, 'propietaria@ejemplo.test', 'finca-de-ejemplo');
     await expect(page).toHaveURL(/labores\?kind=riego/);
-    await page.getByRole('link', { name: /Mi cuenta/ }).click();
+    await page.getByRole('button', { name: /^Cuenta de/ }).click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
     await page.goto('/');
@@ -77,7 +77,7 @@ test('alta, primer acceso y baja de una persona', async ({ page, browser }) => {
   await other.getByLabel('Contraseña temporal', { exact: true }).fill(temporary);
   await other.getByLabel('Contraseña nueva', { exact: true }).fill('una contraseña mía');
   await other.getByRole('button', { name: 'Cambiar contraseña' }).click();
-  await expect(other.getByRole('heading', { name: 'Finca Los Quejigos' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'Todas las fincas' })).toBeVisible();
 
   await row.getByRole('button', { name: 'Dar de baja' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Dar de baja' }).click();
@@ -106,8 +106,10 @@ test('en el móvil los diálogos dejan margen y se puede volver', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/equipo');
   await page.getByRole('button', { name: 'Añadir persona' }).click();
-  const box = (await page.locator('mw-member-dialog').boundingBox())!;
-  expect(box.x).toBeGreaterThanOrEqual(15);
+  const dialog = page.locator('mw-member-dialog');
+  // Recién abierto, durante un instante todavía no está en su sitio.
+  await expect.poll(async () => (await dialog.boundingBox())!.x).toBeGreaterThanOrEqual(15);
+  const box = (await dialog.boundingBox())!;
   expect(390 - box.x - box.width).toBeGreaterThanOrEqual(15);
   await page.getByRole('button', { name: 'Cancelar' }).click();
   await page.getByRole('main').getByRole('link', { name: 'Más' }).click();

@@ -29,7 +29,7 @@ const time = new Intl.DateTimeFormat('es-ES', { hour: 'numeric', minute: '2-digi
         <h1 class="title text-2xl">Mi cuenta</h1>
         <p class="text-ink-2">{{ role() }} en {{ session.view()?.organization?.name }}</p>
       </div>
-      <button class="btn btn-quiet" (click)="logout()"><mw-icon name="exit" />Cerrar sesión</button>
+      <button class="btn btn-quiet" (click)="session.exit()"><mw-icon name="exit" />Cerrar sesión</button>
     </header>
     <div class="grid items-start gap-4 lg:grid-cols-2">
       <section class="panel p-5" aria-labelledby="datos">
@@ -151,13 +151,6 @@ export class AccountPage {
       this.toasts.show(apiMessage(error), 'error');
     }
     this.devices.reload();
-  }
-  protected async logout() {
-    try {
-      await this.session.logout();
-    } catch (error) {
-      this.toasts.show(apiMessage(error), 'error');
-    }
   }
   protected when(iso: string) {
     const date = new Date(iso);

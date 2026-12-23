@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
-import type { PlotView } from '@mowapp/shared';
+import type { ActivityView, Page as Paged, PlotView } from '@mowapp/shared';
 import { api, noTiles } from './people';
 
 test('elegir una parcela filtra el panel y se puede quitar', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Finca Los Quejigos');
-  const plots = page.getByRole('group', { name: 'Plano de parcelas' }).getByRole('button');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Todas las fincas');
+  const plots = page.getByRole('group', { name: /^Plano de parcelas/ }).getByRole('button');
   // Las dibujadas: en la base local puede haber más que las de ejemplo.
   const listed = await api<PlotView[]>(page, 'GET', '/plots');
   await expect(plots).toHaveCount(listed.filter((p) => p.ring.length).length);
@@ -14,8 +14,86 @@ test('elegir una parcela filtra el panel y se puede quitar', async ({ page }) =>
   await page.getByRole('button', { name: /^Carrascal Alto/ }).focus();
   await page.keyboard.press('Enter');
   await expect(hours).not.toHaveText(all!);
-  await page.getByRole('button', { name: /Quitar la selección/ }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Carrascal Alto');
+  await page.getByRole('button', { name: 'Todas las fincas' }).click();
   await expect(hours).toHaveText(all!);
+});
+
+test('el panel baja de la empresa a la finca y a la parcela', async ({ page }) => {
+  await page.goto('/');
+  const title = page.getByRole('heading', { level: 1 });
+  const tasks = page.getByRole('checkbox');
+  await expect(page.getByRole('region', { name: /^Finca / })).toHaveCount(2);
+  const all = await tasks.count();
+  await page.getByRole('button', { name: 'Las Vegas' }).click();
+  await expect(title).toHaveText('Las Vegas');
+  await expect(page.getByRole('button', { name: /^Carrascal Alto/ })).toHaveCount(0);
+  expect(await tasks.count()).toBeLessThan(all);
+  await expect(
+    page.getByRole('combobox', { name: 'Parcela' }).getByRole('option', { name: 'El Llano' }),
+  ).toBeAttached();
+  await expect(
+    page.getByRole('combobox', { name: 'Parcela' }).getByRole('option', { name: 'Viña Vieja' }),
+  ).toHaveCount(0);
+
+  // La finca se recuerda, y el detalle de las horas se abre con ella.
+  await page.reload();
+  await expect(title).toHaveText('Las Vegas');
+  await page.getByRole('link', { name: 'Horas de trabajo' }).click();
+  await expect(page).toHaveURL(/farmId=/);
+  await expect(page.getByRole('combobox', { name: 'Finca' })).toHaveValue(/.+/);
+  await page.goBack();
+
+  await page.getByRole('combobox', { name: 'Parcela' }).selectOption({ label: 'Lavandar' });
+  await expect(title).toHaveText('Lavandar');
+  await page.getByRole('button', { name: 'Las Vegas' }).click();
+  await expect(title).toHaveText('Las Vegas');
+  await page.getByRole('combobox', { name: 'Finca' }).selectOption('');
+  await expect(title).toHaveText('Todas las fincas');
+});
+
+test('lo que se guarda mientras una lista carga también aparece', async ({ page }) => {
+  const notes = `Guardada a la vez ${Date.now()}`;
+  let release = () => {};
+  const saved = new Promise<void>((done) => (release = done));
+  let first = true;
+  // La primera respuesta sale del servidor antes de guardar y llega después.
+  await page.route(/\/api\/v1\/activities(\?|$)/, async (r) => {
+    if (!first || r.request().method() !== 'GET') return r.continue();
+    first = false;
+    const response = await r.fetch();
+    await saved;
+    await r.fulfill({ response });
+  });
+  await page.goto('/labores');
+  await page.getByRole('button', { name: 'Anotar labor' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Parcela').selectOption({ label: 'El Llano' });
+  await dialog.getByLabel('Horas').fill('1');
+  await dialog.getByLabel('Notas').fill(notes);
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(dialog).toHaveCount(0);
+  release();
+  const row = page.locator('tbody tr').filter({ hasText: notes });
+  await expect(row).toBeVisible();
+  const found = await api<Paged<ActivityView>>(page, 'GET', `/activities?q=${encodeURIComponent(notes)}`);
+  await api(page, 'DELETE', `/activities/${found.items[0]!.id}`);
+});
+
+test('la cabecera cambia el modo y da acceso a la cuenta', async ({ page }) => {
+  await page.goto('/almacen');
+  const header = page.getByRole('banner');
+  await header.getByRole('button', { name: 'Cambiar a modo oscuro' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await header.getByRole('button', { name: /^Cuenta de/ }).click();
+  await expect(header.getByText('propietaria@ejemplo.test')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(header.getByRole('link', { name: 'Mi cuenta' })).toHaveCount(0);
+  await header.getByRole('button', { name: /^Cuenta de/ }).click();
+  await header.getByRole('link', { name: 'Mi cuenta' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mi cuenta');
+  await header.getByRole('button', { name: 'Buscar' }).click();
+  await expect(page.getByRole('combobox', { name: 'Buscar' })).toBeFocused();
 });
 
 test('cada parcela se dibuja con sus plantas', async ({ page }) => {
