@@ -5,7 +5,7 @@ test.describe('sin sesión', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test('pide entrar y vuelve a la página que se quería ver', async ({ page }) => {
-    await page.goto('/labores?kind=riego');
+    await page.goto('/labores/todas?kind=riego');
     await expect(page).toHaveURL(/entrar\?volver=/);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page.getByText('Escribe un correo válido')).toBeVisible();
@@ -13,7 +13,7 @@ test.describe('sin sesión', () => {
     await fillLogin(page, 'propietaria@ejemplo.test', 'otra contraseña');
     await expect(page.getByRole('alert')).toHaveText('El correo o la contraseña no son correctos');
     await fillLogin(page, 'propietaria@ejemplo.test', 'finca-de-ejemplo');
-    await expect(page).toHaveURL(/labores\?kind=riego/);
+    await expect(page).toHaveURL(/labores\/todas\?kind=riego/);
     await page.getByRole('button', { name: /^Cuenta de/ }).click();
     await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();

@@ -94,8 +94,8 @@ export class Palette {
         ['Cultivos', '/campo/cultivos'],
         ['Campañas', '/campo/campanas'],
         ['Fincas', '/campo/fincas'],
-        ['Cosechas', '/labores/cosechas'],
-        ['Resumen de labores', '/labores/resumen'],
+        ['Todas las labores', '/labores/todas'],
+        ['Todas las cosechas', '/cosechas/todas'],
         ['Movimientos', '/almacen/movimientos'],
         ['Lotes', '/almacen/lotes'],
         ...(this.session.can('sales.view')
@@ -161,6 +161,7 @@ export class Palette {
       : []),
     { label: 'Almacén', hint: 'Página', icon: 'stock', run: () => this.router.navigate(['/almacen']) },
     { label: 'Labores', hint: 'Página', icon: 'work', run: () => this.router.navigate(['/labores']) },
+    { label: 'Cosechas', hint: 'Página', icon: 'harvest', run: () => this.router.navigate(['/cosechas']) },
     { label: 'Empresa', hint: 'Página', icon: 'company', run: () => this.router.navigate(['/empresa']) },
     ...(this.session.can('team.manage')
       ? [

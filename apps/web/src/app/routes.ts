@@ -78,19 +78,29 @@ export const routes: Routes = [
       },
       {
         path: 'labores',
+        pathMatch: 'full',
         title: 'Labores · Mowapp',
+        loadComponent: () => import('./pages/work-summary').then((m) => m.WorkSummaryPage),
+      },
+      {
+        path: 'labores/todas',
+        title: 'Todas las labores · Mowapp',
         loadComponent: () => import('./pages/activities').then((m) => m.ActivitiesPage),
       },
       {
-        path: 'labores/cosechas',
+        path: 'cosechas',
+        pathMatch: 'full',
         title: 'Cosechas · Mowapp',
-        loadComponent: () => import('./pages/harvests').then((m) => m.HarvestsPage),
+        loadComponent: () => import('./pages/harvest-summary').then((m) => m.HarvestSummaryPage),
       },
       {
-        path: 'labores/resumen',
-        title: 'Resumen de labores · Mowapp',
-        loadComponent: () => import('./pages/work-summary').then((m) => m.WorkSummaryPage),
+        path: 'cosechas/todas',
+        title: 'Todas las cosechas · Mowapp',
+        loadComponent: () => import('./pages/harvests').then((m) => m.HarvestsPage),
       },
+      // Direcciones antiguas.
+      { path: 'labores/resumen', redirectTo: 'labores' },
+      { path: 'labores/cosechas', redirectTo: 'cosechas' },
       {
         path: 'almacen',
         title: 'Almacén · Mowapp',

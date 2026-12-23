@@ -92,7 +92,7 @@ test('una cosecha entra en el almacén al anotarla y su lote dice de dónde vien
   const notes = unique('Búsqueda');
   const item = await addItem(page, name, { category: 'cosecha', trackLots: true });
   const dialog = page.getByRole('dialog');
-  await page.goto('/labores/cosechas');
+  await page.goto('/cosechas/todas');
   await page.getByRole('button', { name: 'Anotar cosecha' }).click();
   await dialog.getByLabel('Parcela').selectOption({ label: 'La Umbría' });
   await dialog.getByLabel('Cantidad').fill('3,25');

@@ -63,6 +63,13 @@ export class Farm {
       : `${num(ha ?? 0, decimals)} ha`;
   }
 
+  /** Lo que da cada hectárea o cada metro, según la unidad de la empresa. */
+  perArea(kg: number, ha: number) {
+    return this.session.view()?.organization.areaUnit === 'm2'
+      ? `${num(kg / ha / 10_000, 2)} kg/m²`
+      : `${num(kg / ha, 0)} kg/ha`;
+  }
+
   /** Quien no usa fincas ve sus parcelas con el nombre de la empresa. */
   nameOf(site: Site) {
     return (!this.many() && site.id === 'none' && this.session.view()?.organization.name) || site.name;

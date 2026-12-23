@@ -100,7 +100,7 @@ test('de la parcela al cobro', async ({ page }) => {
   await dialog.getByLabel('Cultivo').selectOption({ label: crop });
   await dialog.getByLabel(/Llevar por lotes/).check();
   await save();
-  await page.goto('/labores/cosechas');
+  await page.goto('/cosechas');
   await page.getByRole('button', { name: 'Anotar cosecha' }).click();
   await dialog.getByLabel('Parcela').selectOption({ label: plot });
   await dialog.getByLabel('Cantidad').fill('20');

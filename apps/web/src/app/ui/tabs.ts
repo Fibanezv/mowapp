@@ -44,9 +44,12 @@ export const FIELD_TABS = [
   { path: '/campo/fincas', label: 'Fincas' },
 ];
 export const WORK_TABS = [
-  { path: '/labores', label: 'Todas' },
-  { path: '/labores/cosechas', label: 'Cosechas' },
-  { path: '/labores/resumen', label: 'Resumen' },
+  { path: '/labores', label: 'Resumen' },
+  { path: '/labores/todas', label: 'Todas' },
+];
+export const HARVEST_TABS = [
+  { path: '/cosechas', label: 'Resumen' },
+  { path: '/cosechas/todas', label: 'Todas' },
 ];
 export const SALES_TABS = [
   { path: '/ventas', label: 'Pedidos' },

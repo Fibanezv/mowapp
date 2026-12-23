@@ -604,11 +604,11 @@ describe('cifras', () => {
     expect(sales!.reduce((s, r) => s + r.paidCents, 0)).toBe(751);
     const done = (plotId: string) => {
       const row = work.find((w) => w.plotId === plotId)!;
-      return [row.month, row.minutes, row.harvestKg];
+      return [row.month, row.kind, row.count, row.minutes, row.harvestKg];
     };
     expect([done(una), done(otra)]).toEqual([
-      ['2026-02', 180, 3],
-      ['2026-02', 120, 1],
+      ['2026-02', 'cosecha', 2, 180, 3],
+      ['2026-02', 'cosecha', 1, 120, 1],
     ]);
     await team.remove();
   });

@@ -36,6 +36,7 @@ export class MorePage {
   private readonly session = inject(Session);
   protected readonly sections = computed(() => {
     const list: { path: string; label: string; text: string; icon: IconName }[] = [
+      { path: '/cosechas', label: 'Cosechas', text: 'Lo recogido por cultivo y parcela', icon: 'harvest' },
       { path: '/almacen', label: 'Almacén', text: 'Existencias, movimientos y lotes', icon: 'stock' },
       ...(this.session.can('sales.view')
         ? [{ path: '/ventas', label: 'Ventas', text: 'Pedidos, cobros y clientes', icon: 'sales' as const }]

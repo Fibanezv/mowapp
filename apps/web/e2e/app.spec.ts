@@ -69,11 +69,11 @@ test('el calendario del panel enseña las tareas de cada día y añade otras', a
 });
 
 test('los resúmenes de labores y ventas llevan a su detalle', async ({ page }) => {
-  await page.goto('/labores/resumen');
+  await page.goto('/labores');
   await page.getByRole('combobox', { name: 'Finca' }).selectOption({ label: 'Las Vegas' });
   await expect(page).toHaveURL(/farmId=/);
   await page.getByRole('link', { name: 'Agua de riego' }).click();
-  await expect(page).toHaveURL(/labores\?.*kind=riego/);
+  await expect(page).toHaveURL(/labores\/todas\?.*kind=riego/);
   await expect(page).toHaveURL(/farmId=/);
   await page.goto('/');
   await page
@@ -82,6 +82,21 @@ test('los resúmenes de labores y ventas llevan a su detalle', async ({ page }) 
     .click();
   await expect(page).toHaveURL(/ventas\/resumen/);
   await expect(page.locator('mw-tile').filter({ hasText: 'Por finca' })).toContainText('Otras ventas');
+});
+
+test('las cosechas tienen su sección, con resumen y lista', async ({ page }) => {
+  // La dirección antigua conserva los filtros.
+  await page.goto('/labores/cosechas?from=2026-01-01&to=2026-12-31');
+  await expect(page).toHaveURL(/\/cosechas\?from=2026-01-01&to=2026-12-31$/);
+  const tabs = page.getByRole('navigation', { name: 'Cosechas' }).getByRole('link');
+  await expect(tabs).toHaveText(['Resumen', 'Todas']);
+  await expect(page.getByRole('list', { name: 'Totales por cultivo' })).toContainText('Trigo blando');
+  const plots = page.locator('mw-tile').filter({ hasText: 'Por parcela' });
+  await expect(plots).toContainText(/El Llano\s*[\d.]+ kg\/ha\s*[\d.]+ kg/);
+  await plots.getByRole('link', { name: 'El Llano' }).click();
+  await expect(page).toHaveURL(/cosechas\/todas\?.*plotId=/);
+  await expect(page.locator('tbody tr').first()).toContainText('El Llano');
+  await expect(page.locator('tbody tr').filter({ hasNotText: 'El Llano' })).toHaveCount(0);
 });
 
 test('lo que se guarda mientras una lista carga también aparece', async ({ page }) => {
@@ -97,7 +112,7 @@ test('lo que se guarda mientras una lista carga también aparece', async ({ page
     await saved;
     await r.fulfill({ response });
   });
-  await page.goto('/labores');
+  await page.goto('/labores/todas');
   await page.getByRole('button', { name: 'Anotar labor' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Parcela').selectOption({ label: 'El Llano' });
@@ -190,7 +205,7 @@ test('si el servidor falla, la tarea vuelve a su estado', async ({ page }) => {
 });
 
 test('las labores se filtran y ordenan desde la dirección', async ({ page }) => {
-  await page.goto('/labores');
+  await page.goto('/labores/todas');
   await page.getByRole('button', { name: 'Riego', exact: true }).click();
   await expect(page).toHaveURL(/kind=riego/);
   await expect(page.locator('tbody tr').first()).toContainText('Riego');
@@ -229,8 +244,9 @@ for (const path of [
   '/campo/campanas',
   '/campo/fincas',
   '/labores',
-  '/labores/cosechas',
-  '/labores/resumen',
+  '/labores/todas',
+  '/cosechas',
+  '/cosechas/todas',
   '/almacen',
   '/almacen/movimientos',
   '/almacen/lotes',

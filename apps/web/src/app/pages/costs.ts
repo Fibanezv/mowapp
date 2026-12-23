@@ -114,7 +114,7 @@ const WAYS: { id: CostBy; param: string | null; label: string; column: string }[
                       @if (by() !== 'crop') {
                         <a
                           class="inline-flex min-h-11 items-center font-medium underline decoration-[var(--line)] decoration-2 underline-offset-4 hover:decoration-current lg:-my-2.5"
-                          routerLink="/labores"
+                          routerLink="/labores/todas"
                           [queryParams]="{ ...g.place, from: period().from, to: period().to }"
                           >{{ g.name }}<span class="sr-only">. Ver sus labores</span></a
                         >

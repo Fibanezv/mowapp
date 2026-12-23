@@ -1,5 +1,12 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
-import { can, type Figures, type RangeQuery, rangeQuery, type SalesFigure } from '@mowapp/shared';
+import {
+  type ActivityKind,
+  can,
+  type Figures,
+  type RangeQuery,
+  rangeQuery,
+  type SalesFigure,
+} from '@mowapp/shared';
 import { Anyone, type Identity, Who } from '../../common/access.js';
 import { isoDate, live } from '../../common/mappers.js';
 import { PrismaService } from '../../common/prisma.service.js';
@@ -30,10 +37,13 @@ function split(cents: number, weights: number[]): number[] {
 }
 
 /** Suma las filas que solo se distinguen en sus cantidades. */
-function group<T extends { month: string; plotId: string | null }>(rows: T[], add: (sum: T, row: T) => void) {
+function group<T extends { month: string; plotId: string | null; kind?: string }>(
+  rows: T[],
+  add: (sum: T, row: T) => void,
+) {
   const groups = new Map<string, T>();
   for (const row of rows) {
-    const key = `${row.month} ${row.plotId}`;
+    const key = `${row.month} ${row.plotId} ${row.kind}`;
     const sum = groups.get(key);
     if (sum) add(sum, row);
     else groups.set(key, { ...row });
@@ -83,6 +93,8 @@ export class FiguresController {
         month: monthOf(a.performedAt),
         plotId: a.plotId,
         farmId: a.plot.farmId,
+        kind: a.kind as ActivityKind,
+        count: 1,
         minutes: (a.durationMinutes ?? 0) * (a.people ?? 1),
         liters: a.waterLiters?.toNumber() ?? 0,
         harvestKg:
@@ -91,6 +103,7 @@ export class FiguresController {
             : 0,
       })),
       (sum, row) => {
+        sum.count += row.count;
         sum.minutes += row.minutes;
         sum.liters += row.liters;
         sum.harvestKg += row.harvestKg;

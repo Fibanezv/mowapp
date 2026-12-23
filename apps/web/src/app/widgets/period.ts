@@ -21,7 +21,7 @@ const OTHER = 'otras';
   selector: 'mw-period',
   imports: [DateRange],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'flex flex-wrap items-end gap-3' },
+  host: { class: 'flex flex-wrap items-end gap-3 max-sm:w-full' },
   template: `
     <label class="basis-56 max-sm:w-full max-sm:basis-full"
       ><span class="mb-1 block text-sm font-semibold">{{ label() }}</span>

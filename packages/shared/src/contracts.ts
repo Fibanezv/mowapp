@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Irrigation, ItemCategory } from './catalog.js';
+import type { ActivityKind, Irrigation, ItemCategory } from './catalog.js';
 import type { TaskView } from './work.js';
 
 /** Parámetros comunes a todos los listados. */
@@ -76,6 +76,9 @@ interface Figure {
   farmId: string | null;
 }
 export interface WorkFigure extends Figure {
+  kind: ActivityKind;
+  /** Cuántas labores. */
+  count: number;
   minutes: number;
   liters: number;
   /** Lo cosechado que se anotó por peso. */

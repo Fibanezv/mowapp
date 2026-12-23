@@ -91,7 +91,7 @@ export class FarmCard {
     const work = within(all?.work ?? [], place);
     const sum = (key: 'minutes' | 'liters' | 'harvestKg') => work.reduce((s, w) => s + w[key], 0);
     const value = (text: string) => (all ? text : '…');
-    const summary = { link: '/labores/resumen', query: place };
+    const summary = { link: '/labores', query: place };
     return [
       {
         label: 'Tareas',
@@ -107,7 +107,7 @@ export class FarmCard {
         label: 'Cosecha',
         icon: 'harvest',
         value: value(`${num(sum('harvestKg'), 0)} kg`),
-        link: '/labores/cosechas',
+        link: '/cosechas',
         query: place,
       },
       ...(this.farm.seesSales()

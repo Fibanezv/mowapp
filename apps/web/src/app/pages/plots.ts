@@ -232,7 +232,7 @@ import { Editors } from './editors';
               @if (total() > history().length) {
                 <a
                   class="mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
-                  routerLink="/labores"
+                  routerLink="/labores/todas"
                   [queryParams]="{ plotId: p.id }"
                   >Ver las {{ num(total()) }} labores</a
                 >
@@ -256,9 +256,7 @@ import { Editors } from './editors';
               <div class="mt-3 flex flex-wrap gap-2">
                 <a class="btn btn-quiet" routerLink="/agenda" [queryParams]="farm.place()">Tareas</a>
                 <a class="btn btn-quiet" routerLink="/labores" [queryParams]="farm.place()">Labores</a>
-                <a class="btn btn-quiet" routerLink="/labores/cosechas" [queryParams]="farm.place()"
-                  >Cosechas</a
-                >
+                <a class="btn btn-quiet" routerLink="/cosechas" [queryParams]="farm.place()">Cosechas</a>
               </div>
               @if (pending().length) {
                 <h3 class="title mt-5 mb-1">Próximas tareas</h3>

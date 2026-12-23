@@ -116,6 +116,7 @@ export class App {
       { path: '/', label: 'Panel', icon: 'panel' },
       { path: '/agenda', label: 'Agenda', icon: 'agenda' },
       { path: '/labores', label: 'Labores', icon: 'work' },
+      { path: '/cosechas', label: 'Cosechas', icon: 'harvest', only: 'wide' },
       { path: '/campo', label: 'Campo', icon: 'plots' },
       { path: '/almacen', label: 'Almacén', icon: 'stock', only: 'wide' },
     ];

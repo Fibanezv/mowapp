@@ -215,7 +215,7 @@ test('en la agenda una tarea se cambia de día arrastrándola', async ({ page })
 test('una labor se anota, se corrige y se elimina desde la lista', async ({ page }) => {
   const notes = unique('Pase de cultivador');
   const dialog = page.getByRole('dialog');
-  await page.goto('/labores');
+  await page.goto('/labores/todas');
   await page.getByRole('button', { name: 'Anotar labor' }).click();
   await dialog.getByLabel('Parcela').selectOption({ label: 'El Llano' });
   await dialog.getByLabel('Horas').fill('2');
