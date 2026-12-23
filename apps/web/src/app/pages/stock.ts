@@ -4,7 +4,8 @@ import { isLow, ITEM_CATEGORIES, ITEM_CATEGORY_LABELS, type ItemView } from '@mo
 import { quantity } from '../core/format';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
-import { Icon } from '../ui/icon';
+import { CATEGORY_ICONS, Icon } from '../ui/icon';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { STOCK_TABS, Tabs } from '../ui/tabs';
 import { Editors } from './editors';
@@ -13,7 +14,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 
 @Component({
   selector: 'mw-stock-page',
-  imports: [Icon, RouterLink, State, Tabs],
+  imports: [Icon, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -67,6 +68,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
                 class="hover:bg-sunken flex min-h-16 min-w-0 flex-1 items-center gap-4 px-5 py-3 leading-snug"
                 [routerLink]="['/almacen/articulos', i.id]"
               >
+                <mw-icon class="text-ink-2" [name]="icons[i.category]" />
                 <span class="min-w-0 flex-1"
                   ><span class="block font-medium break-words">{{ i.name }}</span
                   ><span class="text-ink-2 text-sm">{{ detail(i) }}</span></span
@@ -92,7 +94,13 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
               }
             </li>
           } @empty {
-            <li class="p-5"><mw-state [title]="empty().title" [text]="empty().text" /></li>
+            <li class="p-5">
+              <mw-state [title]="empty().title" [text]="empty().text">
+                @if (empty().first) {
+                  <mw-scene name="store" />
+                }
+              </mw-state>
+            </li>
           }
         </ul>
       }
@@ -107,6 +115,7 @@ export class StockPage {
   private readonly records = inject(Records);
   private readonly session = inject(Session);
   protected readonly tabs = STOCK_TABS;
+  protected readonly icons = CATEGORY_ICONS;
   protected readonly quantity = quantity;
   protected readonly isLow = isLow;
   protected readonly archived = signal(false);
@@ -135,11 +144,16 @@ export class StockPage {
   });
   protected readonly empty = computed(() => {
     if (this.q() || this.filter())
-      return { title: 'Nada con estos filtros', text: 'Prueba con otra palabra o quita algún filtro.' };
-    if (this.archived()) return { title: 'No hay nada archivado', text: '' };
+      return {
+        title: 'Nada con estos filtros',
+        text: 'Prueba con otra palabra o quita algún filtro.',
+        first: false,
+      };
+    if (this.archived()) return { title: 'No hay nada archivado', text: '', first: false };
     return {
       title: 'Todavía no hay artículos',
       text: 'Añade lo que guardas: abonos, gasóleo, cajas o lo que cosechas.',
+      first: true,
     };
   });
 

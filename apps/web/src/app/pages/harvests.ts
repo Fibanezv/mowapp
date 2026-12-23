@@ -5,6 +5,7 @@ import { live } from '../core/records';
 import { Session } from '../core/session';
 import { type Column, DataTable } from '../ui/data-table';
 import { Icon } from '../ui/icon';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { Tabs, WORK_TABS } from '../ui/tabs';
 import { Editors } from './editors';
@@ -12,7 +13,7 @@ import { Editors } from './editors';
 /** Lo recogido en cada campaña, por cultivo y parcela. */
 @Component({
   selector: 'mw-harvests',
-  imports: [DataTable, Icon, State, Tabs],
+  imports: [DataTable, Icon, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -56,19 +57,29 @@ import { Editors } from './editors';
     } @else if (totals.isLoading() && !totals.hasValue()) {
       <mw-state class="mb-4" kind="loading" />
     }
-    <mw-table
-      class="panel"
-      caption="Cosechas anotadas"
-      [columns]="columns"
-      [page]="data()"
-      sort="-date"
-      [busy]="list.isLoading()"
-      [failed]="list.status() === 'error'"
-      [editable]="canEdit"
-      (edit)="editors.activity($event)"
-      (go)="page.set($event)"
-      (retry)="list.reload()"
-    />
+    @if (first()) {
+      <mw-state
+        class="panel p-5"
+        title="Todavía no hay cosechas"
+        text="Cuando anotes la primera verás aquí lo recogido por cultivo y parcela."
+      >
+        <mw-scene name="harvest" />
+      </mw-state>
+    } @else {
+      <mw-table
+        class="panel"
+        caption="Cosechas anotadas"
+        [columns]="columns"
+        [page]="data()"
+        sort="-date"
+        [busy]="list.isLoading()"
+        [failed]="list.status() === 'error'"
+        [editable]="canEdit"
+        (edit)="editors.activity($event)"
+        (go)="page.set($event)"
+        (retry)="list.reload()"
+      />
+    }
   `,
 })
 export class HarvestsPage {
@@ -105,6 +116,10 @@ export class HarvestsPage {
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),
     computation: (now, before) => now ?? before?.value ?? null,
   });
+  /** No hay ninguna cosecha en ningún periodo. */
+  protected readonly first = computed(
+    () => this.list.hasValue() && !this.list.value().total && !this.campaignId(),
+  );
   protected readonly columns: Column<ActivityView>[] = [
     { label: 'Cultivo', text: (a) => a.crop ?? 'Cosecha' },
     { label: 'Parcela', text: (a) => a.plotName },

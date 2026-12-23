@@ -1,0 +1,171 @@
+/* Colores de los dibujos: parcelas e ilustraciones. Los usa `app/art/`. */
+:root {
+  /* En oscuro, un velo sobre cada dibujo lo apaga sin repetir toda la paleta. */
+  --art-dim: 0;
+  --art-night: #0d1210;
+  --art-shade: #2c2a1a;
+  --art-verge: #8d9166;
+  --art-verge-dark: #6c7549;
+
+  --art-wild: #8d9166;
+  --art-wild-dark: #6c7549;
+  --art-tree: #4b6340;
+  --art-tree-light: #7f9763;
+  --art-road: #d9ccb0;
+  --art-rut: #bfae8c;
+  --art-water: #6f9db0;
+  --art-water-deep: #527f94;
+  --art-tile: #b97a58;
+  --art-tile-dark: #9b6245;
+  --art-tin: #d5dad3;
+  --art-tin-dark: #b3bbb3;
+  --art-floor: #dfe1d9;
+  --art-floor-line: #cdd1c7;
+  --art-wood: #cda878;
+  --art-wood-dark: #a5814f;
+  --art-hollow: #6d5637;
+  --art-machine: #35694c;
+  --art-machine-light: #5b9273;
+  --art-dark: #2d322e;
+  --art-glass: #7d918c;
+  --art-pale: #f3f1e8;
+  --art-pale-dark: #dcdacd;
+  --art-straw: #dcbf7c;
+  --art-straw-dark: #b99650;
+  --art-black: #4b4038;
+  --art-black-light: #6f6156;
+  --art-red: #a9543f;
+  --art-red-light: #c67a62;
+
+  --art-bare-ground: #cbbd9f;
+  --art-bare-dark: #bcad8c;
+  --art-bare-pale: #d8ccb2;
+
+  --art-otro-leaf: #6b7a49;
+  --art-otro-light: #929e68;
+
+  --art-encinar-ground: #c8ba96;
+  --art-encinar-herb: #b3ae82;
+  --art-encinar-pale: #dccfb1;
+  --art-encinar-leaf: #46593a;
+  --art-encinar-light: #6c8053;
+
+  --art-olivar-ground: #c7a47c;
+  --art-olivar-dark: #b8926b;
+  --art-olivar-pale: #d6b893;
+  --art-olivar-leaf: #6d785a;
+  --art-olivar-light: #a0aa89;
+
+  --art-almendro-ground: #cdb68d;
+  --art-almendro-dark: #b99f75;
+  --art-almendro-pale: #dac7a3;
+  --art-almendro-leaf: #64783f;
+  --art-almendro-light: #93a566;
+
+  --art-frutales-grass-dark: #8a9a5f;
+  --art-frutales-ground: #9aa86d;
+  --art-frutales-grass-pale: #abb67e;
+  --art-frutales-soil: #b9a37d;
+  --art-frutales-leaf: #43643a;
+  --art-frutales-light: #729155;
+
+  --art-vina-ground: #cfb692;
+  --art-vina-dark: #bb9e78;
+  --art-vina-pale: #dcc8a9;
+  --art-vina-leaf: #546b36;
+  --art-vina-light: #8a9f58;
+
+  --art-lavanda-ground: #cbb996;
+  --art-lavanda-dark: #b9a581;
+  --art-lavanda-pale: #d9caad;
+  --art-lavanda-stem: #7d8468;
+  --art-lavanda-leaf: #77709a;
+  --art-lavanda-light: #a59dc2;
+
+  --art-cereal-ground: #cfb970;
+  --art-cereal-dark: #bda45b;
+  --art-cereal-pale: #dcca8b;
+  --art-cereal-track: #9d8550;
+
+  --art-maiz-ground: #718a47;
+  --art-maiz-dark: #5e773a;
+  --art-maiz-pale: #829a55;
+  --art-maiz-soil: #56683a;
+  --art-maiz-leaf: #93aa60;
+  --art-maiz-tassel: #cbbd7c;
+
+  --art-girasol-ground: #a39a68;
+  --art-girasol-dark: #908a57;
+  --art-girasol-pale: #b1a878;
+  --art-girasol-leaf: #64773a;
+  --art-girasol-head: #d3a93f;
+  --art-girasol-seed: #6b4e2b;
+
+  --art-patata-ground: #b99d76;
+  --art-patata-dark: #9c805b;
+  --art-patata-pale: #c8b08b;
+  --art-patata-leaf: #5c7540;
+  --art-patata-light: #8aa35f;
+
+  --art-huerta-ground: #c4b08c;
+  --art-huerta-bed: #9b7f5b;
+  --art-huerta-dark: #7d6446;
+  --art-huerta-cover: #ddd8c8;
+  --art-huerta-leaf: #7f9c50;
+  --art-huerta-light: #b2c67e;
+  --art-huerta-deep: #4d6b38;
+  --art-huerta-blue: #a5bda0;
+
+  --art-invernadero-ground: #bfb193;
+  --art-invernadero-roof: #f0f2ec;
+  --art-invernadero-side: #d9dfd8;
+  --art-invernadero-rib: #b3beb5;
+  --art-invernadero-ridge: #fbfcf9;
+
+  --art-pradera-ground: #9aab69;
+  --art-pradera-dark: #869956;
+  --art-pradera-pale: #aebc7d;
+
+  --art-barbecho-ground: #b5987a;
+  --art-barbecho-dark: #9d8063;
+  --art-barbecho-pale: #c8af93;
+  --art-barbecho-weed: #87905c;
+
+  --art-monte-ground: #a8a675;
+  --art-monte-dark: #969663;
+  --art-monte-pale: #b9b689;
+  --art-monte-leaf: #4b6340;
+  --art-monte-light: #72895a;
+}
+:root[data-theme='dark'] {
+  --art-dim: 0.42;
+  --art-wild: #4c5139;
+  --art-wild-dark: #3f4630;
+  --art-tree: #2f412a;
+  --art-tree-light: #566a45;
+  --art-road: #7d7663;
+  --art-rut: #655e4c;
+  --art-water: #4b7486;
+  --art-water-deep: #3a5c6c;
+  --art-tile: #7c5440;
+  --art-tile-dark: #644231;
+  --art-tin: #8b938d;
+  --art-tin-dark: #6f7872;
+  --art-floor: #353e39;
+  --art-floor-line: #424c46;
+  --art-wood: #8f7654;
+  --art-wood-dark: #6d5839;
+  --art-hollow: #3a3022;
+  --art-machine: #4f8a69;
+  --art-machine-light: #7db397;
+  --art-dark: #0f1311;
+  --art-glass: #43534e;
+  --art-pale: #c3c7bd;
+  --art-pale-dark: #a0a69c;
+  --art-straw: #a68e58;
+  --art-straw-dark: #82693a;
+  --art-black: #2e2722;
+  --art-black-light: #54493f;
+  --art-red: #7f4334;
+  --art-red-light: #9d6250;
+}

@@ -14,7 +14,9 @@ export default defineConfig({
     timezoneId: 'Europe/Madrid',
     // En Windows usa Edge, ya instalado; así no hay que descargar otro navegador.
     ...(process.platform === 'win32' && { channel: 'msedge' }),
-    trace: 'retain-on-failure',
+    // Grabar las trazas de todas las pruebas alarga el cierre del navegador hasta agotar el tiempo.
+    trace: ci ? 'on-first-retry' : 'off',
+    screenshot: 'only-on-failure',
   },
   projects: [
     { name: 'sesion', testMatch: /session\.setup\.ts/, teardown: 'limpieza' },

@@ -26,7 +26,8 @@ export const SAMPLE_PLOT: PlotView = {
 
 export interface PlotShape {
   plot: PlotView;
-  family: CropFamily;
+  /** `null`: sin cultivo. */
+  family: CropFamily | null;
   points: string;
   corners: [number, number][];
   cx: number;

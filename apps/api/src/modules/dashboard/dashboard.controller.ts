@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Query } from '@nestjs/common';
 import {
   can,
   type Dashboard,
+  type ItemCategory,
   type LotJourney,
   type PeriodFigures,
   type RangeQuery,
@@ -70,6 +71,7 @@ export class DashboardController {
       stock: items.map((i) => ({
         id: i.id,
         name: i.name,
+        category: i.category as ItemCategory,
         unit: i.unit,
         quantity: i.quantity.toNumber(),
         min: i.minQuantity.toNumber(),

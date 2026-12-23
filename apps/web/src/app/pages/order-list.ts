@@ -4,29 +4,41 @@ import { ORDER_STATUS_LABELS, type OrderView, type Page } from '@mowapp/shared';
 import { longDate, money } from '../core/format';
 import { live } from '../core/records';
 import { type Column, DataTable } from '../ui/data-table';
+import { Scene } from '../ui/scene';
+import { State } from '../ui/state';
 import { paymentState } from './sales-editors';
 
 /** Pedidos de todos los clientes o de uno solo. */
 @Component({
   selector: 'mw-orders',
-  imports: [DataTable],
+  imports: [DataTable, Scene, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
-    <mw-table
-      caption="Pedidos"
-      openLabel="Ver pedido"
-      [columns]="columns()"
-      [page]="data()"
-      [sort]="sort()"
-      [busy]="list.isLoading()"
-      [failed]="list.status() === 'error'"
-      [editable]="always"
-      (edit)="open($event)"
-      (sortChange)="order($event)"
-      (go)="page.set($event)"
-      (retry)="list.reload()"
-    />
+    @if (first()) {
+      <mw-state
+        class="p-5"
+        title="Todavía no hay pedidos"
+        text="Cuando guardes uno aparecerá aquí, con su estado y lo que falta por cobrar."
+      >
+        <mw-scene name="orders" />
+      </mw-state>
+    } @else {
+      <mw-table
+        caption="Pedidos"
+        openLabel="Ver pedido"
+        [columns]="columns()"
+        [page]="data()"
+        [sort]="sort()"
+        [busy]="list.isLoading()"
+        [failed]="list.status() === 'error'"
+        [editable]="always"
+        (edit)="open($event)"
+        (sortChange)="order($event)"
+        (go)="page.set($event)"
+        (retry)="list.reload()"
+      />
+    }
   `,
 })
 export class OrderList {
@@ -57,6 +69,9 @@ export class OrderList {
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),
     computation: (now, before) => now ?? before?.value ?? null,
   });
+
+  /** Ni un pedido, sin contar filtros. */
+  protected readonly first = computed(() => this.data()?.total === 0 && !Object.keys(this.filters()).length);
 
   protected order(sort: string) {
     this.sort.set(sort);

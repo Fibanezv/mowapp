@@ -1,5 +1,6 @@
 @import '@fontsource-variable/archivo/wdth.css';
 @import 'tailwindcss';
+@import './art.css';
 
 /* Tokens. Los componentes nunca escriben colores a mano: usan estos nombres. */
 :root {
@@ -22,20 +23,6 @@
   --water: #3d7b99;
   /* Plano de parcelas: tonos de tierra y vegetación, como en una foto aérea. */
   --land: #e4e7dd;
-  --edge: #7d755f;
-  --shade: #3b3424;
-  --soil-trufa: #c9bb9e;
-  --plant-trufa: #55694a;
-  --soil-almendro: #cdbfa3;
-  --plant-almendro: #8b9668;
-  --soil-vina: #c4b196;
-  --plant-vina: #66744a;
-  --soil-lavanda: #c5bba8;
-  --plant-lavanda: #8a8492;
-  --soil-cereal: #cfc28c;
-  --plant-cereal: #a99a5e;
-  --soil-otro: #b7a486;
-  --plant-otro: #718657;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -56,20 +43,6 @@
   --mark-soft: #33483c;
   --water: #69a9c7;
   --land: #1d2320;
-  --edge: #8a8068;
-  --shade: #14110a;
-  --soil-trufa: #6a604b;
-  --plant-trufa: #3c4d36;
-  --soil-almendro: #6f6550;
-  --plant-almendro: #8a9468;
-  --soil-vina: #67593f;
-  --plant-vina: #8c9a68;
-  --soil-lavanda: #635b4d;
-  --plant-lavanda: #9b93ad;
-  --soil-cereal: #7a7146;
-  --plant-cereal: #9b8f5a;
-  --soil-otro: #5d5139;
-  --plant-otro: #84996a;
 }
 
 @theme inline {
@@ -230,29 +203,19 @@
   clip-path: inset(50%);
 }
 
-::view-transition-old(page) {
-  animation: page-out 0.14s ease-in both;
-}
-::view-transition-new(page) {
-  animation: page-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-@keyframes page-out {
-  to {
-    opacity: 0;
-  }
+/* La página nueva entra con suavidad. No se usan las transiciones del navegador: mientras duran, los clics se pierden. */
+router-outlet + * {
+  animation: page-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 @keyframes page-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
-  ::after,
-  ::view-transition-old(page),
-  ::view-transition-new(page) {
+  ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

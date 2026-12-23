@@ -15,7 +15,7 @@ test.describe('sin sesión', () => {
     await fillLogin(page, 'propietaria@ejemplo.test', 'finca-de-ejemplo');
     await expect(page).toHaveURL(/labores\?kind=riego/);
     await page.getByRole('link', { name: /Mi cuenta/ }).click();
-    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await page.getByRole('button', { name: 'Cerrar sesión', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
     await page.goto('/');
     await expect(page).toHaveURL(/entrar/);

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Irrigation } from './catalog.js';
+import type { Irrigation, ItemCategory } from './catalog.js';
 import type { OrderView } from './sales.js';
 import type { ActivityView, TaskView } from './work.js';
 
@@ -51,6 +51,7 @@ export interface PlotView {
 export interface StockView {
   id: string;
   name: string;
+  category: ItemCategory;
   unit: string;
   quantity: number;
   min: number;

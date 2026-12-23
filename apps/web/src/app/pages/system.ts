@@ -2,21 +2,34 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CROP_FAMILIES, type CropFamily } from '@mowapp/shared';
 import { type PlotShape, SAMPLE_PLOT } from '../core/series';
 import { Confirm } from '../ui/confirm';
-import { Icon } from '../ui/icon';
+import { SCENES } from '../art/scenes';
+import { Icon, ICON_NAMES } from '../ui/icon';
+import { Mark } from '../ui/mark';
 import { PlotPlan } from '../ui/plot-drawing';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { Toasts } from '../ui/toasts';
 
 const NAMES: Record<CropFamily, string> = {
-  trufa: 'Encinas',
-  cereal: 'Cereal',
-  lavanda: 'Aromáticas',
-  almendro: 'Frutales',
+  encinar: 'Encinas',
+  olivar: 'Olivar',
+  almendro: 'Almendros',
+  frutales: 'Frutales',
   vina: 'Viña',
-  otro: 'Huerta',
+  lavanda: 'Aromáticas',
+  cereal: 'Cereal',
+  maiz: 'Maíz',
+  girasol: 'Girasol',
+  patata: 'Patata',
+  huerta: 'Huerta',
+  invernadero: 'Invernadero',
+  pradera: 'Pradera',
+  barbecho: 'Barbecho',
+  monte: 'Monte',
+  otro: 'Otro cultivo',
 };
 
-function sample(family: CropFamily): PlotShape {
+function sample(family: CropFamily | null): PlotShape {
   const corners: [number, number][] = [
     [0, 2],
     [22, 0],
@@ -24,7 +37,7 @@ function sample(family: CropFamily): PlotShape {
     [2, 17],
   ];
   return {
-    plot: { ...SAMPLE_PLOT, id: family, name: NAMES[family], crop: NAMES[family] },
+    plot: { ...SAMPLE_PLOT, id: family ?? '', name: family ? NAMES[family] : 'Sin cultivo' },
     family,
     corners,
     points: corners.join(' '),
@@ -38,18 +51,45 @@ function sample(family: CropFamily): PlotShape {
 /** Referencia viva de los componentes; cada módulo nuevo se construye con estas piezas. */
 @Component({
   selector: 'mw-system',
-  imports: [PlotPlan, Icon, State],
+  imports: [PlotPlan, Icon, Mark, Scene, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="title text-2xl">Componentes</h1>
     <p class="text-ink-2 mt-1 mb-5 max-w-prose">Piezas comunes a todas las pantallas.</p>
 
-    <section class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6" aria-label="Dibujo de cultivos">
+    <section class="panel mb-4 flex flex-wrap items-center gap-x-10 gap-y-4 p-5" aria-label="Marca">
+      <p class="title flex items-center gap-4 text-3xl"><mw-mark [size]="64" />Mowapp</p>
+      <div class="flex items-end gap-4">
+        @for (s of [48, 28, 24, 16]; track s) {
+          <mw-mark [size]="s" />
+        }
+      </div>
+      <img src="icon-192.png" alt="Icono de la aplicación en el móvil" width="64" height="64" />
+    </section>
+
+    <section
+      class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+      aria-label="Dibujo de cultivos"
+    >
       @for (s of samples; track s.family) {
         <figure class="panel p-3">
           <mw-plot-plan class="h-32" [shape]="s" />
-          <figcaption class="mt-2 text-sm font-medium">{{ s.plot.name }}</figcaption>
+          <figcaption class="mt-2 flex items-center gap-3 text-sm font-medium">
+            <mw-plot-plan class="h-11 w-14" [shape]="s" [scale]="3" />{{ s.plot.name }}
+          </figcaption>
         </figure>
+      }
+    </section>
+
+    <section class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Ilustraciones">
+      @for (name of scenes; track name) {
+        <div class="panel p-4"><mw-scene class="w-full" [name]="name" /></div>
+      }
+    </section>
+
+    <section class="panel mt-4 flex flex-wrap gap-5 p-5" aria-label="Iconos">
+      @for (name of icons; track name) {
+        <mw-icon [name]="name" [size]="24" />
       }
     </section>
 
@@ -106,7 +146,9 @@ function sample(family: CropFamily): PlotShape {
       </section>
       <section class="panel p-5">
         <h2 class="title mb-3">Vacío</h2>
-        <mw-state title="Todavía no hay cosechas" text="Registra la primera y verás aquí sus lotes." />
+        <mw-state title="Todavía no hay cosechas" text="Registra la primera y verás aquí sus lotes.">
+          <mw-scene name="harvest" />
+        </mw-state>
       </section>
       <section class="panel p-5">
         <h2 class="title mb-3">Error</h2>
@@ -124,7 +166,9 @@ function sample(family: CropFamily): PlotShape {
 export class SystemPage {
   protected readonly toasts = inject(Toasts);
   private readonly confirm = inject(Confirm);
-  protected readonly samples = CROP_FAMILIES.map((family) => sample(family));
+  protected readonly samples = [...CROP_FAMILIES, null].map((family) => sample(family));
+  protected readonly scenes = SCENES;
+  protected readonly icons = ICON_NAMES;
   protected readonly area = signal('');
   protected readonly touched = signal(false);
   protected readonly error = computed(() => {

@@ -26,7 +26,7 @@ test('cada parcela se dibuja con sus plantas', async ({ page }) => {
     .click();
   const sheet = page.getByRole('region', { name: 'Ficha de Huerto de Casa' });
   await expect(sheet.getByText('Hortícolas')).toBeVisible();
-  expect(await sheet.locator('mw-plot-plan rect').count()).toBeGreaterThan(8);
+  expect(await sheet.locator('mw-plot-plan path').count()).toBeGreaterThan(8);
   await page
     .getByRole('button', { name: /^Viña Vieja/ })
     .first()
@@ -39,7 +39,7 @@ test('completar una tarea se guarda y se puede deshacer', async ({ page }) => {
   const task = page.getByRole('checkbox', { name: /Pedir analítica/ });
   await expect(task).toHaveAttribute('aria-checked', 'false');
   await task.click();
-  await expect(page.getByRole('status')).toContainText('Hecho');
+  await expect(page.locator('mw-toasts')).toContainText('Hecho');
   const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
   await page.getByRole('button', { name: 'Deshacer' }).click();
   expect((await saved).ok()).toBe(true);
@@ -52,7 +52,7 @@ test('si el servidor falla, la tarea vuelve a su estado', async ({ page }) => {
   await page.goto('/');
   const task = page.getByRole('checkbox', { name: /Limpiar destilador/ });
   await task.click();
-  await expect(page.getByRole('status')).toContainText('No se ha podido guardar');
+  await expect(page.locator('mw-toasts')).toContainText('No se ha podido guardar');
   await expect(task).toHaveAttribute('aria-checked', 'false');
 });
 

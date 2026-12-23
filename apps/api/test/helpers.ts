@@ -47,35 +47,38 @@ export async function tenant(db: PrismaService, roles: Role[] = ['owner']) {
       return { role, email: user.email, userId: user.id, memberId: member.id };
     }),
   );
-  const remove = async () => {
-    const where = { organizationId: org.id };
-    const users = (await db.membership.findMany({ where })).map((m) => m.userId);
-    await db.auditEvent.deleteMany({ where });
-    await db.loginSession.deleteMany({ where });
-    await db.orderReturnLine.deleteMany({ where: { return: where } });
-    await db.orderReturn.deleteMany({ where });
-    await db.stockMovement.deleteMany({ where: { ...where, reversesId: { not: null } } });
-    await db.stockMovement.deleteMany({ where });
-    await db.paymentRecord.deleteMany({ where });
-    await db.orderLine.deleteMany({ where: { order: where } });
-    await db.salesOrder.deleteMany({ where });
-    await db.orderCounter.deleteMany({ where });
-    await db.customer.deleteMany({ where });
-    await db.lot.deleteMany({ where });
-    await db.inventoryItem.deleteMany({ where });
-    await db.activity.deleteMany({ where });
-    await db.task.deleteMany({ where });
-    await db.planting.deleteMany({ where });
-    await db.campaign.deleteMany({ where });
-    await db.crop.deleteMany({ where });
-    await db.plot.deleteMany({ where });
-    await db.farm.deleteMany({ where });
-    await db.membership.deleteMany({ where });
-    await db.user.deleteMany({ where: { id: { in: users } } });
-    await db.organization.delete({ where: { id: org.id } });
-  };
-  return { id: org.id, people, remove };
+  return { id: org.id, people, remove: () => removeOrganization(db, org.id) };
 }
+
+/** Varios archivos de prueba limpian a la vez: `write` repite la limpieza si MySQL la cancela por un choque. */
+export const removeOrganization = (db: PrismaService, id: string) =>
+  db.write(async (tx) => {
+    const where = { organizationId: id };
+    const users = (await tx.membership.findMany({ where })).map((m) => m.userId);
+    await tx.auditEvent.deleteMany({ where });
+    await tx.loginSession.deleteMany({ where });
+    await tx.orderReturnLine.deleteMany({ where: { return: where } });
+    await tx.orderReturn.deleteMany({ where });
+    await tx.stockMovement.deleteMany({ where: { ...where, reversesId: { not: null } } });
+    await tx.stockMovement.deleteMany({ where });
+    await tx.paymentRecord.deleteMany({ where });
+    await tx.orderLine.deleteMany({ where: { order: where } });
+    await tx.salesOrder.deleteMany({ where });
+    await tx.orderCounter.deleteMany({ where });
+    await tx.customer.deleteMany({ where });
+    await tx.lot.deleteMany({ where });
+    await tx.inventoryItem.deleteMany({ where });
+    await tx.activity.deleteMany({ where });
+    await tx.task.deleteMany({ where });
+    await tx.planting.deleteMany({ where });
+    await tx.campaign.deleteMany({ where });
+    await tx.crop.deleteMany({ where });
+    await tx.plot.deleteMany({ where });
+    await tx.farm.deleteMany({ where });
+    await tx.membership.deleteMany({ where });
+    await tx.user.deleteMany({ where: { id: { in: users } } });
+    await tx.organization.delete({ where: { id } });
+  });
 
 /** Un formulario válido de cada tipo. */
 export const samples = (plotId: string, cropId: string) => ({

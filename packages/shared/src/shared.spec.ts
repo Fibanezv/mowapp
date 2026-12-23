@@ -3,14 +3,27 @@ import { activityQuery, can, cropFamily, memberInput, passwordInput, taskPatch }
 
 describe('cropFamily', () => {
   it.each([
-    ['Encina micorrizada', 'trufa'],
+    ['Encina micorrizada', 'encinar'],
     ['Trigo blando', 'cereal'],
     ['Viña', 'vina'],
     ['Almendro', 'almendro'],
-    ['Olivo', 'almendro'],
+    ['Olivo', 'olivar'],
+    ['Manzano', 'frutales'],
+    ['Peral', 'frutales'],
     ['LAVANDÍN', 'lavanda'],
-    ['Tomate', 'otro'],
-    [null, 'otro'],
+    ['Maíz dulce', 'maiz'],
+    ['Tomate', 'huerta'],
+    ['Pepino', 'huerta'],
+    ['Pimiento', 'huerta'],
+    ['Coliflor', 'huerta'],
+    ['Colza', 'cereal'],
+    ['Cebollas', 'huerta'],
+    ['Pino carrasco', 'monte'],
+    ['Tomate de invernadero', 'invernadero'],
+    ['Alfalfa', 'pradera'],
+    ['Pimpinela', 'otro'],
+    ['', null],
+    [null, null],
   ])('%s → %s', (name, family) => expect(cropFamily(name)).toBe(family));
 });
 

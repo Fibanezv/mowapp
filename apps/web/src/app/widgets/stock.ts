@@ -3,22 +3,24 @@ import { RouterLink } from '@angular/router';
 import { isLow } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { quantity } from '../core/format';
+import { CATEGORY_ICONS, Icon } from '../ui/icon';
 import { State } from '../ui/state';
 import { Tile } from '../ui/tile';
 
 /** Existencias. La barra llega al final con tres veces el mínimo y la marca señala ese mínimo. */
 @Component({
   selector: 'mw-stock',
-  imports: [RouterLink, State, Tile],
+  imports: [Icon, RouterLink, State, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mw-tile title="Almacén" link="/almacen" [note]="low() ? low() + ' bajo mínimo' : ''">
       <ul class="flex flex-1 flex-col justify-between gap-3">
         @for (s of rows().slice(0, 6); track s.id) {
           <li>
-            <p class="flex items-baseline justify-between gap-3">
+            <p class="flex items-center gap-2.5">
+              <mw-icon class="text-ink-2" [name]="icons[s.category]" [size]="18" />
               <a
-                class="font-medium underline-offset-4 hover:underline"
+                class="min-w-0 flex-1 font-medium underline-offset-4 hover:underline"
                 [routerLink]="['/almacen/articulos', s.id]"
                 >{{ s.name }}</a
               >
@@ -58,6 +60,7 @@ import { Tile } from '../ui/tile';
 })
 export class StockWidget {
   private readonly farm = inject(Farm);
+  protected readonly icons = CATEGORY_ICONS;
   protected readonly quantity = quantity;
   protected readonly rows = computed(() =>
     (this.farm.data()?.stock ?? [])

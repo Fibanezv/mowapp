@@ -1,7 +1,6 @@
-import type { CropFamily, PlotView } from '@mowapp/shared';
+import type { PlotView } from '@mowapp/shared';
 import { describe, expect, it } from 'vitest';
 import { dueLabel, duration } from './format';
-import { planting } from './planting';
 import { aerial, lastYear, monthly, readPeriod } from './series';
 
 describe('plano de parcelas', () => {
@@ -28,49 +27,6 @@ describe('plano de parcelas', () => {
     expect(Math.abs(shapes[0]!.angle) % 180).toBe(0);
   });
   it('no falla sin parcelas', () => expect(aerial([]).shapes).toEqual([]));
-});
-
-describe('plantación', () => {
-  const square: [number, number][] = [
-    [0, 0],
-    [30, 0],
-    [30, 20],
-    [0, 20],
-  ];
-  it('planta todos los árboles dentro de la parcela, con margen', () => {
-    const { trees } = planting(square, 'trufa', 0);
-    const points = [...trees.join('').matchAll(/M([\d.-]+) ([\d.-]+)h0/g)].map((m) => [
-      Number(m[1]),
-      Number(m[2]),
-    ]);
-    expect(points.length).toBeGreaterThan(100);
-    for (const [x, y] of points) {
-      expect(x).toBeGreaterThan(0.9);
-      expect(x).toBeLessThan(29.1);
-      expect(y).toBeGreaterThan(0.9);
-      expect(y).toBeLessThan(19.1);
-    }
-  });
-  it.each<[CropFamily, 'rows' | 'beds']>([
-    ['vina', 'rows'],
-    ['lavanda', 'rows'],
-    ['cereal', 'rows'],
-    ['otro', 'beds'],
-  ])('dibuja %s con su forma propia', (family, part) =>
-    expect(planting(square, family, 0)[part].length).toBeGreaterThan(0),
-  );
-  it('admite una parcela mínima', () =>
-    expect(
-      planting(
-        [
-          [0, 0],
-          [1, 0],
-          [0, 1],
-        ],
-        'trufa',
-        0,
-      ).trees,
-    ).toEqual(['', '']));
 });
 
 describe('series', () => {

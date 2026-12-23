@@ -5,6 +5,7 @@ import { money } from '../core/format';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { SALES_TABS, Tabs } from '../ui/tabs';
 import { SalesEditors } from './sales-editors';
@@ -13,7 +14,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
 
 @Component({
   selector: 'mw-customers-page',
-  imports: [Icon, RouterLink, State, Tabs],
+  imports: [Icon, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -71,7 +72,13 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
               }
             </li>
           } @empty {
-            <li class="p-5"><mw-state [title]="empty().title" [text]="empty().text" /></li>
+            <li class="p-5">
+              <mw-state [title]="empty().title" [text]="empty().text">
+                @if (empty().first) {
+                  <mw-scene name="customers" />
+                }
+              </mw-state>
+            </li>
           }
         </ul>
       }
@@ -99,9 +106,13 @@ export class CustomersPage {
     );
   });
   protected readonly empty = computed(() => {
-    if (this.q()) return { title: 'Nada con estos filtros', text: 'Prueba con otra palabra.' };
-    if (this.archived()) return { title: 'No hay nadie archivado', text: '' };
-    return { title: 'Todavía no hay clientes', text: 'Añade a quien compra para poder hacer pedidos.' };
+    if (this.q()) return { title: 'Nada con estos filtros', text: 'Prueba con otra palabra.', first: false };
+    if (this.archived()) return { title: 'No hay nadie archivado', text: '', first: false };
+    return {
+      title: 'Todavía no hay clientes',
+      text: 'Añade a quien compra para poder hacer pedidos.',
+      first: true,
+    };
   });
 
   protected search(event: Event) {

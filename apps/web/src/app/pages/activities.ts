@@ -8,6 +8,8 @@ import { Session } from '../core/session';
 import { DateRange } from '../ui/date-range';
 import { type Column, DataTable } from '../ui/data-table';
 import { Icon } from '../ui/icon';
+import { Scene } from '../ui/scene';
+import { State } from '../ui/state';
 import { Tabs, WORK_TABS } from '../ui/tabs';
 import { measure, summary } from './activity-text';
 import { Editors } from './editors';
@@ -15,7 +17,7 @@ import { Editors } from './editors';
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
   selector: 'mw-activities',
-  imports: [DataTable, DateRange, Icon, Tabs],
+  imports: [DataTable, DateRange, Icon, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -61,20 +63,30 @@ import { Editors } from './editors';
         }
       </div>
     </div>
-    <mw-table
-      class="panel"
-      caption="Labores registradas"
-      [columns]="columns"
-      [page]="data()"
-      [sort]="sort() ?? '-date'"
-      [busy]="list.isLoading()"
-      [failed]="list.status() === 'error'"
-      [editable]="canEdit"
-      (edit)="editors.activity($event)"
-      (sortChange)="filter({ sort: $event })"
-      (go)="go($event)"
-      (retry)="list.reload()"
-    />
+    @if (first()) {
+      <mw-state
+        class="panel p-5"
+        title="Todavía no hay labores"
+        text="Cuando anotes una aparecerá aquí, con su parcela y su fecha."
+      >
+        <mw-scene name="work" />
+      </mw-state>
+    } @else {
+      <mw-table
+        class="panel"
+        caption="Labores registradas"
+        [columns]="columns"
+        [page]="data()"
+        [sort]="sort() ?? '-date'"
+        [busy]="list.isLoading()"
+        [failed]="list.status() === 'error'"
+        [editable]="canEdit"
+        (edit)="editors.activity($event)"
+        (sortChange)="filter({ sort: $event })"
+        (go)="go($event)"
+        (retry)="list.reload()"
+      />
+    }
   `,
 })
 export class ActivitiesPage {
@@ -128,6 +140,11 @@ export class ActivitiesPage {
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),
     computation: (now, before) => now ?? before?.value ?? null,
   });
+
+  /** No hay ninguna labor, ni siquiera sin filtros. */
+  protected readonly first = computed(
+    () => this.list.hasValue() && !this.list.value().total && !this.q() && !this.kind() && !this.plotId(),
+  );
 
   private timer?: ReturnType<typeof setTimeout>;
   protected search(e: Event) {

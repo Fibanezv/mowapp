@@ -16,6 +16,7 @@ import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { PlotPlan } from '../ui/plot-drawing';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FIELD_TABS, Tabs } from '../ui/tabs';
 import { HoursWidget, IrrigationWidget } from '../widgets/charts';
@@ -25,7 +26,7 @@ import { Editors } from './editors';
 
 @Component({
   selector: 'mw-plots',
-  imports: [FarmPlan, HoursWidget, Icon, IrrigationWidget, PlotPlan, RouterLink, State, Tabs],
+  imports: [FarmPlan, HoursWidget, Icon, IrrigationWidget, PlotPlan, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -82,7 +83,9 @@ import { Editors } from './editors';
           <mw-state
             title="Todavía no hay parcelas"
             text="Añade la primera y dibuja su contorno sobre la foto aérea."
-          />
+          >
+            <mw-scene name="plots" />
+          </mw-state>
         </div>
       } @else {
         <div class="grid gap-4 lg:grid-cols-[1fr_21rem]">
@@ -131,7 +134,7 @@ import { Editors } from './editors';
               }
             </div>
             @if (shapes().get(p.id); as s) {
-              <mw-plot-plan class="my-4 h-64" [shape]="s" [scale]="0.8" />
+              <mw-plot-plan class="my-4 h-64" [shape]="s" />
             } @else {
               <p class="text-ink-2 my-4">Sin dibujar en el mapa.</p>
             }
