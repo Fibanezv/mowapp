@@ -14,8 +14,8 @@ import {
 /* Almacén: artículos, movimientos y lotes. */
 
 const MAX_STOCK = 100_000_000;
-const stockQuantity = optionalNumber(MAX_STOCK, { decimals: 3 });
-const someQuantity = stockQuantity.transform((n, ctx): number => {
+export const stockQuantity = optionalNumber(MAX_STOCK, { decimals: 3 });
+export const someQuantity = stockQuantity.transform((n, ctx): number => {
   if (n) return n;
   ctx.addIssue({ code: 'custom', message: 'Escribe la cantidad' });
   return z.NEVER;
@@ -104,6 +104,8 @@ export const sameUnit = (a: string | null, b: string | null) =>
   (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase();
 
 export interface ItemView extends StockView {
+  /** Lo que esperan los pedidos confirmados. Está dentro de `quantity`, pero no se puede gastar. */
+  reserved: number;
   category: ItemCategory;
   /** `null` si no está puesto o si quien consulta no lleva el almacén. */
   unitCost: number | null;
@@ -112,10 +114,10 @@ export interface ItemView extends StockView {
   trackLots: boolean;
   notes: string | null;
   archived: boolean;
-  /** Con movimientos: no se puede borrar ni cambiar su unidad. */
+  /** Con movimientos o pedidos: no se puede borrar ni cambiar su unidad. */
   used: boolean;
   /** Lotes con existencias; primero los que antes caducan. */
-  lots: { id: string; code: string; quantity: number; expiresAt: string | null }[];
+  lots: { id: string; code: string; quantity: number; reserved: number; expiresAt: string | null }[];
 }
 
 export interface MovementView {
@@ -134,6 +136,8 @@ export interface MovementView {
   plotName: string | null;
   /** `null` si no es una venta o si quien consulta no puede verlas. */
   customer: string | null;
+  /** Pedido del que es entrega o devolución, para quien puede ver las ventas. */
+  orderId: string | null;
   author: string | null;
   /** Es la anulación de otro. */
   reversal: boolean;
@@ -150,7 +154,8 @@ export interface LotView {
   item: string;
   unit: string;
   quantity: number;
-  /** Total que ha entrado, sin contar lo anulado. */
+  reserved: number;
+  /** Total que ha entrado, sin contar lo anulado ni las devoluciones. */
   entered: number;
   expiresAt: string | null;
   notes: string | null;

@@ -149,6 +149,8 @@ export const activityQuery = listQuery.extend({
 export type ActivityQuery = z.infer<typeof activityQuery>;
 export const periodQuery = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional() });
 export type PeriodQuery = z.infer<typeof periodQuery>;
+export const rangeQuery = z.object({ from: z.iso.date(), to: z.iso.date() });
+export type RangeQuery = z.infer<typeof rangeQuery>;
 
 export interface TaskView {
   id: string;

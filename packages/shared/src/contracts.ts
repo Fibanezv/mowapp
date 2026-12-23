@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Irrigation } from './catalog.js';
+import type { OrderView } from './sales.js';
 import type { ActivityView, TaskView } from './work.js';
 
 /** Parámetros comunes a todos los listados. */
@@ -67,15 +68,7 @@ export interface LotJourney {
   entered: number;
   remaining: number;
   /** Vacío del todo (`null`) si quien consulta no puede ver las ventas. */
-  sales: { customer: string; quantity: number; date: string }[] | null;
-}
-
-export interface OrderView {
-  id: string;
-  customer: string;
-  date: string;
-  totalCents: number;
-  paidCents: number;
+  sales: { orderId: string; customer: string; quantity: number; date: string }[] | null;
 }
 
 export interface Dashboard {
@@ -85,9 +78,14 @@ export interface Dashboard {
   activities: ActivityView[];
   stock: StockView[];
   lots: LotJourney[];
-  /** `null` si quien consulta no puede ver las ventas. */
+  /** Pedidos confirmados y entregados de los últimos doce meses. `null` si quien consulta no puede ver las ventas. */
   orders: OrderView[] | null;
+  /** Lo que falta por cobrar de todos los pedidos, también los más antiguos. */
+  owed: { pendingCents: number; overdueCents: number } | null;
 }
+
+/** Lo que cambia en el panel al elegir otro periodo o una campaña. */
+export type PeriodFigures = Pick<Dashboard, 'activities' | 'orders'>;
 
 export interface Weather {
   plotId: string;

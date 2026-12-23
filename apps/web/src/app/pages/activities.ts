@@ -5,6 +5,7 @@ import { Farm } from '../core/farm';
 import { duration, longDate } from '../core/format';
 import { live } from '../core/records';
 import { Session } from '../core/session';
+import { DateRange } from '../ui/date-range';
 import { type Column, DataTable } from '../ui/data-table';
 import { Icon } from '../ui/icon';
 import { Tabs, WORK_TABS } from '../ui/tabs';
@@ -14,7 +15,7 @@ import { Editors } from './editors';
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
   selector: 'mw-activities',
-  imports: [DataTable, Icon, Tabs],
+  imports: [DataTable, DateRange, Icon, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -46,6 +47,7 @@ import { Editors } from './editors';
           }
         </select>
       </label>
+      <mw-date-range [from]="from() ?? ''" [to]="to() ?? ''" (changed)="filter($event)" />
       <div class="flex flex-wrap gap-1" role="group" aria-label="Tipo de labor">
         @for (k of kinds; track k.id) {
           <button
@@ -85,6 +87,8 @@ export class ActivitiesPage {
   readonly q = input<string>();
   readonly kind = input<string>();
   readonly plotId = input<string>();
+  readonly from = input<string>();
+  readonly to = input<string>();
   readonly sort = input<string>();
   readonly page = input<string>();
 
@@ -113,7 +117,7 @@ export class ActivitiesPage {
 
   protected readonly list = live<Page<ActivityView>>(() => {
     const params: Record<string, string> = {};
-    for (const key of ['q', 'kind', 'plotId', 'sort', 'page'] as const) {
+    for (const key of ['q', 'kind', 'plotId', 'from', 'to', 'sort', 'page'] as const) {
       const value = this[key]();
       if (value) params[key] = value;
     }

@@ -70,6 +70,9 @@ const unitPrice = new Intl.NumberFormat('es-ES', {
 /** Importe en euros con céntimos, o con más decimales si los tiene. */
 export const price = (euros: number) => unitPrice.format(euros);
 
+/** Importe guardado en céntimos. */
+export const money = (cents: number) => price(cents / 100);
+
 /** Caducidad de un lote. Avisa cuando falta un mes o menos. */
 export function expiry(iso: string, from = todayIso()): { text: string; warn: boolean } {
   const days = dayDiff(iso, from);

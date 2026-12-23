@@ -14,6 +14,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 /*
  * Todo cambio de existencias pasa por aquí. El saldo del artículo y el del lote son la suma de sus
  * movimientos: se cambian a la vez que se crea cada uno, con la fila del artículo bloqueada.
+ * Lo reservado es la suma de los pedidos confirmados: sigue en el almacén, pero nadie más puede gastarlo.
  */
 
 type Tx = Prisma.TransactionClient;
@@ -21,7 +22,10 @@ type Items = Awaited<ReturnType<typeof lockItems>>;
 
 const format = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 3, useGrouping: 'always' });
 export const amount = (n: number, unit: string) => `${format.format(n)} ${unit}`;
-const today = () => new Date(isoDate(new Date())!);
+/** Lo que se puede gastar, con aviso de lo que ya está reservado. */
+export const onlyLeft = (left: number, reserved: number, unit: string) =>
+  `Solo quedan ${amount(left, unit)}${reserved ? ` libres: ${amount(reserved, unit)} están en pedidos confirmados` : ''}`;
+export const today = () => new Date(isoDate(new Date())!);
 
 /** Bloquea los artículos siempre en el mismo orden, para que dos cambios a la vez no se esperen entre sí. */
 export async function lockItems(tx: Tx, organizationId: string, ids: string[]) {
@@ -84,16 +88,26 @@ interface Move {
   reason: string;
   date: Date;
   sourceActivityId?: string | null;
+  orderId?: string | null;
   reversesId?: string;
 }
+/** Error cuando no hay bastante: recibe lo que queda libre y lo que está reservado. */
+type Short = (left: number, reserved: number) => HttpException;
+
+const free = (row: { quantity: Prisma.Decimal; reserved: Prisma.Decimal }) =>
+  row.quantity.minus(row.reserved);
+const balance = async (tx: Tx, { itemId, lotId }: Pick<Move, 'itemId' | 'lotId'>) => {
+  const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id: itemId } });
+  const lot = lotId ? await tx.lot.findUniqueOrThrow({ where: { id: lotId } }) : null;
+  const left = lot ? Prisma.Decimal.min(free(lot), free(item)) : free(item);
+  return { item, lot, left, reserved: (lot ?? item).reserved.toNumber() };
+};
 
 /** Crea el movimiento y cambia los saldos. Los artículos tienen que estar ya bloqueados. */
-export async function move(tx: Tx, who: Identity, m: Move, short: (left: number) => HttpException) {
+export async function move(tx: Tx, who: Identity, m: Move, short: Short) {
   const { date, delta, ...data } = m;
-  const item = await tx.inventoryItem.findUniqueOrThrow({ where: { id: m.itemId } });
-  const lot = m.lotId ? await tx.lot.findUniqueOrThrow({ where: { id: m.lotId } }) : null;
-  const left = lot ? Prisma.Decimal.min(lot.quantity, item.quantity) : item.quantity;
-  if (left.plus(delta).lessThan(0)) throw short(left.toNumber());
+  const { item, lot, left, reserved } = await balance(tx, m);
+  if (left.plus(delta).lessThan(0)) throw short(left.toNumber(), reserved);
   await tx.inventoryItem.update({ where: { id: item.id }, data: { quantity: item.quantity.plus(delta) } });
   if (lot) await tx.lot.update({ where: { id: lot.id }, data: { quantity: lot.quantity.plus(delta) } });
   return tx.stockMovement.create({
@@ -108,13 +122,29 @@ export async function move(tx: Tx, who: Identity, m: Move, short: (left: number)
   });
 }
 
+/** Reserva producto para un pedido o, con una cantidad negativa, lo libera. Con los artículos ya bloqueados. */
+export async function reserve(
+  tx: Tx,
+  line: { itemId: string; lotId: string | null },
+  quantity: Prisma.Decimal | number,
+  short: Short,
+) {
+  const { item, lot, left, reserved } = await balance(tx, line);
+  if (left.lessThan(quantity)) throw short(left.toNumber(), reserved);
+  await tx.inventoryItem.update({
+    where: { id: item.id },
+    data: { reserved: item.reserved.plus(quantity) },
+  });
+  if (lot) await tx.lot.update({ where: { id: lot.id }, data: { reserved: lot.reserved.plus(quantity) } });
+}
+
 /** Anula un movimiento creando el contrario. */
 export async function reverse(
   tx: Tx,
   who: Identity,
   row: Prisma.StockMovementGetPayload<{ include: { item: true } }>,
 ) {
-  const { itemId, lotId, sourceActivityId } = row;
+  const { itemId, lotId, sourceActivityId, orderId } = row;
   return move(
     tx,
     who,
@@ -122,16 +152,17 @@ export async function reverse(
       itemId,
       lotId,
       sourceActivityId,
+      orderId,
       kind: row.kind as MovementKind,
       delta: row.delta.negated(),
       reason: `Anulación: ${row.reason}`,
       date: today(),
       reversesId: row.id,
     },
-    (left) =>
+    (left, reserved) =>
       new ConflictException({
         code: 'sin_existencias',
-        message: `No se puede anular: de ${amount(row.delta.toNumber(), row.item.unit)} que entraron solo quedan ${amount(left, row.item.unit)}`,
+        message: `No se puede anular: de ${amount(row.delta.toNumber(), row.item.unit)} que entraron, ${onlyLeft(left, reserved, row.item.unit).replace('Solo', 'solo')}`,
       }),
   );
 }
@@ -194,8 +225,8 @@ export async function settleInputs(
         date: activity.performedAt,
         sourceActivityId: activity.id,
       },
-      (left) =>
-        fieldError(`inputs.${index}.quantity`, `Solo quedan ${amount(left, items.get(itemId)!.unit)}`),
+      (left, reserved) =>
+        fieldError(`inputs.${index}.quantity`, onlyLeft(left, reserved, items.get(itemId)!.unit)),
     );
 }
 

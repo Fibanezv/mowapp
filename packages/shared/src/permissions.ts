@@ -8,6 +8,8 @@ export const PERMISSIONS = {
   'field.edit': ['owner', 'manager'],
   'campaign.reopen': ['owner'],
   'sales.view': ['owner', 'manager', 'sales'],
+  /** Clientes, pedidos, devoluciones y cobros. Entregar un pedido mueve las existencias. */
+  'sales.manage': ['owner', 'manager', 'sales'],
   'tasks.complete': ['owner', 'manager', 'worker'],
   'tasks.manage': ['owner', 'manager'],
   /** Anotar labores y corregir las propias. */

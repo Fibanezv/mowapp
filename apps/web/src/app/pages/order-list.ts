@@ -1,0 +1,68 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
+import { Router } from '@angular/router';
+import { ORDER_STATUS_LABELS, type OrderView, type Page } from '@mowapp/shared';
+import { longDate, money } from '../core/format';
+import { live } from '../core/records';
+import { type Column, DataTable } from '../ui/data-table';
+import { paymentState } from './sales-editors';
+
+/** Pedidos de todos los clientes o de uno solo. */
+@Component({
+  selector: 'mw-orders',
+  imports: [DataTable],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
+  template: `
+    <mw-table
+      caption="Pedidos"
+      openLabel="Ver pedido"
+      [columns]="columns()"
+      [page]="data()"
+      [sort]="sort()"
+      [busy]="list.isLoading()"
+      [failed]="list.status() === 'error'"
+      [editable]="always"
+      (edit)="open($event)"
+      (sortChange)="order($event)"
+      (go)="page.set($event)"
+      (retry)="list.reload()"
+    />
+  `,
+})
+export class OrderList {
+  /** Los que admite la API: búsqueda, estado, cobro, cliente y fechas. */
+  readonly filters = input.required<Record<string, string>>();
+  private readonly router = inject(Router);
+  protected readonly always = () => true;
+  protected readonly sort = linkedSignal<string>(() => (this.filters()['payment'] ? 'due' : '-date'));
+  protected readonly page = linkedSignal({ source: this.filters, computation: () => 1 });
+  protected readonly columns = computed(() => {
+    const oneCustomer = !!this.filters()['customerId'];
+    const list: Column<OrderView>[] = [
+      { label: 'Pedido', text: (o) => (oneCustomer ? `Pedido ${o.number}` : `${o.number}, ${o.customer}`) },
+      { label: 'Fecha', sort: 'date', text: (o) => longDate(o.date) },
+      { label: 'Estado', text: (o) => ORDER_STATUS_LABELS[o.status] },
+      { label: 'Vence', sort: 'due', text: (o) => (o.dueAt ? longDate(o.dueAt) : '–') },
+      { label: 'Por cobrar', numeric: true, text: (o) => paymentState(o).text },
+      { label: 'Total', sort: 'total', numeric: true, text: (o) => money(o.totalCents) },
+    ];
+    return list;
+  });
+  protected readonly list = live<Page<OrderView>>(() => ({
+    url: '/api/v1/orders',
+    params: { ...this.filters(), sort: this.sort(), page: this.page() },
+  }));
+  /** Mantiene la página anterior a la vista mientras llega la siguiente. */
+  protected readonly data = linkedSignal<Page<OrderView> | null, Page<OrderView> | null>({
+    source: computed(() => (this.list.hasValue() ? this.list.value() : null)),
+    computation: (now, before) => now ?? before?.value ?? null,
+  });
+
+  protected order(sort: string) {
+    this.sort.set(sort);
+    this.page.set(1);
+  }
+  protected open(o: OrderView) {
+    void this.router.navigate(['/ventas/pedidos', o.id]);
+  }
+}

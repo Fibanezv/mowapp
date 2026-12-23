@@ -27,7 +27,7 @@ import { mustExist } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { amount, entryLot, lockItems, move, pickItem, pickLot, reverse } from './ledger.js';
+import { amount, entryLot, lockItems, move, onlyLeft, pickItem, pickLot, reverse } from './ledger.js';
 
 @Controller('movements')
 export class MovementsController {
@@ -95,7 +95,13 @@ export class MovementsController {
         tx,
         who,
         { itemId, lotId, kind, delta, reason, date: new Date(input.date) },
-        (left) => fieldError('quantity', `Solo quedan ${amount(left, item.unit)}`),
+        (left, reserved) =>
+          fieldError(
+            'quantity',
+            kind === 'ajuste'
+              ? `Hay ${amount(reserved, item.unit)} en pedidos confirmados: no puede quedar menos`
+              : onlyLeft(left, reserved, item.unit),
+          ),
       );
       return tx.stockMovement.findUniqueOrThrow({ where: { id }, include: movementInclude });
     });
@@ -118,7 +124,7 @@ export class MovementsController {
       const refuse = (message: string) => new ConflictException({ code: 'no_anulable', message });
       if (before.reversesId) throw refuse('Esto ya es una anulación. Anota un movimiento nuevo.');
       if (before.reversedBy) throw refuse('Este movimiento ya está anulado');
-      if (before.orderLineId) throw refuse('Es de un pedido: se corrige desde el pedido');
+      if (before.orderId) throw refuse('Es de un pedido: se corrige desde el pedido');
       if (before.sourceActivityId && before.delta.lessThan(0))
         throw refuse('Es el insumo de una labor: se corrige desde la labor');
       const created = await reverse(tx, who, before);

@@ -115,6 +115,32 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/lot').then((m) => m.LotPage),
       },
       {
+        path: 'ventas',
+        canActivate: [allowed('sales.view')],
+        children: [
+          {
+            path: '',
+            title: 'Ventas · Mowapp',
+            loadComponent: () => import('./pages/orders').then((m) => m.OrdersPage),
+          },
+          {
+            path: 'pedidos/:id',
+            title: 'Pedido · Mowapp',
+            loadComponent: () => import('./pages/order').then((m) => m.OrderPage),
+          },
+          {
+            path: 'clientes',
+            title: 'Clientes · Mowapp',
+            loadComponent: () => import('./pages/customers').then((m) => m.CustomersPage),
+          },
+          {
+            path: 'clientes/:id',
+            title: 'Cliente · Mowapp',
+            loadComponent: () => import('./pages/customer').then((m) => m.CustomerPage),
+          },
+        ],
+      },
+      {
         path: 'mas',
         title: 'Más · Mowapp',
         loadComponent: () => import('./pages/more').then((m) => m.MorePage),

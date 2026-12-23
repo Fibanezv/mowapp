@@ -12,7 +12,7 @@ import { Tip } from './tip';
     @if (empty()) {
       <p class="text-ink-2 flex h-32 items-center">{{ none() }}</p>
     } @else {
-      <ol class="flex h-32 gap-1.5">
+      <ol class="flex h-32" [class]="bars().length > 12 ? 'gap-px @2xs:gap-1' : 'gap-1.5'">
         @for (b of bars(); track b.key) {
           <li class="flex min-w-0 flex-1 flex-col" [mwTip]="b.tip">
             <span class="sr-only">{{ b.tip }}</span>
@@ -37,7 +37,10 @@ import { Tip } from './tip';
               }
             </div>
             <span class="text-ink-2 pt-1 text-center text-xs" aria-hidden="true"
-              >{{ b.label[0] }}<span class="hidden @2xs:inline">{{ b.label.slice(1) }}</span></span
+              >{{ b.label[0]
+              }}<span [class]="bars().length > 12 ? 'hidden' : 'hidden @2xs:inline'">{{
+                b.label.slice(1)
+              }}</span></span
             >
           </li>
         }

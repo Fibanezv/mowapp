@@ -4,7 +4,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeApi } from '../src/app.js';
 import type { PrismaService } from '../src/common/prisma.service.js';
-import { address, login, PASSWORD, samples, start, tenant, unique } from './helpers.js';
+import { address, login, PASSWORD, orderLine, samples, start, tenant, unique } from './helpers.js';
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 type Tenant = Awaited<ReturnType<typeof tenant>>;
@@ -91,6 +91,26 @@ describe('todas las rutas', () => {
         performedAt: new Date('2026-01-01'),
       },
     });
+    const customer = await db.customer.create({ data: { organizationId, name: 'Ajeno' } });
+    const day = new Date('2026-01-01');
+    const order = await db.salesOrder.create({
+      data: {
+        organizationId,
+        customerId: customer.id,
+        number: 1,
+        date: day,
+        totalCents: 100,
+        status: 'delivered',
+        lines: { create: { description: 'Ajena', quantity: 1, unitPrice: 1, totalCents: 100 } },
+      },
+      include: { lines: true },
+    });
+    const payment = await db.paymentRecord.create({
+      data: { organizationId, orderId: order.id, amountCents: 0, date: day, idempotencyKey: 'ajeno' },
+    });
+    const giveBack = await db.orderReturn.create({
+      data: { organizationId, orderId: order.id, date: day, idempotencyKey: 'ajena' },
+    });
     const own = await db.plot.create({ data: { organizationId: mine.id, name: 'Propia' } });
     const ownCrop = await db.crop.create({
       data: { organizationId: mine.id, name: 'Propio', varieties: [] },
@@ -120,6 +140,28 @@ describe('todas las rutas', () => {
       'get /lots/{id}': { id: lot.id },
       'patch /lots/{id}': { id: lot.id, body: { code: 'MÍO', expiresAt: '', notes: '' } },
       'post /movements/{id}/reverse': { id: movement.id },
+      ...archivable('customers', customer.id, bodies.customer),
+      'get /customers/{id}': { id: customer.id },
+      'get /orders/{id}': { id: order.id },
+      'put /orders/{id}': { id: order.id, body: { ...bodies.order, customerId: customer.id, key: NO_ID } },
+      'patch /orders/{id}': { id: order.id, body: { dueAt: '', notes: 'Mío' } },
+      'delete /orders/{id}': { id: order.id },
+      'post /orders/{id}/confirm': { id: order.id },
+      'post /orders/{id}/deliver': { id: order.id, body: { date: '2026-01-01' } },
+      'post /orders/{id}/undo-delivery': { id: order.id },
+      'post /orders/{id}/cancel': { id: order.id },
+      'post /orders/{id}/payments': { id: order.id, body: { ...bodies.payment, key: NO_ID } },
+      'post /orders/{id}/returns': {
+        id: order.id,
+        body: {
+          key: NO_ID,
+          date: '2026-01-02',
+          reason: '',
+          lines: [{ lineId: order.lines[0]!.id, quantity: '1' }],
+        },
+      },
+      'post /payments/{id}/cancel': { id: payment.id },
+      'post /returns/{id}/cancel': { id: giveBack.id },
       'get /weather/{id}': { id: plot.id },
       'delete /profile/sessions/{id}': { id: device },
       'patch /team/{id}': { id: member, body: { role: 'viewer' } },
@@ -139,7 +181,15 @@ describe('todas las rutas', () => {
     await foreign.call('get', '/auth/session').expect(200);
 
     // Tampoco se pueden enlazar desde un formulario propio.
+    const ownCustomer = await db.customer.create({ data: { organizationId: mine.id, name: 'Propio' } });
+    const ownItem = await db.inventoryItem.create({
+      data: { organizationId: mine.id, name: 'Propio', unit: 'kg', trackLots: true },
+    });
+    const sale = { ...bodies.order, key: NO_ID, customerId: ownCustomer.id };
     const links: [string, object, string][] = [
+      ['/orders', { ...sale, customerId: customer.id }, 'customerId'],
+      ['/orders', { ...sale, lines: [orderLine({ itemId: item.id })] }, 'lines.0.itemId'],
+      ['/orders', { ...sale, lines: [orderLine({ itemId: ownItem.id, lotId: lot.id })] }, 'lines.0.lotId'],
       ['/plots', { ...bodies.plot, farmId: farm.id }, 'farmId'],
       ['/plantings', { ...bodies.planting, plotId: plot.id }, 'plotId'],
       ['/plantings', { ...bodies.planting, cropId: crop.id }, 'cropId'],
@@ -261,7 +311,7 @@ describe('permisos por rol', () => {
       const who = await login(app, person(role).email);
       const board = await who.call('get', '/dashboard').expect(200);
       const got = {
-        sales: board.body.orders !== null,
+        sales: board.body.orders !== null && board.body.owed !== null,
         task: (await who.call('patch', `/tasks/${task.id}`).send({ status: 'done' })).status,
         org: (await who.call('patch', '/organization').send(org)).status,
         team: (await who.call('get', '/team')).status,

@@ -80,23 +80,40 @@ export interface Month {
   value: number;
 }
 
-/** Los doce últimos meses, terminando en el actual. */
-function lastMonths(today: string): Month[] {
-  const [year = 0, month = 1] = today.split('-').map(Number);
-  return Array.from({ length: 12 }, (_, i) => {
-    const date = new Date(Date.UTC(year, month - 12 + i, 1));
-    return { key: date.toISOString().slice(0, 7), label: MONTHS[date.getUTCMonth()]!, value: 0 };
-  });
+export interface Period {
+  from: string;
+  to: string;
 }
 
-/** Suma por mes la cantidad que se indique; lo que queda fuera de los doce meses se descarta. */
+const month = (date: string) => {
+  const [year = 0, n = 1] = date.split('-').map(Number);
+  return year * 12 + n - 1;
+};
+const firstDay = (n: number) => new Date(Date.UTC(Math.floor(n / 12), n % 12, 1)).toISOString().slice(0, 10);
+
+/** Los doce últimos meses, terminando en el actual. */
+export const lastYear = (today: string): Period => ({ from: firstDay(month(today) - 11), to: today });
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** Dos fechas de la dirección, si forman un periodo que se pueda dibujar: hasta 24 meses. */
+export function readPeriod(from?: string | null, to?: string | null): Period | null {
+  if (!from || !to || !DAY.test(from) || !DAY.test(to) || to < from) return null;
+  if (Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to))) return null;
+  return month(to) - month(from) < 24 ? { from, to } : null;
+}
+
+/** Suma por mes la cantidad que se indique; lo que queda fuera del periodo se descarta. */
 export function monthly<T extends { date: string }>(
   rows: T[],
-  today: string,
+  { from, to }: Period,
   amount: (row: T) => number,
 ): Month[] {
-  const months = lastMonths(today);
+  const months: Month[] = Array.from({ length: month(to) - month(from) + 1 }, (_, i) => {
+    const key = firstDay(month(from) + i).slice(0, 7);
+    return { key, label: MONTHS[Number(key.slice(5)) - 1]!, value: 0 };
+  });
   for (const row of rows) {
+    if (row.date < from || row.date > to) continue;
     const slot = months.find((m) => m.key === row.date.slice(0, 7));
     if (slot) slot.value += amount(row);
   }

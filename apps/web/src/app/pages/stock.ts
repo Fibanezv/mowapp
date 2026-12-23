@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { isLow, ITEM_CATEGORIES, ITEM_CATEGORY_LABELS, type ItemView } from '@mowapp/shared';
 import { quantity } from '../core/format';
 import { live, Records } from '../core/records';
@@ -41,7 +41,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
             class="rounded-plot min-h-11 px-3 font-medium"
             [class]="filter() === f.id ? 'bg-primary text-on-primary' : 'panel hover:bg-sunken'"
             [attr.aria-pressed]="filter() === f.id"
-            (click)="filter.set(f.id)"
+            (click)="show(f.id)"
           >
             {{ f.label }}
           </button>
@@ -111,7 +111,10 @@ export class StockPage {
   protected readonly isLow = isLow;
   protected readonly archived = signal(false);
   protected readonly q = signal('');
-  protected readonly filter = signal('');
+  /** Categoría o `low`. Vive en la dirección, para llegar desde el panel. */
+  readonly mostrar = input<string>();
+  protected readonly filter = computed(() => this.mostrar() ?? '');
+  private readonly router = inject(Router);
   protected readonly canEdit = computed(() => this.session.can('stock.manage'));
   protected readonly list = live<ItemView[]>(() => `/api/v1/items?archived=${this.archived()}`);
 
@@ -140,6 +143,9 @@ export class StockPage {
     };
   });
 
+  protected show(id: string) {
+    void this.router.navigate([], { queryParams: { mostrar: id || null }, replaceUrl: true });
+  }
   protected search(event: Event) {
     this.q.set((event.target as HTMLInputElement).value);
   }
@@ -150,6 +156,7 @@ export class StockPage {
     const lots = i.lots.length === 1 ? '1 lote' : `${i.lots.length} lotes`;
     return [
       ITEM_CATEGORY_LABELS[i.category],
+      i.reserved && `${quantity(i.reserved, i.unit)} en pedidos`,
       i.min && `mínimo ${quantity(i.min, i.unit)}`,
       i.trackLots && i.lots.length && lots,
     ]

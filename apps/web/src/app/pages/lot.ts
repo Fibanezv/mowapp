@@ -6,7 +6,7 @@ import { live } from '../core/records';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
-import { Editors } from './editors';
+import { Editors, free } from './editors';
 import { MovementList } from './movement-list';
 
 /** Ficha de un lote: de qué cosecha viene, cuánto queda y por dónde ha pasado. */
@@ -37,6 +37,12 @@ import { MovementList } from './movement-list';
             <p class="text-ink-2 text-sm">Queda</p>
             <p class="figure text-3xl">{{ quantity(l.quantity, l.unit) }}</p>
             <p class="text-ink-2 mt-1">De {{ quantity(l.entered, l.unit) }} que entraron</p>
+            @if (l.reserved) {
+              <p class="mt-1">
+                {{ quantity(free(l), l.unit) }} libres, {{ quantity(l.reserved, l.unit) }} en pedidos
+                confirmados
+              </p>
+            }
             @if (l.expiresAt) {
               <p class="mt-3 font-medium" [class.text-danger]="l.quantity && expiry(l.expiresAt).warn">
                 {{ expiry(l.expiresAt).text }}
@@ -88,6 +94,7 @@ export class LotPage {
   protected readonly quantity = quantity;
   protected readonly longDate = longDate;
   protected readonly expiry = expiry;
+  protected readonly free = free;
   protected readonly resource = live<LotView>(() => `/api/v1/lots/${this.id()}`);
   protected readonly lot = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
 }

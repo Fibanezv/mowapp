@@ -87,3 +87,22 @@ export const MOVEMENT_LABELS: Record<MovementKind, string> = {
   salida: 'Salida',
   ajuste: 'Ajuste',
 };
+
+export const ORDER_STATUSES = ['draft', 'confirmed', 'delivered', 'cancelled'] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  draft: 'Borrador',
+  confirmed: 'Confirmado',
+  delivered: 'Entregado',
+  cancelled: 'Anulado',
+};
+
+export const PAYMENT_METHODS = ['efectivo', 'transferencia', 'tarjeta', 'bizum', 'otro'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  efectivo: 'Efectivo',
+  transferencia: 'Transferencia',
+  tarjeta: 'Tarjeta',
+  bizum: 'Bizum',
+  otro: 'Otra',
+};

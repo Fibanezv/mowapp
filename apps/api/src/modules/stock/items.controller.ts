@@ -83,13 +83,10 @@ export class ItemsController {
     return this.change(who, id, 'item.update', async (tx, before) => {
       if (input.cropId) await pickCrop(tx, who.organizationId, input.cropId, before.cropId);
       const unit = !sameUnit(input.unit, before.unit);
-      if (
-        (unit || input.trackLots !== before.trackLots) &&
-        (await tx.stockMovement.count({ where: { itemId: id } }))
-      )
+      if ((unit || input.trackLots !== before.trackLots) && (await used(tx, id)))
         throw unit
-          ? fieldError('unit', 'Ya tiene movimientos en esta unidad. Crea otro artículo.')
-          : fieldError('trackLots', 'Ya tiene movimientos: no se puede cambiar si lleva lotes');
+          ? fieldError('unit', 'Ya tiene movimientos o pedidos en esta unidad. Crea otro artículo.')
+          : fieldError('trackLots', 'Ya tiene movimientos o pedidos: no se puede cambiar si lleva lotes');
       return columns(input);
     }).catch(nameTaken);
   }
@@ -122,9 +119,7 @@ export class ItemsController {
   async remove(@Who() who: Identity, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
     await this.audit.run(who, 'item.delete', id, async (tx) => {
       mustExist((await lockItems(tx, who.organizationId, [id])).get(id) ?? null);
-      const where = { inventoryItemId: id };
-      if ((await tx.stockMovement.count({ where: { itemId: id } })) || (await tx.orderLine.count({ where })))
-        throw inUse('Este artículo ya tiene movimientos. Puedes archivarlo.');
+      if (await used(tx, id)) throw inUse('Este artículo ya tiene movimientos o pedidos. Puedes archivarlo.');
       await tx.inventoryItem.delete({ where: { id } });
     });
   }
@@ -145,5 +140,9 @@ export class ItemsController {
     return itemView(who)(row);
   }
 }
+
+const used = async (tx: Prisma.TransactionClient, id: string) =>
+  (await tx.stockMovement.count({ where: { itemId: id } })) ||
+  (await tx.orderLine.count({ where: { inventoryItemId: id } }));
 
 const columns = ({ min, ...data }: ItemInput) => ({ ...data, minQuantity: min ?? 0 });

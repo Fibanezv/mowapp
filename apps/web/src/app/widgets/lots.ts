@@ -11,7 +11,7 @@ import { Tile } from '../ui/tile';
   imports: [RouterLink, State, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <mw-tile title="Lotes">
+    <mw-tile title="Lotes" link="/almacen/lotes">
       @if (lots().length) {
         <ul class="flex flex-col gap-4">
           @for (l of lots(); track l.id) {

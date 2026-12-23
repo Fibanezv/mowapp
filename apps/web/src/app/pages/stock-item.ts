@@ -6,7 +6,7 @@ import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
-import { Editors } from './editors';
+import { Editors, free } from './editors';
 import { MovementList } from './movement-list';
 
 @Component({
@@ -37,17 +37,19 @@ import { MovementList } from './movement-list';
           <section class="panel p-5" aria-label="Existencias">
             <p class="text-ink-2 text-sm">{{ i.archived ? 'Archivado' : 'Hay' }}</p>
             <p class="figure text-3xl">{{ quantity(i.quantity, i.unit) }}</p>
+            @if (i.reserved) {
+              <p class="mt-1">{{ quantity(free(i), i.unit) }} libres</p>
+              <p class="text-ink-2 text-sm">
+                {{ quantity(i.reserved, i.unit) }} en pedidos confirmados, sin entregar
+              </p>
+            }
             @if (low()) {
               <p class="text-danger mt-1 font-semibold">Por debajo del mínimo</p>
             }
             @if (canEdit() && !i.archived) {
               <div class="mt-4 grid grid-cols-2 gap-2">
                 <button class="btn btn-primary" (click)="editors.movement(i, 'entrada')">Entrada</button>
-                <button
-                  class="btn btn-quiet"
-                  [disabled]="!i.quantity"
-                  (click)="editors.movement(i, 'salida')"
-                >
+                <button class="btn btn-quiet" [disabled]="!free(i)" (click)="editors.movement(i, 'salida')">
                   Salida
                 </button>
                 <button
@@ -91,7 +93,12 @@ import { MovementList } from './movement-list';
                           >
                         }
                       </span>
-                      <span class="whitespace-nowrap tabular-nums">{{ quantity(l.quantity, i.unit) }}</span>
+                      <span class="text-right whitespace-nowrap tabular-nums"
+                        >{{ quantity(l.quantity, i.unit) }}
+                        @if (l.reserved) {
+                          <span class="text-ink-2 block text-sm">{{ quantity(free(l), i.unit) }} libres</span>
+                        }
+                      </span>
                     </a>
                   </li>
                 } @empty {
@@ -134,6 +141,7 @@ export class StockItemPage {
   private readonly router = inject(Router);
   protected readonly quantity = quantity;
   protected readonly expiry = expiry;
+  protected readonly free = free;
   protected readonly resource = live<ItemView>(() => `/api/v1/items/${this.id()}`);
   protected readonly item = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
   protected readonly low = computed(() => !!this.item() && isLow(this.item()!));

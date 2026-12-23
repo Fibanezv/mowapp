@@ -47,6 +47,10 @@ export const WORK_TABS = [
   { path: '/labores', label: 'Todas' },
   { path: '/labores/cosechas', label: 'Cosechas' },
 ];
+export const SALES_TABS = [
+  { path: '/ventas', label: 'Pedidos' },
+  { path: '/ventas/clientes', label: 'Clientes' },
+];
 export const STOCK_TABS = [
   { path: '/almacen', label: 'Existencias' },
   { path: '/almacen/movimientos', label: 'Movimientos' },

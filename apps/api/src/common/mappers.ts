@@ -11,6 +11,10 @@ import type {
   LotView,
   MovementKind,
   MovementView,
+  OrderDetail,
+  OrderStatus,
+  OrderView,
+  PaymentMethod,
   PlantingStatus,
   PlantingView,
   PlotView,
@@ -206,7 +210,7 @@ export const itemInclude = {
     where: { quantity: { gt: 0 } },
     orderBy: [{ expiresAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
   },
-  _count: { select: { movements: true } },
+  _count: { select: { movements: true, orderLines: true } },
 } satisfies Prisma.InventoryItemInclude;
 
 export const itemView =
@@ -217,6 +221,7 @@ export const itemView =
     category: i.category as ItemCategory,
     unit: i.unit,
     quantity: i.quantity.toNumber(),
+    reserved: i.reserved.toNumber(),
     min: i.minQuantity.toNumber(),
     unitCost: can(who.role, 'stock.manage') ? toNumber(i.unitCost) : null,
     cropId: i.cropId,
@@ -224,11 +229,12 @@ export const itemView =
     trackLots: i.trackLots,
     notes: i.notes,
     archived: i.archivedAt !== null,
-    used: i._count.movements > 0,
+    used: i._count.movements + i._count.orderLines > 0,
     lots: i.lots.map((l) => ({
       id: l.id,
       code: l.code,
       quantity: l.quantity.toNumber(),
+      reserved: l.reserved.toNumber(),
       expiresAt: isoDate(l.expiresAt),
     })),
   });
@@ -237,7 +243,7 @@ export const movementInclude = {
   item: { select: { name: true, unit: true } },
   lot: { select: { code: true } },
   sourceActivity: { select: { plot: { select: { name: true } } } },
-  orderLine: { select: { order: { select: { customer: { select: { name: true } } } } } },
+  order: { select: { customer: { select: { name: true } } } },
   reversedBy: { select: { id: true } },
   createdBy: { select: { name: true } },
 } satisfies Prisma.StockMovementInclude;
@@ -260,7 +266,8 @@ export const movementView =
       delta,
       reason: m.reason,
       plotName: m.sourceActivity?.plot.name ?? null,
-      customer: can(who.role, 'sales.view') ? (m.orderLine?.order.customer.name ?? null) : null,
+      customer: can(who.role, 'sales.view') ? (m.order?.customer.name ?? null) : null,
+      orderId: can(who.role, 'sales.view') ? m.orderId : null,
       author: m.createdBy?.name ?? null,
       reversal,
       reversed,
@@ -269,7 +276,7 @@ export const movementView =
         can(who.role, 'stock.manage') &&
         !reversal &&
         !reversed &&
-        !m.orderLineId &&
+        !m.orderId &&
         !(m.sourceActivityId && delta < 0),
     };
   };
@@ -277,7 +284,7 @@ export const movementView =
 export const lotInclude = {
   item: { select: { name: true, unit: true } },
   movements: {
-    where: { ...live, kind: 'entrada' },
+    where: { ...live, kind: 'entrada', orderId: null },
     include: {
       sourceActivity: {
         include: {
@@ -301,6 +308,7 @@ export const lotView = (l: Prisma.LotGetPayload<{ include: typeof lotInclude }>)
     item: l.item.name,
     unit: l.item.unit,
     quantity: l.quantity.toNumber(),
+    reserved: l.reserved.toNumber(),
     entered: sum(l.movements),
     expiresAt: isoDate(l.expiresAt),
     notes: l.notes,
@@ -314,3 +322,77 @@ export const lotView = (l: Prisma.LotGetPayload<{ include: typeof lotInclude }>)
     })),
   };
 };
+
+export const orderInclude = {
+  customer: { select: { name: true } },
+} satisfies Prisma.SalesOrderInclude;
+
+export const orderView = (o: Prisma.SalesOrderGetPayload<{ include: typeof orderInclude }>): OrderView => ({
+  id: o.id,
+  number: o.number,
+  customerId: o.customerId,
+  customer: o.customer.name,
+  status: o.status as OrderStatus,
+  date: isoDate(o.date) as string,
+  dueAt: isoDate(o.dueAt),
+  deliveredAt: isoDate(o.deliveredAt),
+  totalCents: o.totalCents,
+  returnedCents: o.returnedCents,
+  paidCents: o.paidCents,
+});
+
+const author = { createdBy: { select: { name: true } } } as const;
+const newest = [{ date: 'desc' as const }, { createdAt: 'desc' as const }];
+export const orderDetailInclude = {
+  customer: { select: { name: true, address: true, deliveryAddress: true } },
+  ...author,
+  lines: {
+    include: { lot: { select: { code: true } }, returns: { where: { return: { cancelledAt: null } } } },
+    orderBy: [{ position: 'asc' }, { id: 'asc' }],
+  },
+  payments: { include: author, orderBy: newest },
+  returns: { include: { ...author, lines: true }, orderBy: newest },
+} satisfies Prisma.SalesOrderInclude;
+
+export const orderDetail = (
+  o: Prisma.SalesOrderGetPayload<{ include: typeof orderDetailInclude }>,
+): OrderDetail => ({
+  ...orderView(o),
+  notes: o.notes,
+  author: o.createdBy?.name ?? null,
+  deliveryAddress: o.customer.deliveryAddress ?? o.customer.address,
+  lines: o.lines.map((l) => ({
+    id: l.id,
+    itemId: l.inventoryItemId,
+    lotId: l.lotId,
+    lot: l.lot?.code ?? null,
+    description: l.description,
+    quantity: l.quantity.toNumber(),
+    unit: l.unit,
+    unitPrice: l.unitPrice.toNumber(),
+    totalCents: l.totalCents,
+    returned: sum(l.returns.map((r) => ({ delta: r.quantity }))),
+  })),
+  payments: o.payments.map((p) => ({
+    id: p.id,
+    amountCents: p.amountCents,
+    method: p.method as PaymentMethod,
+    date: isoDate(p.date) as string,
+    notes: p.notes,
+    author: p.createdBy?.name ?? null,
+    cancelled: p.cancelledAt !== null,
+  })),
+  returns: o.returns.map((r) => ({
+    id: r.id,
+    date: isoDate(r.date) as string,
+    reason: r.reason,
+    author: r.createdBy?.name ?? null,
+    amountCents: r.lines.reduce((total, l) => total + l.amountCents, 0),
+    cancelled: r.cancelledAt !== null,
+    lines: r.lines.map((l) => ({
+      description: l.description,
+      quantity: l.quantity.toNumber(),
+      unit: l.unit,
+    })),
+  })),
+});

@@ -34,6 +34,7 @@ const ICONS = {
   harvest: 'M4 10h16l-2 10H6zM8 10c0-4 2-6 4-6s4 2 4 6',
   sack: 'M8 4h8l-2 4h-4zM10 8c-4 2-5 5-5 8 0 3 2 4 7 4s7-1 7-4c0-3-1-6-5-8',
   stock: 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9',
+  sales: 'M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21zM9 8h6M9 12h6',
   more: 'M4 7h16M4 12h16M4 17h16',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
 } as const;

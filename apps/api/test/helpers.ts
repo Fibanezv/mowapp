@@ -52,8 +52,15 @@ export async function tenant(db: PrismaService, roles: Role[] = ['owner']) {
     const users = (await db.membership.findMany({ where })).map((m) => m.userId);
     await db.auditEvent.deleteMany({ where });
     await db.loginSession.deleteMany({ where });
+    await db.orderReturnLine.deleteMany({ where: { return: where } });
+    await db.orderReturn.deleteMany({ where });
     await db.stockMovement.deleteMany({ where: { ...where, reversesId: { not: null } } });
     await db.stockMovement.deleteMany({ where });
+    await db.paymentRecord.deleteMany({ where });
+    await db.orderLine.deleteMany({ where: { order: where } });
+    await db.salesOrder.deleteMany({ where });
+    await db.orderCounter.deleteMany({ where });
+    await db.customer.deleteMany({ where });
     await db.lot.deleteMany({ where });
     await db.inventoryItem.deleteMany({ where });
     await db.activity.deleteMany({ where });
@@ -142,4 +149,32 @@ export const samples = (plotId: string, cropId: string) => ({
     lotCode: '',
     expiresAt: '',
   },
+  customer: {
+    name: 'Cliente',
+    taxId: '',
+    email: '',
+    phone: '',
+    address: '',
+    deliveryAddress: '',
+    notes: '',
+  },
+  /** Con una línea suelta. La clave tiene que ser distinta en cada pedido. */
+  order: {
+    customerId: '',
+    date: '2026-01-12',
+    dueAt: '',
+    notes: '',
+    lines: [orderLine({ description: 'Reparto' })],
+    confirm: false,
+  },
+  payment: { amount: '1', method: 'efectivo', date: '2026-01-13', notes: '', refund: false },
+});
+
+export const orderLine = (more: object = {}) => ({
+  itemId: '',
+  lotId: '',
+  description: '',
+  quantity: '1',
+  unitPrice: '1',
+  ...more,
 });

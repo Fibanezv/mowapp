@@ -12,7 +12,7 @@ import { Tile } from '../ui/tile';
   imports: [RouterLink, State, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <mw-tile title="Almacén" [note]="low() ? low() + ' bajo mínimo' : ''">
+    <mw-tile title="Almacén" link="/almacen" [note]="low() ? low() + ' bajo mínimo' : ''">
       <ul class="flex flex-1 flex-col justify-between gap-3">
         @for (s of rows().slice(0, 6); track s.id) {
           <li>

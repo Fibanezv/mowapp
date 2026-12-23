@@ -54,13 +54,15 @@ import { Records } from '../core/records';
 import { Session } from '../core/session';
 import { apiMessage } from '../ui/form';
 import { type FieldDef, FormDialog, type FormSpec, type Values } from '../ui/form-dialog';
+import { FormRows } from '../ui/form-rows';
 import { Toasts } from '../ui/toasts';
 import { TaskSheet } from './task-sheet';
 
-const options = <K extends string>(keys: readonly K[], labels: Record<K, string>) =>
+export const options = <K extends string>(keys: readonly K[], labels: Record<K, string>) =>
   keys.map((value) => ({ value: value as string, label: labels[value] }));
-const named = (rows: { id: string; name: string }[]) => rows.map((r) => ({ value: r.id, label: r.name }));
-const none = (label: string) => ({ value: '', label });
+export const named = (rows: { id: string; name: string }[]) =>
+  rows.map((r) => ({ value: r.id, label: r.name }));
+export const none = (label: string) => ({ value: '', label });
 
 const UNITS = ['kg', 't', 'l', 'cajas', 'sacos', 'unidades'];
 const QUALITIES = ['Extra', 'Primera', 'Segunda', 'Destrío'];
@@ -72,7 +74,7 @@ const REASONS: Record<MovementKind, string[]> = {
   ajuste: ['Recuento', 'Rotura', 'Pérdida'],
 };
 
-const add = (a: number, b: number) => +(a + b).toFixed(3);
+export const add = (a: number, b: number) => +(a + b).toFixed(3);
 const wholeHarvest = optionalNumber(100_000_000);
 /** Lo que falta por guardar de una cosecha, según la cantidad escrita. */
 const remaining = (written: unknown, stored: number) => {
@@ -81,7 +83,19 @@ const remaining = (written: unknown, stored: number) => {
 };
 
 type Lots = ItemView['lots'];
-const lotOptions = (lots: Lots, unit: string) => [
+/** Lo que se puede usar: lo reservado por los pedidos confirmados no cuenta. */
+export const free = (x: { quantity: number; reserved: number }) => add(x.quantity, -x.reserved);
+/** Artículo con sus existencias libres, también en cada lote. */
+export const onlyFree = (i: ItemView) => ({
+  name: i.name,
+  unit: i.unit,
+  trackLots: i.trackLots,
+  left: free(i),
+  reserved: i.reserved,
+  lots: i.lots.map((l) => ({ ...l, quantity: free(l) })).filter((l) => l.quantity > 0),
+});
+export type FreeItem = ReturnType<typeof onlyFree>;
+export const lotOptions = (lots: Lots, unit: string) => [
   none('Elige el lote'),
   ...lots.map((l) => ({
     value: l.id,
@@ -98,28 +112,9 @@ const newLotCode = (lots: Lots, date: string) => {
   return code;
 };
 
-/* Los insumos de una labor son filas de campos: `inputs.0.itemId`, `inputs.0.lotId`… Siempre hay una vacía al final. */
-interface Line {
-  itemId: string;
-  lotId: string;
-  quantity: string;
-}
-const linesOf = (v: Values): Line[] => {
-  const list: Line[] = [];
-  for (let i = 0; `inputs.${i}.itemId` in v; i++) {
-    const read = (key: string) => String(v[`inputs.${i}.${key}`] ?? '');
-    if (read('itemId'))
-      list.push({ itemId: read('itemId'), lotId: read('lotId'), quantity: read('quantity') });
-  }
-  return list;
-};
-const withLines = (v: Values, lines: Line[]): Values => {
-  const next = Object.fromEntries(Object.entries(v).filter(([key]) => !key.startsWith('inputs.')));
-  [...lines, { itemId: '', lotId: '', quantity: '' }].forEach((line, i) => {
-    for (const [key, value] of Object.entries(line)) next[`inputs.${i}.${key}`] = value;
-  });
-  return next;
-};
+/** Insumos de una labor. */
+const inputs = new FormRows('inputs', ['itemId', 'lotId', 'quantity']);
+type Line = ReturnType<typeof inputs.read>[number];
 
 /** Abre los formularios de alta y edición desde cualquier pantalla. */
 @Injectable({ providedIn: 'root' })
@@ -131,7 +126,7 @@ export class Editors {
   private readonly farm = inject(Farm);
 
   /** Devuelve `true` si se ha guardado o borrado. */
-  private async open<T>(prepare: () => FormSpec<T> | Promise<FormSpec<T>>): Promise<boolean> {
+  async open<T>(prepare: () => FormSpec<T> | Promise<FormSpec<T>>): Promise<boolean> {
     try {
       const data = await prepare();
       const ref = this.dialog.open<boolean>(FormDialog, { data, ariaLabelledBy: 'form-title' });
@@ -141,16 +136,11 @@ export class Editors {
       return false;
     }
   }
-  private async store(
-    path: string,
-    id: string | undefined,
-    data: unknown,
-    method: 'PATCH' | 'PUT' = 'PATCH',
-  ) {
+  async store(path: string, id: string | undefined, data: unknown, method: 'PATCH' | 'PUT' = 'PATCH') {
     await (id ? this.records.send(method, `${path}/${id}`, data) : this.records.send('POST', path, data));
     this.toasts.show(id ? 'Cambios guardados' : 'Guardado');
   }
-  private remover(path: string, row: { id: string } | undefined, name: string) {
+  remover(path: string, row: { id: string } | undefined, name: string) {
     return row ? { remove: () => this.records.remove(`${path}/${row.id}`, name) } : {};
   }
 
@@ -393,7 +383,7 @@ export class Editors {
           ...defaults,
           plotId,
           plantingId: row ? (row.plantingId ?? '') : guess(plotId),
-          ...withLines(
+          ...inputs.write(
             {},
             (row?.inputs ?? []).map((l) => ({
               itemId: l.itemId,
@@ -413,7 +403,7 @@ export class Editors {
           if (line) {
             const lots = products.get(String(v[key]))?.lots ?? [];
             const lotId = lots.length === 1 ? lots[0]!.id : '';
-            return withLines(v, linesOf({ ...v, [`inputs.${line[1]}.lotId`]: lotId }));
+            return inputs.write(v, inputs.read({ ...v, [`inputs.${line[1]}.lotId`]: lotId }));
           }
           if (key === 'store' && v['store']) {
             const crop = plantings.find((p) => p.id === v['plantingId'])?.cropId;
@@ -431,7 +421,7 @@ export class Editors {
         input: (v) => ({
           ...v,
           // Lo que no es de este tipo de labor puede haberse quedado a medias.
-          inputs: ACTIVITY_FIELDS[v['kind'] as ActivityKind].includes('inputs') ? linesOf(v) : [],
+          inputs: ACTIVITY_FIELDS[v['kind'] as ActivityKind].includes('inputs') ? inputs.read(v) : [],
           entry:
             v['store'] && v['kind'] === 'cosecha'
               ? {
@@ -470,7 +460,7 @@ export class Editors {
           ];
           if (extra.includes('water'))
             list.push({ key: 'cubicMeters', label: 'Agua (m³)', type: 'decimal', half: true });
-          const used = linesOf(v);
+          const used = inputs.read(v);
           if (extra.includes('inputs')) list.push(...this.inputFields(used, products, kind));
           if (extra.includes('quantity') && !(extra.includes('inputs') && used.length))
             list.push(
@@ -506,18 +496,14 @@ export class Editors {
   private products(items: ItemView[], row?: ActivityView) {
     const rank = { insumo: 0, material: 1, cosecha: 2 };
     const sorted = [...items].sort((a, b) => rank[a.category] - rank[b.category]);
-    const all = new Map(
-      sorted.map((i) => [
-        i.id,
-        { name: i.name, unit: i.unit, trackLots: i.trackLots, left: i.quantity, lots: i.lots },
-      ]),
-    );
+    const all = new Map(sorted.map((i) => [i.id, onlyFree(i)]));
     for (const l of row?.inputs ?? []) {
       const item = all.get(l.itemId) ?? {
         name: `${l.item} (archivado)`,
         unit: l.unit,
         trackLots: !!l.lotId,
         left: 0,
+        reserved: 0,
         lots: [],
       };
       // Lo que ya gastó esta labor vuelve a estar disponible al corregirla.
@@ -525,7 +511,7 @@ export class Editors {
         x.id === l.lotId ? { ...x, quantity: add(x.quantity, l.quantity) } : x,
       );
       if (l.lotId && !lots.some((x) => x.id === l.lotId))
-        lots.push({ id: l.lotId, code: l.lot ?? '', quantity: l.quantity, expiresAt: null });
+        lots.push({ id: l.lotId, code: l.lot ?? '', quantity: l.quantity, reserved: 0, expiresAt: null });
       all.set(l.itemId, { ...item, lots, left: add(item.left, l.quantity) });
     }
     return all;
@@ -553,7 +539,7 @@ export class Editors {
           label: `Cantidad${n} (${product.unit})`,
           type: 'decimal',
           half: true,
-          hint: `Hay ${quantity(product.trackLots && lot ? lot.quantity : product.left, product.unit)}.`,
+          hint: `Hay ${quantity(product.trackLots && lot ? lot.quantity : product.left, product.unit)}${product.reserved ? ' libres' : ''}.`,
         },
         ...(product.trackLots
           ? [{ key: `inputs.${i}.lotId`, label: `Lote${n}`, options: lotOptions(product.lots, product.unit) }]
@@ -716,8 +702,12 @@ export class Editors {
           const item = chosen(v);
           const now = v['kind'] as MovementKind;
           const unit = item ? ` (${item.unit})` : '';
+          // Al corregir se escribe lo que hay de verdad, también lo reservado.
+          const lots = item ? (now === 'ajuste' ? item.lots : onlyFree(item).lots) : [];
           const lot = item?.lots.find((l) => l.id === v['lotId']);
-          const left = lot?.quantity ?? item?.quantity ?? 0;
+          const row = lot ?? item;
+          const reserved = row?.reserved ? `, ${quantity(row.reserved, item!.unit)} en pedidos` : '';
+          const left = !row ? 0 : now === 'ajuste' ? row.quantity : free(row);
           const list: FieldDef[] = [];
           if (!fixed)
             list.push(
@@ -735,7 +725,7 @@ export class Editors {
               },
             );
           if (item?.trackLots && now !== 'entrada')
-            list.push({ key: 'lotId', label: 'Lote', options: lotOptions(item.lots, item.unit) });
+            list.push({ key: 'lotId', label: 'Lote', options: lotOptions(lots, item.unit) });
           list.push(
             {
               key: 'quantity',
@@ -744,7 +734,7 @@ export class Editors {
               half: true,
               hint:
                 item && (now !== 'entrada' || !item.trackLots)
-                  ? `${now === 'ajuste' ? 'Ahora constan' : 'Hay'} ${quantity(left, item.unit)}.`
+                  ? `${now === 'ajuste' ? 'Ahora constan' : 'Hay'} ${quantity(left, item.unit)}${now === 'salida' && reserved ? ' libres' : ''}${now === 'entrada' ? '' : reserved}.`
                   : '',
             },
             { key: 'date', label: 'Fecha', type: 'date', half: true },

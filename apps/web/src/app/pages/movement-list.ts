@@ -51,6 +51,14 @@ import { State } from '../ui/state';
                   >Lote {{ m.lot }}</a
                 >
               }
+              @if (m.orderId) {
+                <a
+                  class="text-ink-2 inline-block py-1 text-sm underline underline-offset-4"
+                  [class.ml-3]="m.lot && !lotId()"
+                  [routerLink]="['/ventas/pedidos', m.orderId]"
+                  >Ver pedido</a
+                >
+              }
             </div>
             <p class="text-right whitespace-nowrap tabular-nums">
               <span

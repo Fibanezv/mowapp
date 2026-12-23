@@ -2,6 +2,7 @@
  * Explotación ficticia para desarrollo. Es determinista: siempre genera los mismos datos
  * con fechas relativas a hoy. Solo se ejecuta contra la base local.
  */
+import { lineCents } from '@mowapp/shared';
 import { hashPassword } from '../src/common/passwords.js';
 import { databaseUrl, isProduction } from '../src/env.js';
 import { createPrisma } from '../src/common/prisma.service.js';
@@ -175,13 +176,16 @@ const PLOTS = [
 ];
 
 async function reset() {
+  await db.orderReturnLine.deleteMany();
+  await db.orderReturn.deleteMany();
   // Las anulaciones, antes que los movimientos que anulan.
   await db.stockMovement.deleteMany({ where: { reversesId: { not: null } } });
   await db.stockMovement.deleteMany();
-  await db.lot.deleteMany();
   await db.paymentRecord.deleteMany();
   await db.orderLine.deleteMany();
+  await db.lot.deleteMany();
   await db.salesOrder.deleteMany();
+  await db.orderCounter.deleteMany();
   await db.customer.deleteMany();
   await db.inventoryItem.deleteMany();
   await db.activity.deleteMany();
@@ -570,8 +574,16 @@ async function main() {
   await db.inventoryItem.update({ where: { id: compost }, data: { quantity: 380 } });
 
   const customers = new Map<string, string>();
-  for (const name of ['Restaurante La Era', 'Mercado Central', 'Trufas del Norte', 'Cooperativa San Isidro'])
-    customers.set(name, (await db.customer.create({ data: { organizationId, name } })).id);
+  for (const [name, more] of [
+    [
+      'Restaurante La Era',
+      { taxId: 'B00000001', email: 'pedidos@ejemplo.test', phone: '600 000 001', address: 'Calle Mayor, 1' },
+    ],
+    ['Mercado Central', { phone: '600 000 002', deliveryAddress: 'Puesto 14' }],
+    ['Trufas del Norte', { taxId: 'B00000002', email: 'compras@ejemplo.test' }],
+    ['Cooperativa San Isidro', {}],
+  ] as const)
+    customers.set(name, (await db.customer.create({ data: { organizationId, name, ...more } })).id);
 
   const truffle = await db.inventoryItem.create({
     data: {
@@ -584,7 +596,18 @@ async function main() {
       minQuantity: 1,
     },
   });
+  type Sale = {
+    customer: string;
+    day: number;
+    status: 'draft' | 'confirmed' | 'delivered';
+    paidCents: number;
+    dueIn?: number;
+    line: { description: string; quantity: number; unitPrice: number; lotId?: string };
+  };
+  const sales: Sale[] = [];
   let balance = 0;
+  let reserved = 0;
+  const lotIds = new Map<string, string>();
   for (const lot of lots) {
     const harvest = await db.activity.create({
       data: {
@@ -609,6 +632,7 @@ async function main() {
         createdAt: daysAgo(lot.day),
       },
     });
+    lotIds.set(lot.code, lotId);
     await db.stockMovement.create({
       data: {
         organizationId,
@@ -622,48 +646,35 @@ async function main() {
         createdAt: daysAgo(lot.day),
       },
     });
-    balance += lot.qty;
-    for (const [customer, quantity, day] of lot.sales) {
-      const totalCents = Math.round(quantity * 62_000);
-      const order = await db.salesOrder.create({
-        data: {
-          organizationId,
-          customerId: customers.get(customer) as string,
-          totalCents,
-          createdAt: daysAgo(day),
-          paidCents: day > 7 ? totalCents : 0,
-          status: day > 7 ? 'paid' : 'open',
-          lines: {
-            create: {
-              description: 'Trufa negra extra',
-              quantity,
-              unitPriceCents: 62_000,
-              inventoryItemId: truffle.id,
-              lotCode: lot.code,
-              unit: 'kg',
-            },
-          },
-        },
-        include: { lines: true },
+    balance += lot.qty - sold;
+    for (const [customer, quantity, day] of lot.sales)
+      sales.push({
+        customer,
+        day,
+        status: 'delivered',
+        paidCents: day > 7 ? Math.round(quantity * 62_000) : 0,
+        dueIn: 30,
+        line: { description: truffle.name, quantity, unitPrice: 620, lotId },
       });
-      await db.stockMovement.create({
-        data: {
-          organizationId,
-          itemId: truffle.id,
-          lotId,
-          kind: 'salida',
-          delta: -quantity,
-          reason: 'Pedido',
-          performedAt: daysAgo(day),
-          orderLineId: order.lines[0]?.id ?? null,
-          createdAt: daysAgo(day),
-        },
-      });
-      balance -= quantity;
-    }
   }
-  await db.inventoryItem.update({ where: { id: truffle.id }, data: { quantity: balance.toFixed(3) } });
-
+  // Uno que espera la entrega, con su producto reservado, y otro todavía en borrador.
+  sales.push(
+    {
+      customer: 'Mercado Central',
+      day: 1,
+      status: 'confirmed',
+      paidCents: 0,
+      dueIn: 15,
+      line: { description: truffle.name, quantity: 0.8, unitPrice: 640, lotId: lotIds.get('TR-2603')! },
+    },
+    {
+      customer: 'Trufas del Norte',
+      day: 0,
+      status: 'draft',
+      paidCents: 0,
+      line: { description: truffle.name, quantity: 1, unitPrice: 600, lotId: lotIds.get('TR-2603')! },
+    },
+  );
   // Ventas anteriores, sin vínculo con almacén.
   for (let day = 30; day < 350; day += Math.round(between(9, 24))) {
     const m = monthOf(day);
@@ -676,24 +687,84 @@ async function main() {
           : between(8_000, 42_000),
     );
     const paid = day > 45 || random() > 0.5;
-    await db.salesOrder.create({
-      data: {
-        organizationId,
-        customerId: pick([...customers.values()]),
-        totalCents,
-        paidCents: paid ? totalCents : Math.round(totalCents / 2),
-        status: paid ? 'paid' : 'partial',
-        createdAt: daysAgo(day),
-        lines: {
-          create: {
-            description: winter ? 'Trufa negra' : 'Producto de temporada',
-            quantity: 1,
-            unitPriceCents: totalCents,
-          },
-        },
+    sales.push({
+      customer: pick([...customers.keys()]),
+      day,
+      status: 'delivered',
+      paidCents: paid ? totalCents : Math.round(totalCents / 2),
+      dueIn: 20,
+      line: {
+        description: winter ? 'Trufa negra' : 'Producto de temporada',
+        quantity: 1,
+        unitPrice: totalCents / 100,
       },
     });
   }
+  sales.sort((a, b) => b.day - a.day);
+  for (const [index, sale] of sales.entries()) {
+    const { lotId, ...line } = sale.line;
+    const date = daysAgo(sale.day);
+    const number = index + 1;
+    const totalCents = lineCents(line.quantity, line.unitPrice);
+    const order = await db.salesOrder.create({
+      data: {
+        organizationId,
+        number,
+        customerId: customers.get(sale.customer)!,
+        status: sale.status,
+        date,
+        dueAt: sale.dueIn ? daysAgo(sale.day - sale.dueIn) : null,
+        deliveredAt: sale.status === 'delivered' ? date : null,
+        totalCents,
+        paidCents: sale.paidCents,
+        createdById: people.get('sales')!,
+        createdAt: date,
+        lines: {
+          create: {
+            ...line,
+            totalCents,
+            ...(lotId && { inventoryItemId: truffle.id, lotId, unit: truffle.unit }),
+          },
+        },
+        ...(sale.paidCents && {
+          payments: {
+            create: {
+              organizationId,
+              amountCents: sale.paidCents,
+              method: 'transferencia',
+              date,
+              idempotencyKey: `ejemplo-${number}`,
+              createdById: people.get('sales')!,
+              createdAt: date,
+            },
+          },
+        }),
+      },
+    });
+    if (lotId && sale.status === 'delivered')
+      await db.stockMovement.create({
+        data: {
+          organizationId,
+          itemId: truffle.id,
+          lotId,
+          kind: 'salida',
+          delta: -line.quantity,
+          reason: `Pedido ${number}`,
+          performedAt: date,
+          orderId: order.id,
+          createdAt: date,
+        },
+      });
+    if (lotId && sale.status === 'confirmed') {
+      reserved += line.quantity;
+      await db.lot.update({ where: { id: lotId }, data: { reserved: line.quantity } });
+    }
+  }
+  await db.orderCounter.create({ data: { organizationId, lastNumber: sales.length } });
+  await db.inventoryItem.update({
+    where: { id: truffle.id },
+    data: { quantity: balance.toFixed(3), reserved: reserved.toFixed(3) },
+  });
   console.log(
     `Datos de ejemplo: ${plots.length} parcelas, ${acts.length + lots.length + 1} labores, ${tasks.length} tareas`,
   );

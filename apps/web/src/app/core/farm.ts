@@ -1,8 +1,8 @@
 import { httpResource } from '@angular/common/http';
-import { computed, inject, Injectable, signal } from '@angular/core';
-import type { Dashboard, TaskView, Weather } from '@mowapp/shared';
-import { num } from './format';
-import { aerial } from './series';
+import { computed, inject, Injectable, linkedSignal, signal } from '@angular/core';
+import type { Dashboard, PeriodFigures, TaskView, Weather } from '@mowapp/shared';
+import { num, todayIso } from './format';
+import { aerial, lastYear, type Period } from './series';
 import { live, Records } from './records';
 import { Session } from './session';
 import { Toasts } from '../ui/toasts';
@@ -24,7 +24,34 @@ export class Farm {
   readonly shown = computed(() => this.plots().filter((p) => !this.farmId() || p.farmId === this.farmId()));
   readonly scene = computed(() => aerial(this.shown()));
   readonly plot = computed(() => this.plots().find((p) => p.id === this.plotId()) ?? null);
-  readonly activities = computed(() => this.only(this.data()?.activities ?? []));
+
+  /** Fechas elegidas en el panel; sin ellas, los últimos doce meses. */
+  readonly period = signal<Period | null>(null, {
+    equal: (a, b) => a?.from === b?.from && a?.to === b?.to,
+  });
+  private readonly periodRes = live<PeriodFigures>(() => {
+    const period = this.period();
+    return period && this.session.ready()
+      ? { url: '/api/v1/dashboard/period', params: { ...period } }
+      : undefined;
+  });
+  readonly periodFailed = computed(() => !!this.period() && this.periodRes.status() === 'error');
+  /** Labores y ventas con las fechas a las que corresponden. Al cambiarlas, siguen las anteriores hasta que llegan. */
+  readonly figures = linkedSignal<
+    (PeriodFigures & { range: Period; chosen: boolean }) | null,
+    PeriodFigures & { range: Period; chosen: boolean }
+  >({
+    source: () => {
+      const period = this.period();
+      if (period)
+        return this.periodRes.hasValue() ? { ...this.periodRes.value(), range: period, chosen: true } : null;
+      const data = this.data();
+      return data && { ...data, range: lastYear(todayIso()), chosen: false };
+    },
+    computation: (now, before) =>
+      now ?? before?.value ?? { activities: [], orders: null, range: lastYear(todayIso()), chosen: false },
+  });
+  readonly activities = computed(() => this.only(this.figures().activities));
   readonly tasks = computed(() => this.only(this.data()?.tasks ?? []));
   readonly lots = computed(() => this.only(this.data()?.lots ?? []));
 
@@ -53,6 +80,9 @@ export class Farm {
     this.plotId.update((current) => (current === id ? null : id));
   }
 
+  retryPeriod() {
+    this.periodRes.reload();
+  }
   retryWeather() {
     this.weatherRes.reload();
   }

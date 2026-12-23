@@ -9,7 +9,12 @@ import { TaskRow } from './task-row';
   imports: [Tile, TaskRow, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <mw-tile title="Tareas" [note]="open() + (open() === 1 ? ' pendiente' : ' pendientes')">
+    <mw-tile
+      title="Tareas"
+      link="/agenda"
+      [query]="{ vista: 'lista' }"
+      [note]="open() + (open() === 1 ? ' pendiente' : ' pendientes')"
+    >
       @if (rows().length) {
         <ul class="-mx-2 min-h-0 flex-1 overflow-auto">
           @for (t of rows(); track t.id) {

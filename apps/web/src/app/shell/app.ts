@@ -124,6 +124,8 @@ export class App {
       { path: '/campo', label: 'Campo', icon: 'plots' },
       { path: '/almacen', label: 'Almacén', icon: 'stock', only: 'wide' },
     ];
+    if (this.session.can('sales.view'))
+      links.push({ path: '/ventas', label: 'Ventas', icon: 'sales', only: 'wide' });
     if (this.session.can('team.manage'))
       links.push({ path: '/equipo', label: 'Equipo', icon: 'team', only: 'wide' });
     links.push(
