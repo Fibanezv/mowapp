@@ -9,6 +9,7 @@ import {
   ROLES,
   type TemporaryPassword,
 } from '@mowapp/shared';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Confirm } from '../ui/confirm';
 import { apiMessage } from '../ui/form';
@@ -19,10 +20,15 @@ import { MemberDialog, ROLE_OPTIONS } from './member-dialog';
 
 @Component({
   selector: 'mw-team',
-  imports: [Icon, State],
+  imports: [Icon, RouterLink, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block max-w-5xl' },
   template: `
+    <a
+      routerLink="/cuenta"
+      class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium md:hidden"
+      ><mw-icon name="left" [size]="18" />Mi cuenta</a
+    >
     <header class="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Equipo</h1>
       <button class="btn btn-primary" (click)="add()"><mw-icon name="plus" />Añadir persona</button>
@@ -59,31 +65,33 @@ import { MemberDialog, ROLE_OPTIONS } from './member-dialog';
                 }
               </div>
               @if (m.self) {
-                <p>{{ labels[m.role] }}</p>
+                <p class="lg:pl-3">{{ labels[m.role] }}</p>
               } @else {
-                <select
-                  class="field"
-                  [attr.aria-label]="'Función de ' + m.name"
-                  [disabled]="!m.active || busy()"
-                  (change)="changeRole(m, $event)"
-                >
-                  @for (r of roles; track r.value) {
-                    <option [value]="r.value" [selected]="r.value === m.role">{{ r.label }}</option>
-                  }
-                </select>
-                <div class="flex flex-wrap gap-2 lg:justify-end">
-                  @if (m.active) {
-                    <button class="btn btn-quiet" [disabled]="busy()" (click)="reset(m)">
-                      Nueva contraseña
-                    </button>
-                    <button class="btn btn-quiet" [disabled]="busy()" (click)="deactivate(m)">
-                      Dar de baja
-                    </button>
-                  } @else {
-                    <button class="btn btn-quiet" [disabled]="busy()" (click)="reactivate(m)">
-                      Reactivar
-                    </button>
-                  }
+                <div class="flex flex-wrap gap-2 lg:contents">
+                  <select
+                    class="field sm:max-lg:w-48"
+                    [attr.aria-label]="'Función de ' + m.name"
+                    [disabled]="!m.active || busy()"
+                    (change)="changeRole(m, $event)"
+                  >
+                    @for (r of roles; track r.value) {
+                      <option [value]="r.value" [selected]="r.value === m.role">{{ r.label }}</option>
+                    }
+                  </select>
+                  <div class="flex flex-wrap gap-2 lg:justify-end">
+                    @if (m.active) {
+                      <button class="btn btn-quiet" [disabled]="busy()" (click)="reset(m)">
+                        Nueva contraseña
+                      </button>
+                      <button class="btn btn-quiet" [disabled]="busy()" (click)="deactivate(m)">
+                        Dar de baja
+                      </button>
+                    } @else {
+                      <button class="btn btn-quiet" [disabled]="busy()" (click)="reactivate(m)">
+                        Reactivar
+                      </button>
+                    }
+                  </div>
                 </div>
               }
             </li>

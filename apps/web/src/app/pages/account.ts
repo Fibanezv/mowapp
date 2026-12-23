@@ -93,7 +93,7 @@ const time = new Intl.DateTimeFormat('es-ES', { hour: 'numeric', minute: '2-digi
           <mw-state kind="loading" />
         }
         <ul>
-          @for (d of list(); track d.id) {
+          @for (d of visible(); track d.id) {
             <li class="border-line flex min-h-16 items-center justify-between gap-3 border-t py-2">
               <div>
                 <p class="font-medium">{{ d.device }}</p>
@@ -113,6 +113,9 @@ const time = new Intl.DateTimeFormat('es-ES', { hour: 'numeric', minute: '2-digi
             </li>
           }
         </ul>
+        @if (visible().length < list().length) {
+          <button class="btn btn-quiet mt-2" (click)="all.set(true)">Ver las {{ list().length }}</button>
+        }
       </section>
     </div>
   `,
@@ -131,6 +134,13 @@ export class AccountPage {
   protected readonly form = new Form(profileInput);
   protected readonly devices = httpResource<DeviceView[]>(() => '/api/v1/profile/sessions');
   protected readonly list = computed(() => (this.devices.hasValue() ? this.devices.value() : []));
+
+  protected readonly all = signal(false);
+  /** Llegan ordenadas por uso; la de este dispositivo va siempre primero. */
+  protected readonly visible = computed(() => {
+    const sorted = [...this.list()].sort((a, b) => Number(b.current) - Number(a.current));
+    return this.all() ? sorted : sorted.slice(0, 5);
+  });
 
   protected submit(event: Event) {
     const values = { name: this.name(), email: this.email(), password: this.password() };

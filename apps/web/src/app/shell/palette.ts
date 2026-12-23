@@ -28,7 +28,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
   selector: 'mw-palette',
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bg-surface rounded-plot block w-xl max-w-full overflow-hidden' },
+  host: { class: 'bg-surface rounded-plot block w-xl max-w-[calc(100vw-2rem)] overflow-hidden' },
   template: `
     <div class="border-line flex items-center gap-3 border-b px-4">
       <mw-icon name="search" />

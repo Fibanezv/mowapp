@@ -11,7 +11,7 @@ interface ConfirmData {
 @Component({
   selector: 'mw-confirm',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bg-surface rounded-plot block w-md max-w-full p-6' },
+  host: { class: 'bg-surface rounded-plot block w-md max-w-[calc(100vw-2rem)] p-6' },
   template: `
     <h2 id="confirm-title" class="title text-lg">{{ data.title }}</h2>
     <p class="text-ink-2 mt-2">{{ data.text }}</p>

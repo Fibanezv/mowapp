@@ -98,7 +98,7 @@ import { PaletteLauncher } from './palette';
         tabindex="-1"
         class="outline-none"
         [class]="
-          session.ready() ? 'mx-auto min-h-dvh max-w-[100rem] px-4 pt-2 pb-28 md:px-8 md:pt-6 md:pb-10' : ''
+          session.ready() ? 'mx-auto min-h-dvh max-w-[110rem] px-4 pt-2 pb-28 md:px-8 md:pt-6 md:pb-10' : ''
         "
       >
         <router-outlet />

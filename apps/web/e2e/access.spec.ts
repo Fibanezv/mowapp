@@ -34,14 +34,25 @@ test.describe('sin sesión', () => {
     await expect(page.getByText('Solo un propietario puede cambiar estos datos.')).toBeVisible();
   });
 
-  test('en el móvil no hay desbordes en la entrada', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 700 });
-    await page.goto('/entrar');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(
-      0,
-    );
-  });
+  for (const [width, height] of [
+    [1920, 910],
+    [1366, 650],
+    [768, 1024],
+    [390, 844],
+  ] as const)
+    test(`la entrada cabe entera y centrada a ${width} × ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/entrar');
+      const form = page.locator('form');
+      await expect(form).toBeVisible();
+      const extra = await page.evaluate(() => {
+        const { scrollWidth, scrollHeight } = document.documentElement;
+        return [scrollWidth - innerWidth, scrollHeight - innerHeight];
+      });
+      expect(extra).toEqual([0, 0]);
+      const box = (await form.boundingBox())!;
+      expect(Math.abs(box.y + box.height / 2 - height / 2)).toBeLessThan(2);
+    });
 });
 
 test('alta, primer acceso y baja de una persona', async ({ page, browser }) => {
@@ -89,4 +100,16 @@ test('la unidad de superficie de la empresa cambia los planos', async ({ page })
   await expect(page.getByRole('status')).toContainText('Datos guardados');
   await page.getByRole('link', { name: 'Parcelas' }).click();
   await expect(page.getByRole('button', { name: /^Huerto de Casa.*m²/ }).first()).toBeVisible();
+});
+
+test('en el móvil los diálogos dejan margen y se puede volver', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/equipo');
+  await page.getByRole('button', { name: 'Añadir persona' }).click();
+  const box = (await page.locator('mw-member-dialog').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(15);
+  expect(390 - box.x - box.width).toBeGreaterThanOrEqual(15);
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Mi cuenta' }).click();
+  await expect(page.getByRole('heading', { name: 'Mi cuenta' })).toBeVisible();
 });

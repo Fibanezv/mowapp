@@ -20,7 +20,9 @@ export const ROLE_OPTIONS = ROLES.map((value) => ({ value, label: ROLE_LABELS[va
   selector: 'mw-member-dialog',
   imports: [Field],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'bg-surface rounded-plot block max-h-[90dvh] w-lg max-w-full overflow-auto p-6' },
+  host: {
+    class: 'bg-surface rounded-plot block max-h-[90dvh] w-lg max-w-[calc(100vw-2rem)] overflow-auto p-6',
+  },
   template: `
     @if (issued(); as r) {
       <h2 id="member-title" class="title text-lg">Contraseña temporal de {{ r.member.name }}</h2>

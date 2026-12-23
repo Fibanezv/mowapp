@@ -33,7 +33,7 @@ const FIELDS: [string, Position[]][] = [
     ],
   ],
   [
-    'Lavandín',
+    'Almendro',
     [
       [55, 45],
       [100, 56],
@@ -51,7 +51,7 @@ const FIELDS: [string, Position[]][] = [
     ],
   ],
   [
-    'Encina',
+    'Cebada',
     [
       [47, 96],
       [100, 102],
@@ -80,8 +80,12 @@ const plots = FIELDS.map(([crop, corners], i): PlotView => {
   selector: 'mw-entry-plan',
   imports: [PlotDrawing],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block overflow-hidden', style: 'background: var(--land)', 'aria-hidden': 'true' },
-  template: `<svg viewBox="2 2 96 136" preserveAspectRatio="xMidYMid slice" class="h-full w-full">
+  host: { class: 'relative block overflow-hidden', style: 'background: var(--land)', 'aria-hidden': 'true' },
+  template: `<svg
+    viewBox="2 2 96 136"
+    preserveAspectRatio="xMidYMid slice"
+    class="absolute inset-0 h-full w-full opacity-60"
+  >
     @for (s of shapes; track s.plot.id) {
       <g [mwPlot]="s" />
     }

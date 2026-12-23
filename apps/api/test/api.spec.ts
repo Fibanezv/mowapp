@@ -14,7 +14,10 @@ beforeAll(async () => {
   // Datos de ejemplo del comando de preparación.
   me = await login(app, 'propietaria@ejemplo.test', 'finca-de-ejemplo');
 });
-afterAll(() => app.close());
+afterAll(async () => {
+  await me.call('post', '/auth/logout');
+  await app.close();
+});
 
 describe('API base', () => {
   it('responde al control de salud', async () => {

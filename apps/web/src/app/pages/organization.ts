@@ -7,9 +7,11 @@ import {
   organizationInput,
   type OrganizationView,
 } from '@mowapp/shared';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Session } from '../core/session';
 import { Field, Form } from '../ui/form';
+import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
 import { Toasts } from '../ui/toasts';
 
@@ -17,10 +19,15 @@ const EMPTY = { name: '', taxId: '', address: '', phone: '', areaUnit: 'ha' };
 
 @Component({
   selector: 'mw-organization',
-  imports: [Field, State],
+  imports: [Field, Icon, RouterLink, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block max-w-2xl' },
   template: `
+    <a
+      routerLink="/cuenta"
+      class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium md:hidden"
+      ><mw-icon name="left" [size]="18" />Mi cuenta</a
+    >
     <h1 class="title mb-5 text-2xl">Empresa</h1>
     <section class="panel p-5" aria-label="Datos de la empresa">
       @if (data.status() === 'error') {

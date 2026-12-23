@@ -12,15 +12,15 @@ import { Field, Form } from '../ui/form';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'bg-surface grid min-h-dvh lg:grid-cols-2' },
   template: `
-    <div class="flex flex-col p-6 md:p-10">
-      <p class="title flex items-center gap-2.5 text-lg">
-        <img src="icon.svg" alt="" width="28" height="28" />Mowapp
-      </p>
+    <div class="grid items-center px-6 py-10">
       <form
-        class="m-auto grid w-full max-w-sm gap-5 py-10"
+        class="mx-auto grid w-full max-w-sm gap-5"
         novalidate
         (submit)="form.submit($event, { email: email(), password: password() }, enter)"
       >
+        <p class="title mb-5 flex items-center gap-2.5 text-xl">
+          <img src="icon.svg" alt="" width="36" height="36" />Mowapp
+        </p>
         <h1 class="title text-2xl">Iniciar sesión</h1>
         <mw-field
           label="Correo"

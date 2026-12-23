@@ -82,7 +82,7 @@ test('el buscador rápido lleva a una parcela con el teclado', async ({ page }) 
 });
 
 for (const path of ['/', '/parcelas', '/labores', '/equipo', '/empresa', '/cuenta', '/sistema'])
-  for (const width of [360, 768, 1100])
+  for (const width of [360, 768, 1100, 1920])
     test(`sin desbordes ni errores en ${path} a ${width} px`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
