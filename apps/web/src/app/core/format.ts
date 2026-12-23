@@ -1,0 +1,43 @@
+const number = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1, useGrouping: 'always' });
+const euro = new Intl.NumberFormat('es-ES', {
+  style: 'currency',
+  currency: 'EUR',
+  maximumFractionDigits: 0,
+  useGrouping: 'always',
+});
+const day = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const fullDay = new Intl.DateTimeFormat('es-ES', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+const weekday = new Intl.DateTimeFormat('es-ES', { weekday: 'short', timeZone: 'UTC' });
+
+export const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+export const num = (n: number) => number.format(n);
+export const eur = (cents: number) => euro.format(cents / 100);
+export const shortDate = (iso: string) => day.format(new Date(iso));
+export const longDate = (iso: string) => fullDay.format(new Date(iso));
+export const weekdayName = (iso: string) => weekday.format(new Date(iso));
+
+export const todayIso = (now = new Date()) =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+export const dayDiff = (iso: string, from = todayIso()) =>
+  Math.round((Date.parse(iso) - Date.parse(from)) / 86_400_000);
+
+export function dueLabel(iso: string | null, from = todayIso()): string {
+  if (!iso) return 'Sin fecha';
+  const days = dayDiff(iso, from);
+  if (days === 0) return 'Hoy';
+  if (days === 1) return 'Mañana';
+  if (days === -1) return 'Ayer';
+  return days < 0 ? `Hace ${-days} días` : days < 7 ? `En ${days} días` : shortDate(iso);
+}
+
+export function duration(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h && `${num(h)} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ');
+}

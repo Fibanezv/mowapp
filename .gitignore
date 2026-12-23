@@ -14,3 +14,13 @@ __pycache__/
 privado/
 CLAUDE.local.md
 .idea/
+
+# Node
+node_modules/
+dist-ts/
+apps/*/dist/
+packages/*/dist/
+.angular/
+apps/api/src/generated/
+test-results/
+playwright-report/

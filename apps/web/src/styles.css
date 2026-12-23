@@ -1,0 +1,246 @@
+@import '@fontsource-variable/archivo/wdth.css';
+@import 'gridstack/dist/gridstack.css';
+@import 'tailwindcss';
+
+/* Tokens. Los componentes nunca escriben colores a mano: usan estos nombres. */
+:root {
+  color-scheme: light;
+  --canvas: #e1e6de;
+  --surface: #fbfcfa;
+  --sunken: #eef1eb;
+  --ink: #14201b;
+  --ink-2: #4a5751;
+  --line: #c6cec5;
+  --primary: #14201b;
+  --on-primary: #fbfcfa;
+  --accent: #f2c91b;
+  --on-accent: #14201b;
+  --focus: #0b5fd0;
+  --danger: #b3261e;
+  --land: #c3ccb1;
+  --contour: #aeb99a;
+  --sun-tile: #f2c91b;
+  --on-sun: #14201b;
+  --on-sun-2: #453a08;
+  --water-tile: #07506b;
+  --on-water: #eefaff;
+  --on-water-2: #b5dcea;
+  --water-mark: #7fd6f2;
+  --c-trufa: #1b7f4b;
+  --c-cereal: #e08a00;
+  --c-lavanda: #5b4fd1;
+  --c-almendro: #d1477f;
+  --c-agua: #0090b8;
+  --c-vina: #9a2a2a;
+  --c-otro: #6b756f;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #0d1322;
+  --surface: #182136;
+  --sunken: #111a2c;
+  --ink: #eef2ee;
+  --ink-2: #a9b5c4;
+  --line: #33405a;
+  --primary: #f2c91b;
+  --on-primary: #14201b;
+  --focus: #8fc1ff;
+  --danger: #ff9a8f;
+  --land: #1d2a35;
+  --contour: #2a3a45;
+  --sun-tile: #2e2a14;
+  --on-sun: #ffe577;
+  --on-sun-2: #d9c98a;
+  --water-tile: #0a3247;
+  --c-trufa: #2b9b63;
+  --c-cereal: #be8a00;
+  --c-lavanda: #8a78f0;
+  --c-almendro: #d9607f;
+  --c-agua: #1e93d2;
+  --c-vina: #c2592a;
+  --c-otro: #7d8a94;
+}
+
+@theme inline {
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --radius-plot: 4px;
+}
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, currentColor 45%, transparent) transparent;
+  }
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 1rem;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  button:not(:disabled),
+  [role='button'] {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+/* La anchura de Archivo es la voz de la marca: titulares y cifras anchos, texto normal. */
+@utility wide {
+  font-stretch: 125%;
+  font-weight: 760;
+  letter-spacing: -0.02em;
+}
+@utility figure {
+  font-stretch: 125%;
+  font-weight: 780;
+  letter-spacing: -0.035em;
+  line-height: 0.95;
+}
+@utility narrow {
+  font-stretch: 82%;
+}
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border-radius: 4px;
+  font-weight: 640;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    transform 0.15s;
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+@utility btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+  &:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--primary) 86%, var(--surface));
+  }
+}
+@utility btn-quiet {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--line);
+  &:hover:not(:disabled) {
+    background: var(--sunken);
+  }
+}
+@utility btn-icon {
+  min-width: 2.75rem;
+  padding-inline: 0;
+}
+@utility field {
+  min-height: 2.75rem;
+  width: 100%;
+  border-radius: 4px;
+  background: var(--surface);
+  padding-inline: 0.75rem;
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink-2) 65%, var(--surface));
+  &[aria-invalid='true'] {
+    box-shadow: inset 0 0 0 2px var(--danger);
+  }
+}
+
+.cdk-overlay-container {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+.cdk-global-overlay-wrapper {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+.cdk-overlay-pane {
+  position: static;
+  pointer-events: auto;
+  max-width: calc(100vw - 2rem);
+}
+.cdk-overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: rgb(8 16 14 / 0.55);
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.cdk-overlay-backdrop-showing {
+  opacity: 1;
+}
+.cdk-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.grid-stack > .grid-stack-item > .grid-stack-item-content {
+  overflow: hidden;
+  border-radius: 4px;
+}
+.grid-stack > .grid-stack-placeholder > .placeholder-content {
+  border: 2px dashed var(--ink-2);
+  border-radius: 4px;
+  background: transparent;
+}
+
+::view-transition-old(page) {
+  animation: page-out 0.14s ease-in both;
+}
+::view-transition-new(page) {
+  animation: page-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-old(page),
+  ::view-transition-new(page) {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

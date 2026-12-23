@@ -1,0 +1,510 @@
+/**
+ * Explotación ficticia para desarrollo. Es determinista: siempre genera los mismos datos
+ * con fechas relativas a hoy. Solo se ejecuta contra la base local.
+ */
+import { databaseUrl, isProduction } from '../src/env.js';
+import { createPrisma } from '../src/common/prisma.service.js';
+
+const host = new URL(databaseUrl()).hostname;
+if (isProduction() || !['127.0.0.1', 'localhost', 'mysql'].includes(host)) {
+  throw new Error('Los datos de ejemplo solo se cargan en una base local');
+}
+
+const db = createPrisma();
+const DAY = 86_400_000;
+const today = new Date(new Date().toISOString().slice(0, 10));
+const daysAgo = (n: number) => new Date(today.getTime() - n * DAY);
+
+let seed = 20261;
+const random = () => {
+  seed = (seed * 48271) % 2147483647;
+  return seed / 2147483647;
+};
+const between = (a: number, b: number) => a + random() * (b - a);
+const pick = <T>(list: readonly T[]) => list[Math.floor(random() * list.length)] as T;
+
+/** Plano en decenas de metros; se convierte a longitud y latitud. */
+const ORIGIN = { lon: -0.822, lat: 40.152 };
+const M_LAT = 110_574;
+const M_LON = 111_320 * Math.cos((ORIGIN.lat * Math.PI) / 180);
+const toLonLat = ([x, y]: number[]) => [
+  +(ORIGIN.lon + ((x ?? 0) * 10) / M_LON).toFixed(6),
+  +(ORIGIN.lat - ((y ?? 0) * 10) / M_LAT).toFixed(6),
+];
+const areaHa = (points: number[][]) =>
+  Math.abs(
+    points.reduce((sum, [x = 0, y = 0], i) => {
+      const [nx = 0, ny = 0] = points[(i + 1) % points.length] ?? [];
+      return sum + x * ny - nx * y;
+    }, 0) / 2,
+  ) / 100;
+
+const PLOTS = [
+  {
+    name: 'Carrascal Alto',
+    crop: 'Encina micorrizada',
+    variety: 'Trufa negra',
+    since: 4300,
+    pts: [
+      [2, 5],
+      [16, 1],
+      [34, 0],
+      [37, 25],
+      [22, 29],
+      [5, 30],
+    ],
+  },
+  {
+    name: 'La Umbría',
+    crop: 'Encina micorrizada',
+    variety: 'Trufa negra',
+    since: 1500,
+    pts: [
+      [36, 0],
+      [50, 3],
+      [62, 3],
+      [59, 22],
+      [39, 25],
+    ],
+  },
+  {
+    name: 'Los Almendros',
+    crop: 'Almendro',
+    variety: 'Vairo',
+    since: 2900,
+    pts: [
+      [64, 3],
+      [82, 4],
+      [97, 9],
+      [94, 30],
+      [61, 22],
+    ],
+  },
+  {
+    name: 'El Llano',
+    crop: 'Trigo blando',
+    variety: 'Marius',
+    since: 50,
+    pts: [
+      [5, 32],
+      [22, 31],
+      [37, 27],
+      [42, 52],
+      [25, 59],
+      [3, 50],
+    ],
+  },
+  {
+    name: 'Lavandar',
+    crop: 'Lavandín',
+    variety: 'Super',
+    since: 1200,
+    pts: [
+      [39, 27],
+      [59, 24],
+      [66, 44],
+      [44, 52],
+    ],
+  },
+  {
+    name: 'Viña Vieja',
+    crop: 'Viña',
+    variety: 'Garnacha',
+    since: 9000,
+    pts: [
+      [61, 24],
+      [94, 32],
+      [90, 50],
+      [68, 44],
+    ],
+  },
+  {
+    name: 'La Hoya',
+    crop: 'Cebada',
+    variety: 'Meseta',
+    since: 45,
+    pts: [
+      [27, 60],
+      [43, 54],
+      [66, 46],
+      [72, 62],
+      [41, 67],
+    ],
+  },
+  {
+    name: 'Huerto de Casa',
+    crop: 'Hortícolas',
+    variety: null,
+    since: 200,
+    pts: [
+      [68, 46],
+      [90, 52],
+      [87, 65],
+      [74, 62],
+    ],
+  },
+];
+
+async function reset() {
+  await db.stockMovement.deleteMany();
+  await db.paymentRecord.deleteMany();
+  await db.orderLine.deleteMany();
+  await db.salesOrder.deleteMany();
+  await db.customer.deleteMany();
+  await db.inventoryItem.deleteMany();
+  await db.activity.deleteMany();
+  await db.task.deleteMany();
+  await db.planting.deleteMany();
+  await db.campaign.deleteMany();
+  await db.plot.deleteMany();
+  await db.auditEvent.deleteMany();
+  await db.loginSession.deleteMany();
+  await db.membership.deleteMany();
+  await db.user.deleteMany();
+  await db.organization.deleteMany();
+}
+
+async function main() {
+  await reset();
+  const org = await db.organization.create({ data: { name: 'Finca Los Quejigos' } });
+  const organizationId = org.id;
+  const campaign = await db.campaign.create({
+    data: { organizationId, name: 'Campaña 2026/27', startDate: daysAgo(100), endDate: daysAgo(-265) },
+  });
+
+  const plots: { id: string; planting: string; name: string }[] = [];
+  for (const p of PLOTS) {
+    const ring = [...p.pts, p.pts[0] ?? []].map(toLonLat);
+    const cx = p.pts.reduce((s, v) => s + (v[0] ?? 0), 0) / p.pts.length;
+    const cy = p.pts.reduce((s, v) => s + (v[1] ?? 0), 0) / p.pts.length;
+    const [lon = 0, lat = 0] = toLonLat([cx, cy]);
+    const plot = await db.plot.create({
+      data: {
+        organizationId,
+        name: p.name,
+        locationName: 'Paraje de ejemplo',
+        areaHa: areaHa(p.pts).toFixed(4),
+        centroidLat: lat,
+        centroidLon: lon,
+        polygon: { type: 'Polygon', coordinates: [ring] },
+        plantings: {
+          create: {
+            organizationId,
+            campaignId: campaign.id,
+            cropName: p.crop,
+            variety: p.variety,
+            plantedAt: daysAgo(p.since),
+          },
+        },
+      },
+      include: { plantings: true },
+    });
+    plots.push({ id: plot.id, name: p.name, planting: plot.plantings[0]?.id ?? '' });
+  }
+  const at = (name: string) => plots.find((p) => p.name === name) ?? (plots[0] as (typeof plots)[number]);
+
+  type Act = {
+    plot: string;
+    kind: string;
+    day: number;
+    minutes?: number;
+    liters?: number;
+    qty?: number;
+    unit?: string;
+    notes: string;
+  };
+  const acts: Act[] = [];
+  const monthOf = (day: number) => daysAgo(day).getUTCMonth() + 1;
+  for (let day = 1; day < 362; day++) {
+    const m = monthOf(day);
+    const chance = (p: number) => random() < p;
+    if (m >= 5 && m <= 9) {
+      if (chance(0.3))
+        acts.push({
+          plot: pick(['Carrascal Alto', 'La Umbría']),
+          kind: 'riego',
+          day,
+          minutes: 60,
+          liters: Math.round(between(9, 24)) * 1000,
+          notes: 'Riego por microaspersión',
+        });
+      if (chance(0.35))
+        acts.push({
+          plot: 'Huerto de Casa',
+          kind: 'riego',
+          day,
+          minutes: 30,
+          liters: Math.round(between(2, 5)) * 1000,
+          notes: 'Goteo',
+        });
+      if (chance(0.1))
+        acts.push({
+          plot: 'Los Almendros',
+          kind: 'riego',
+          day,
+          minutes: 45,
+          liters: Math.round(between(8, 15)) * 1000,
+          notes: 'Riego de apoyo',
+        });
+    }
+    if ((m === 12 || m <= 3) && chance(0.42))
+      acts.push({
+        plot: pick(['Carrascal Alto', 'Carrascal Alto', 'La Umbría']),
+        kind: 'cosecha',
+        day,
+        minutes: Math.round(between(90, 220)),
+        qty: +between(0.4, 2.6).toFixed(2),
+        unit: 'kg',
+        notes: 'Búsqueda con perro',
+      });
+    if (m === 7 && chance(0.12))
+      acts.push({
+        plot: pick(['El Llano', 'La Hoya']),
+        kind: 'cosecha',
+        day,
+        minutes: 300,
+        qty: Math.round(between(4000, 9000)),
+        unit: 'kg',
+        notes: 'Siega',
+      });
+    if (m === 9 && chance(0.12))
+      acts.push({
+        plot: 'Viña Vieja',
+        kind: 'cosecha',
+        day,
+        minutes: 420,
+        qty: Math.round(between(700, 1500)),
+        unit: 'kg',
+        notes: 'Vendimia',
+      });
+    if (m >= 6 && m <= 9 && chance(0.15))
+      acts.push({
+        plot: 'Huerto de Casa',
+        kind: 'cosecha',
+        day,
+        minutes: 60,
+        qty: Math.round(between(8, 35)),
+        unit: 'kg',
+        notes: 'Recolección semanal',
+      });
+    if (chance(0.17))
+      acts.push({
+        plot: pick(PLOTS).name,
+        kind: 'labor',
+        day,
+        minutes: Math.round(between(2, 14)) * 30,
+        notes: pick([
+          'Desbroce entre líneas',
+          'Poda de formación',
+          'Revisión de vallado',
+          'Pase de cultivador',
+          'Escarda manual',
+        ]),
+      });
+    if ((m === 3 || m === 4 || m === 10) && chance(0.15))
+      acts.push({
+        plot: pick(['El Llano', 'La Hoya', 'Los Almendros']),
+        kind: 'insumo',
+        day,
+        minutes: 90,
+        qty: Math.round(between(10, 40)) * 10,
+        unit: 'kg',
+        notes: 'Abonado de fondo',
+      });
+    if (chance(0.03))
+      acts.push({
+        plot: pick(PLOTS).name,
+        kind: 'incidencia',
+        day,
+        notes: pick(['Daños de jabalí en el vallado', 'Fuga en un ramal de riego', 'Pedrisco leve']),
+      });
+  }
+  // Las cosechas recientes de trufa que alimentan los lotes siempre existen.
+  const lots = [
+    {
+      code: 'TR-2601',
+      plot: 'Carrascal Alto',
+      day: 19,
+      qty: 6.4,
+      sales: [
+        ['Restaurante La Era', 2.5, 15],
+        ['Mercado Central', 1.8, 12],
+        ['Trufas del Norte', 1.2, 8],
+      ],
+    },
+    { code: 'TR-2602', plot: 'La Umbría', day: 11, qty: 3.2, sales: [['Trufas del Norte', 2, 6]] },
+    { code: 'TR-2603', plot: 'Carrascal Alto', day: 4, qty: 4.8, sales: [['Restaurante La Era', 1.5, 2]] },
+  ] as const;
+
+  await db.activity.createMany({
+    data: acts.map((a) => ({
+      organizationId,
+      plotId: at(a.plot).id,
+      plantingId: at(a.plot).planting,
+      kind: a.kind,
+      performedAt: daysAgo(a.day),
+      durationMinutes: a.minutes ?? null,
+      waterLiters: a.liters ?? null,
+      quantity: a.qty ?? null,
+      quantityUnit: a.unit ?? null,
+      notes: a.notes,
+    })),
+  });
+
+  const tasks: [string, string | null, number, string, string][] = [
+    ['Buscar trufa con Lola', 'Carrascal Alto', 0, 'high', 'in_progress'],
+    ['Reparar vallado norte', 'La Umbría', -2, 'high', 'pending'],
+    ['Podar las primeras veinte cepas', 'Viña Vieja', 0, 'normal', 'pending'],
+    ['Pedir analítica de suelo', 'La Hoya', 1, 'normal', 'pending'],
+    ['Llevar pedido a Restaurante La Era', null, 2, 'normal', 'pending'],
+    ['Revisar goteros antes de la helada', 'Huerto de Casa', 3, 'low', 'pending'],
+    ['Tratamiento de invierno', 'Los Almendros', 6, 'normal', 'pending'],
+    ['Limpiar destilador', 'Lavandar', 9, 'low', 'pending'],
+    ['Afilar tijeras y serruchos', null, -1, 'low', 'done'],
+  ];
+  await db.task.createMany({
+    data: tasks.map(([title, plot, inDays, priority, status]) => ({
+      organizationId,
+      title,
+      plotId: plot ? at(plot).id : null,
+      dueAt: daysAgo(-inDays),
+      priority,
+      status,
+    })),
+  });
+
+  const stock: [string, string, number, number][] = [
+    ['Gasóleo agrícola', 'l', 640, 200],
+    ['Abono orgánico', 'kg', 380, 500],
+    ['Cobre 50 %', 'kg', 18, 10],
+    ['Trigo a granel', 't', 14.2, 0],
+    ['Aceite de lavandín', 'l', 22, 5],
+  ];
+  for (const [name, unit, quantity, minQuantity] of stock)
+    await db.inventoryItem.create({
+      data: {
+        organizationId,
+        name,
+        unit,
+        quantity,
+        minQuantity,
+        movements: { create: { organizationId, delta: quantity, reason: 'Existencias iniciales' } },
+      },
+    });
+
+  const customers = new Map<string, string>();
+  for (const name of ['Restaurante La Era', 'Mercado Central', 'Trufas del Norte', 'Cooperativa San Isidro'])
+    customers.set(name, (await db.customer.create({ data: { organizationId, name } })).id);
+
+  const truffle = await db.inventoryItem.create({
+    data: {
+      organizationId,
+      name: 'Trufa negra',
+      cropName: 'Encina micorrizada',
+      unit: 'kg',
+      trackLots: true,
+      minQuantity: 1,
+    },
+  });
+  let balance = 0;
+  for (const lot of lots) {
+    const harvest = await db.activity.create({
+      data: {
+        organizationId,
+        plotId: at(lot.plot).id,
+        plantingId: at(lot.plot).planting,
+        kind: 'cosecha',
+        performedAt: daysAgo(lot.day),
+        durationMinutes: 240,
+        quantity: lot.qty,
+        quantityUnit: 'kg',
+        notes: `Lote ${lot.code}`,
+      },
+    });
+    await db.stockMovement.create({
+      data: {
+        organizationId,
+        itemId: truffle.id,
+        delta: lot.qty,
+        reason: 'Entrada de cosecha',
+        lotCode: lot.code,
+        sourceActivityId: harvest.id,
+        createdAt: daysAgo(lot.day),
+      },
+    });
+    balance += lot.qty;
+    for (const [customer, quantity, day] of lot.sales) {
+      const totalCents = Math.round(quantity * 62_000);
+      const order = await db.salesOrder.create({
+        data: {
+          organizationId,
+          customerId: customers.get(customer) as string,
+          totalCents,
+          createdAt: daysAgo(day),
+          paidCents: day > 7 ? totalCents : 0,
+          status: day > 7 ? 'paid' : 'open',
+          lines: {
+            create: {
+              description: 'Trufa negra extra',
+              quantity,
+              unitPriceCents: 62_000,
+              inventoryItemId: truffle.id,
+              lotCode: lot.code,
+              unit: 'kg',
+            },
+          },
+        },
+        include: { lines: true },
+      });
+      await db.stockMovement.create({
+        data: {
+          organizationId,
+          itemId: truffle.id,
+          delta: -quantity,
+          reason: 'Pedido',
+          lotCode: lot.code,
+          orderLineId: order.lines[0]?.id ?? null,
+          createdAt: daysAgo(day),
+        },
+      });
+      balance -= quantity;
+    }
+  }
+  await db.inventoryItem.update({ where: { id: truffle.id }, data: { quantity: balance.toFixed(3) } });
+
+  // Ventas anteriores, sin vínculo con almacén.
+  for (let day = 30; day < 350; day += Math.round(between(9, 24))) {
+    const m = monthOf(day);
+    const winter = m === 12 || m <= 3;
+    const totalCents = Math.round(
+      winter
+        ? between(60_000, 210_000)
+        : m === 7 || m === 9
+          ? between(90_000, 160_000)
+          : between(8_000, 42_000),
+    );
+    const paid = day > 45 || random() > 0.5;
+    await db.salesOrder.create({
+      data: {
+        organizationId,
+        customerId: pick([...customers.values()]),
+        totalCents,
+        paidCents: paid ? totalCents : Math.round(totalCents / 2),
+        status: paid ? 'paid' : 'partial',
+        createdAt: daysAgo(day),
+        lines: {
+          create: {
+            description: winter ? 'Trufa negra' : 'Producto de temporada',
+            quantity: 1,
+            unitPriceCents: totalCents,
+          },
+        },
+      },
+    });
+  }
+  console.log(
+    `Datos de ejemplo: ${plots.length} parcelas, ${acts.length + lots.length} labores, ${tasks.length} tareas`,
+  );
+}
+
+await main().finally(() => db.$disconnect());

@@ -1,0 +1,50 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+
+/** Trazos de 24 × 24 con el mismo grosor y remate. */
+const ICONS = {
+  panel: 'M3 4l9-1v10l-9 2zM15 3l6 1v7l-6-1zM15 13l6 1v6l-6 1zM3 18l9-2v5l-9-1z',
+  plots: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',
+  work: 'M12 21v-9M12 12c0-4 3-7 8-7 0 5-3 7-8 7zM12 15c0-3-2-6-7-6 0 4 2 6 7 6z',
+  system: 'M4 4h7v7H4zM17.5 4a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM4 20l3.5-7 3.5 7zM14 14h6v6h-6z',
+  search: 'M11 4a7 7 0 110 14 7 7 0 010-14zM16 16l5 5',
+  sun: 'M12 8a4 4 0 110 8 4 4 0 010-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',
+  moon: 'M20 14A8 8 0 1110 4a7 7 0 0010 10z',
+  check: 'M4 12.5l5 5L20 6.5',
+  close: 'M5 5l14 14M19 5L5 19',
+  plus: 'M12 5v14M5 12h14',
+  edit: 'M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4',
+  grip: 'M8 5v.01M16 5v.01M8 12v.01M16 12v.01M8 19v.01M16 19v.01',
+  table: 'M3 5h18v14H3zM3 10h18M9 10v9',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  alert: 'M12 3l10 18H2zM12 10v4M12 17.5v.01',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
+  up: 'M5 15l7-7 7 7',
+  down: 'M5 9l7 7 7-7',
+  wind: 'M3 9h11a3 3 0 10-3-3M3 14h15a3 3 0 11-3 3M3 19h7',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+} as const;
+export type IconName = keyof typeof ICONS;
+
+@Component({
+  selector: 'mw-icon',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'inline-flex shrink-0', 'aria-hidden': 'true' },
+  template: `<svg
+    [attr.width]="size()"
+    [attr.height]="size()"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path [attr.d]="path()" />
+  </svg>`,
+})
+export class Icon {
+  readonly name = input.required<IconName>();
+  readonly size = input(20);
+  protected readonly path = computed(() => ICONS[this.name()]);
+}

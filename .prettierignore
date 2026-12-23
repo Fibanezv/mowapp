@@ -1,0 +1,14 @@
+dist
+node_modules
+.angular
+generated
+migrations
+package-lock.json
+/app
+/web
+/tests
+/scripts
+/privado
+/.venv
+/.pytest_cache
+*.md

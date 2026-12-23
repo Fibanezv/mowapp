@@ -1,0 +1,38 @@
+{
+  "name": "mowapp",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
+  "scripts": {
+    "setup": "npm run db:up && npm run build -w @mowapp/shared && npm run db:generate && npm run db:deploy && npm run db:seed",
+    "dev": "concurrently -k -n shared,api,web -c green,blue,yellow \"npm run dev -w @mowapp/shared\" \"npm run dev -w @mowapp/api\" \"npm run dev -w @mowapp/web\"",
+    "build": "npm run build -w @mowapp/shared && concurrently -g \"npm run build -w @mowapp/api\" \"npm run build -w @mowapp/web\"",
+    "test": "npm run build -w @mowapp/shared && concurrently -g -n shared,api,web \"npm run test -w @mowapp/shared\" \"npm run test -w @mowapp/api\" \"npm run test -w @mowapp/web\"",
+    "e2e": "npm run e2e -w @mowapp/web",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose stop",
+    "db:generate": "npm run db:generate -w @mowapp/api",
+    "db:deploy": "npm run db:deploy -w @mowapp/api",
+    "db:seed": "npm run db:seed -w @mowapp/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "angular-eslint": "^22.9.0",
+    "concurrently": "^9.0.0",
+    "eslint": "^10.17.0",
+    "node": "24.24.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,49 +1,56 @@
 # Mowapp
 
-Gestión agrícola para explotaciones pequeñas y medianas: parcelas, cultivos, labores, almacén y ventas en un mismo sitio, con seguimiento desde la parcela hasta el cliente.
+Aplicación web para gestionar una explotación agrícola: qué hay en el campo, qué se ha hecho, qué queda por hacer, qué hay en el almacén y qué se ha vendido. Permite seguir cada producto desde la parcela hasta el cliente.
 
-> **En transición.** El código actual es un piloto en Python. Se va a reescribir en **Angular + Tailwind** con backend en **TypeScript**, siguiendo el [roadmap](docs/ROADMAP.md).
+Está pensada para explotaciones pequeñas y medianas, con cualquier cultivo, y se usa desde el ordenador o el móvil.
 
-## Documentación
+## Qué incluye
 
-| Documento | Contenido |
+- **Panel:** widgets que se mueven y cambian de tamaño, con mapa de parcelas, tiempo, tareas, agua, almacén y ventas.
+- **Campo:** fincas, parcelas dibujadas sobre el mapa, cultivos y campañas.
+- **Trabajo:** agenda de tareas y registro de labores, riegos, tratamientos, incidencias y cosechas.
+- **Almacén:** existencias, movimientos, avisos de mínimo y lotes con su origen.
+- **Ventas:** clientes, pedidos, entregas y cobros.
+- **Informes:** producción, horas, agua, costes y margen por cultivo.
+- **Equipo:** usuarios con permisos según su función: propietario, gestión, campo, ventas o consulta.
+
+## Tecnología
+
+| Parte | Herramientas |
 |---|---|
-| [FICHA](docs/FICHA.md) | Objetivo, usuarios, principios y alcance |
-| [ANALISIS-FUNCIONAL](docs/ANALISIS-FUNCIONAL.md) | Qué hay, qué falta y reglas de negocio |
-| [ARQUITECTURA-OBJETIVO](docs/ARQUITECTURA-OBJETIVO.md) | Stack y diseño de la versión nueva |
-| [ROADMAP](docs/ROADMAP.md) | Fases y tareas |
-| [ESTADO](docs/ESTADO.md) | Situación actual y comprobaciones |
-| [ARQUITECTURA-IMPLEMENTADA](docs/ARQUITECTURA-IMPLEMENTADA.md) · [SEGURIDAD](docs/SEGURIDAD.md) · [DESPLIEGUE](docs/DESPLIEGUE.md) | Versión actual en Python |
-| [historico/](docs/historico/) | Propuestas y revisiones anteriores |
+| Interfaz | Angular, Tailwind CSS |
+| API | NestJS, TypeScript |
+| Base de datos | MySQL, Prisma |
+| Pruebas | Vitest, Playwright |
 
-## Versión actual en local (Windows PowerShell)
+## Arrancar en local
 
-Requiere Python 3.12.
+Necesitas Node con npm y Docker Desktop abierto.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:PUBLIC_BASE_URL = 'http://127.0.0.1:8000'
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+npm install
+npm run setup
+npm run dev
 ```
 
-Abre `http://127.0.0.1:8000`. El primer registro crea la empresa y su propietario; los datos se guardan en `data/mowapp.db`.
+La aplicación se abre en `http://localhost:4200` y la documentación de la API en `http://localhost:3000/api/docs`.
 
-Pruebas:
+`npm run setup` prepara la base de datos local y **sustituye su contenido** por una finca de ejemplo.
 
-```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-```
+## Comandos
 
-## Estructura actual
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Arranca la aplicación y la API |
+| `npm run build` | Compila el proyecto |
+| `npm test` | Pruebas de la lógica y la API |
+| `npm run e2e` | Pruebas en el navegador |
+| `npm run lint` | Revisa el código y el formato |
+
+## Carpetas
 
 ```text
-app/        API FastAPI y modelos
-web/        Interfaz en JavaScript y MapLibre
-tests/      Pruebas de la API
-scripts/    Generación del paquete de despliegue
-dist/       Paquete de despliegue
-docs/       Documentación
+apps/web/          Interfaz
+apps/api/          API y base de datos
+packages/shared/   Tipos y validaciones comunes
 ```
-
-`.env.example` es una plantilla; la aplicación no lo carga sola. Los datos del servidor y las credenciales no se guardan en el repositorio.

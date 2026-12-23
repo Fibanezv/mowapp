@@ -1,0 +1,158 @@
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  Injectable,
+  signal,
+  untracked,
+} from '@angular/core';
+import { Router } from '@angular/router';
+import { Farm } from '../core/farm';
+import { ThemeService } from '../core/theme';
+import { CropSwatch } from '../ui/crop';
+import { Icon, type IconName } from '../ui/icon';
+
+interface Command {
+  label: string;
+  hint: string;
+  icon?: IconName;
+  crop?: string | null;
+  run: () => unknown;
+}
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+@Component({
+  selector: 'mw-palette',
+  imports: [Icon, CropSwatch],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'bg-surface rounded-plot block w-xl max-w-full overflow-hidden' },
+  template: `
+    <div class="border-line flex items-center gap-3 border-b-2 px-4">
+      <mw-icon name="search" />
+      <input
+        class="h-16 w-full bg-transparent text-lg outline-none"
+        placeholder="Ir a una parcela, página o acción"
+        aria-label="Buscar"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="palette-list"
+        [attr.aria-activedescendant]="results().length ? 'cmd-' + active() : null"
+        [value]="query()"
+        (input)="search($event)"
+        (keydown)="key($event)"
+      />
+    </div>
+    <ul id="palette-list" role="listbox" aria-label="Resultados" class="max-h-[50vh] overflow-auto p-2">
+      @for (c of results(); track c.label; let i = $index) {
+        <!-- El teclado se gestiona desde el campo de búsqueda. -->
+        <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+        <li
+          role="option"
+          class="rounded-plot flex min-h-12 cursor-pointer items-center gap-3 px-3"
+          [id]="'cmd-' + i"
+          [class.bg-accent]="i === active()"
+          [class.text-on-accent]="i === active()"
+          [attr.aria-selected]="i === active()"
+          (pointermove)="active.set(i)"
+          (click)="run(c)"
+        >
+          @if (c.icon) {
+            <mw-icon [name]="c.icon" />
+          } @else {
+            <mw-crop-swatch class="size-5" [crop]="c.crop ?? null" />
+          }
+          <span class="font-semibold">{{ c.label }}</span>
+          <span class="ml-auto text-sm opacity-75">{{ c.hint }}</span>
+        </li>
+      } @empty {
+        <li class="text-ink-2 p-4">
+          {{ farm.board.isLoading() ? 'Cargando parcelas…' : 'No hay nada con ese nombre.' }}
+        </li>
+      }
+    </ul>
+  `,
+})
+export class Palette {
+  private readonly ref = inject(DialogRef);
+  private readonly router = inject(Router);
+  protected readonly farm = inject(Farm);
+  private readonly theme = inject(ThemeService);
+  protected readonly query = signal('');
+  protected readonly active = signal(0);
+  /** Intro pulsado antes de que lleguen las parcelas: se ejecuta en cuanto haya resultado. */
+  private readonly waiting = signal(false);
+
+  private readonly commands = computed<Command[]>(() => [
+    { label: 'Panel', hint: 'Página', icon: 'panel', run: () => this.router.navigate(['/']) },
+    { label: 'Parcelas', hint: 'Página', icon: 'plots', run: () => this.router.navigate(['/parcelas']) },
+    { label: 'Labores', hint: 'Página', icon: 'work', run: () => this.router.navigate(['/labores']) },
+    ...this.farm.plots().map((p) => ({
+      label: p.name,
+      hint: p.crop ?? 'Sin cultivo',
+      crop: p.crop,
+      run: () => {
+        this.farm.plotId.set(p.id);
+        return this.router.navigate(['/parcelas']);
+      },
+    })),
+    {
+      label: this.theme.theme() === 'dark' ? 'Cambiar a modo día' : 'Cambiar a modo noche',
+      hint: 'Acción',
+      icon: this.theme.theme() === 'dark' ? 'sun' : 'moon',
+      run: () => this.theme.toggle(),
+    },
+    {
+      label: 'Sistema visual',
+      hint: 'Página',
+      icon: 'system',
+      run: () => this.router.navigate(['/sistema']),
+    },
+  ]);
+  protected readonly results = computed(() => {
+    const words = plain(this.query()).split(/\s+/).filter(Boolean);
+    return this.commands().filter((c) => words.every((w) => plain(`${c.label} ${c.hint}`).includes(w)));
+  });
+
+  constructor() {
+    effect(() => {
+      const first = this.results()[0];
+      if (this.waiting() && first) untracked(() => this.run(first));
+    });
+  }
+
+  protected search(e: Event) {
+    this.waiting.set(false);
+    this.query.set((e.target as HTMLInputElement).value);
+    this.active.set(0);
+  }
+  protected key(e: KeyboardEvent) {
+    const n = this.results().length;
+    if (!n) {
+      if (e.key === 'Enter' && this.farm.board.isLoading()) this.waiting.set(true);
+      return;
+    }
+    if (e.key === 'ArrowDown') this.active.update((i) => (i + 1) % n);
+    else if (e.key === 'ArrowUp') this.active.update((i) => (i - 1 + n) % n);
+    else if (e.key === 'Enter') this.run(this.results()[this.active()]!);
+    else return;
+    e.preventDefault();
+    document.getElementById(`cmd-${this.active()}`)?.scrollIntoView({ block: 'nearest' });
+  }
+  protected run(c: Command) {
+    this.ref.close();
+    c.run();
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class PaletteLauncher {
+  private readonly dialog = inject(Dialog);
+  open() {
+    if (this.dialog.openDialogs.length) return;
+    this.dialog.open(Palette, { ariaLabel: 'Buscar en Mowapp', autoFocus: 'input' });
+  }
+}
