@@ -90,6 +90,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/harvests').then((m) => m.HarvestsPage),
       },
       {
+        path: 'labores/resumen',
+        title: 'Resumen de labores · Mowapp',
+        loadComponent: () => import('./pages/work-summary').then((m) => m.WorkSummaryPage),
+      },
+      {
         path: 'almacen',
         title: 'Almacén · Mowapp',
         loadComponent: () => import('./pages/stock').then((m) => m.StockPage),
@@ -122,6 +127,11 @@ export const routes: Routes = [
             path: '',
             title: 'Ventas · Mowapp',
             loadComponent: () => import('./pages/orders').then((m) => m.OrdersPage),
+          },
+          {
+            path: 'resumen',
+            title: 'Resumen de ventas · Mowapp',
+            loadComponent: () => import('./pages/sales-summary').then((m) => m.SalesSummaryPage),
           },
           {
             path: 'pedidos/:id',

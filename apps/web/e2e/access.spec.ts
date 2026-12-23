@@ -23,7 +23,8 @@ test.describe('sin sesión', () => {
 
   test('quien solo consulta no ve ventas ni equipo, ni completa tareas', async ({ page }) => {
     await signIn(page, 'consulta');
-    await expect(page.getByRole('heading', { name: 'Tareas' })).toBeVisible();
+    await expect(page.locator('mw-task-calendar')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Añadir tarea' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Ventas' })).toHaveCount(0);
     await expect(page.getByText('Pendiente de cobro')).toHaveCount(0);
     await expect(page.getByRole('checkbox').first()).toBeDisabled();
@@ -77,7 +78,7 @@ test('alta, primer acceso y baja de una persona', async ({ page, browser }) => {
   await other.getByLabel('Contraseña temporal', { exact: true }).fill(temporary);
   await other.getByLabel('Contraseña nueva', { exact: true }).fill('una contraseña mía');
   await other.getByRole('button', { name: 'Cambiar contraseña' }).click();
-  await expect(other.getByRole('heading', { name: 'Todas las fincas' })).toBeVisible();
+  await expect(other.getByRole('heading', { name: 'Panel' })).toBeVisible();
 
   await row.getByRole('button', { name: 'Dar de baja' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Dar de baja' }).click();

@@ -32,11 +32,11 @@ describe('plano de parcelas', () => {
 describe('series', () => {
   it('suma por mes y descarta lo que queda fuera', () => {
     const rows = [
-      { date: '2026-12-01', n: 2 },
-      { date: '2026-12-23', n: 3 },
-      { date: '2026-01-10', n: 1 },
-      { date: '2025-12-31', n: 9 },
-      { date: '2027-01-01', n: 9 },
+      { month: '2026-12', n: 2 },
+      { month: '2026-12', n: 3 },
+      { month: '2026-01', n: 1 },
+      { month: '2025-12', n: 9 },
+      { month: '2027-01', n: 9 },
     ];
     const months = monthly(rows, lastYear('2026-12-23'), (r) => r.n);
     expect(months).toHaveLength(12);
@@ -44,11 +44,10 @@ describe('series', () => {
     expect(months[11]).toEqual({ key: '2026-12', label: 'dic', value: 5 });
     expect(months.reduce((s, m) => s + m.value, 0)).toBe(6);
   });
-  it('dibuja los meses de una campaña, aunque cambie de año o empiece a mitad de mes', () => {
+  it('dibuja todos los meses de una campaña, aunque cambie de año o empiece a mitad de mes', () => {
     const rows = [
-      { date: '2025-11-14', n: 9 },
-      { date: '2025-11-15', n: 1 },
-      { date: '2026-02-01', n: 2 },
+      { month: '2025-11', n: 1 },
+      { month: '2026-02', n: 2 },
     ];
     const months = monthly(rows, { from: '2025-11-15', to: '2026-02-10' }, (r) => r.n);
     expect(months.map((m) => [m.key, m.value])).toEqual([

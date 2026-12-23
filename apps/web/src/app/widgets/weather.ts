@@ -1,107 +1,117 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Farm } from '../core/farm';
+import { httpResource } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import type { Weather } from '@mowapp/shared';
 import { num, weekdayName } from '../core/format';
-import { Icon } from '../ui/icon';
-import { State } from '../ui/state';
-import { Tile } from '../ui/tile';
+import type { Site } from '../core/sites';
+import { Icon, type IconName } from '../ui/icon';
+import { SKY_LABELS, SkyIcon } from '../ui/sky-icon';
 
 /** Racha del día, en km/h, a partir de la que conviene no tratar ni trabajar en altura. */
 const STRONG_WIND = 50;
+const DAYS = 4;
 
+/** El tiempo de una finca, en la primera de sus parcelas que esté dibujada. En su tarjeta, los días van debajo. */
 @Component({
   selector: 'mw-weather',
-  imports: [Icon, Tile, State],
+  imports: [Icon, SkyIcon],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'rounded-plot flex flex-col justify-center px-3 py-2' },
   template: `
-    <mw-tile title="Tiempo" [note]="farm.weatherPlace()">
-      @if (farm.weather(); as w) {
-        <div class="mb-3 flex items-end gap-4">
-          <p class="figure text-4xl">{{ round(w.temperature) }} °C</p>
-          <p class="text-ink-2 text-sm">
-            Viento {{ round(w.windKmh) }} km/h<br />Sol de {{ w.sunrise.slice(11) }} a
-            {{ w.sunset.slice(11) }}
-          </p>
+    <h3 class="sr-only">Tiempo</h3>
+    @if (weather(); as w) {
+      <div
+        class="flex items-center justify-between gap-4 @2xl/farm:flex-col @2xl/farm:items-stretch @2xl/farm:gap-1.5"
+      >
+        <div class="flex shrink-0 items-center gap-2.5">
+          <mw-sky [sky]="w.sky" [night]="!w.isDay" [size]="44" />
+          <div>
+            <p class="figure text-2xl whitespace-nowrap">
+              <span class="sr-only">{{ labels[w.sky] }}, </span>{{ round(w.temperature) }} °C
+            </p>
+            <p class="text-ink-2 mt-0.5 text-xs whitespace-nowrap">Viento {{ round(w.windKmh) }} km/h</p>
+          </div>
         </div>
-        <table class="w-full text-sm tabular-nums">
-          <thead class="text-ink-2 text-left">
-            <tr>
-              <th scope="col" class="py-1 font-normal">Día</th>
-              <th scope="col" class="py-1 pl-2 text-right font-normal">Lluvia</th>
-              <th scope="col" class="py-1 pl-2 text-right font-normal">Mín.</th>
-              <th scope="col" class="py-1 pl-2 text-right font-normal">Máx.</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (d of days(); track d.date) {
-              <tr class="border-line border-t">
-                <th scope="row" class="py-1.5 text-left font-medium first-letter:uppercase">
-                  {{ d.name }}
-                  @if (d.min <= 0) {
-                    <span class="text-warning flex items-center gap-1 font-semibold whitespace-nowrap"
-                      ><mw-icon name="frost" [size]="16" />Helada</span
-                    >
-                  }
-                  @if (d.windMax >= STRONG_WIND) {
-                    <span class="text-warning flex items-center gap-1 font-semibold whitespace-nowrap"
-                      ><mw-icon name="wind" [size]="16" />Viento {{ round(d.windMax) }} km/h</span
-                    >
-                  }
-                </th>
-                <td class="py-1.5 pl-2 text-right align-top whitespace-nowrap">
-                  <span class="inline-flex items-center gap-1">
-                    @if (d.rainMm >= 1) {
-                      <mw-icon class="text-[var(--water)]" name="rain" [size]="16" />
-                    }
-                    {{ d.rainMm ? num(d.rainMm) + ' mm' : 'No' }}</span
-                  >
-                </td>
-                <td
-                  class="py-1.5 pl-2 text-right align-top"
-                  [class]="d.min <= 0 ? 'text-warning font-semibold' : ''"
+        <!-- Los días que no caben en una fila quedan ocultos a la vista. -->
+        <ol
+          class="flex h-16.5 min-w-0 flex-1 flex-wrap justify-end gap-x-3 gap-y-4 overflow-hidden @2xl/farm:flex-none @2xl/farm:justify-between @2xl/farm:gap-x-1"
+        >
+          @for (d of days(); track d.date) {
+            <li class="text-center">
+              <span class="sr-only">{{ d.label }}</span>
+              <span class="flex flex-col items-center" aria-hidden="true" [title]="d.label">
+                <span class="text-ink-2 text-xs first-letter:uppercase">{{ d.name }}</span>
+                <mw-sky class="my-0.5" [sky]="d.sky" [size]="26" />
+                <span class="flex gap-1 text-xs tabular-nums"
+                  ><b class="font-semibold">{{ round(d.max) }}°</b>
+                  <span [class]="d.min <= 0 ? 'text-warning font-semibold' : 'text-ink-2'"
+                    >{{ round(d.min) }}°</span
+                  ></span
                 >
-                  {{ round(d.min) }}°
-                </td>
-                <td class="py-1.5 pl-2 text-right align-top">{{ round(d.max) }}°</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-        <p class="text-ink-2 mt-auto pt-3 text-xs">
-          @if (w.stale) {
-            <b>Sin conexión: última previsión guardada.</b>
+              </span>
+            </li>
           }
-          Datos de
-          <a class="underline" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
+        </ol>
+      </div>
+      @for (a of alerts(); track a.text) {
+        <p class="text-warning mt-1.5 flex items-center gap-1.5 text-xs font-semibold">
+          <mw-icon [name]="a.icon" [size]="14" />{{ a.text }}
         </p>
-      } @else if (!farm.weatherPlot()) {
-        <mw-state
-          title="Sin ubicación"
-          text="La previsión aparece cuando la parcela está dibujada en el mapa."
-        />
-      } @else if (farm.weatherFailed()) {
-        <mw-state
-          kind="error"
-          title="Sin previsión"
-          text="El servicio del tiempo no responde."
-          action="Reintentar"
-          (act)="farm.retryWeather()"
-        />
-      } @else {
-        <mw-state kind="loading" />
       }
-    </mw-tile>
+      @if (w.stale) {
+        <p class="mt-1.5 text-xs font-semibold">Sin conexión: última previsión guardada.</p>
+      }
+    } @else if (!plot()) {
+      <p class="text-ink-2 text-sm">La previsión aparece al dibujar una parcela en el mapa.</p>
+    } @else if (resource.status() === 'error') {
+      <div class="flex min-h-15 items-center gap-3">
+        <p class="text-ink-2 text-sm">El servicio del tiempo no responde.</p>
+        <button class="btn btn-quiet" (click)="resource.reload()">Reintentar</button>
+      </div>
+    } @else {
+      <p class="text-ink-2 flex min-h-15 items-center text-sm" role="status">Cargando el tiempo…</p>
+    }
   `,
 })
 export class WeatherWidget {
-  protected readonly farm = inject(Farm);
-  protected readonly num = num;
-  protected readonly STRONG_WIND = STRONG_WIND;
+  readonly site = input.required<Site>();
+  protected readonly labels = SKY_LABELS;
   /** Evita mostrar «-0». */
   protected readonly round = (n: number) => Math.round(n) + 0;
+  protected readonly plot = computed(() => this.site().plots.find((p) => p.center)?.id);
+  protected readonly resource = httpResource<Weather>(() => {
+    const id = this.plot();
+    return id ? `/api/v1/weather/${id}` : undefined;
+  });
+  protected readonly weather = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
   protected readonly days = computed(() =>
-    (this.farm.weather()?.days ?? []).map((d, i) => ({
-      ...d,
-      name: i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : weekdayName(d.date),
-    })),
+    (this.weather()?.days ?? []).slice(0, DAYS).map((d, i) => {
+      const name = i ? weekdayName(d.date) : 'Hoy';
+      const rain = d.rainMm ? `, ${num(d.rainMm)} mm de lluvia` : '';
+      return {
+        ...d,
+        name,
+        label: `${name}: ${SKY_LABELS[d.sky].toLowerCase()}, entre ${this.round(d.min)} y ${this.round(d.max)} grados${rain}`,
+      };
+    }),
   );
+  /** Lo que obliga a cambiar planes. */
+  protected readonly alerts = computed(() => {
+    const names = (days: { name: string }[]) => days.map((d) => d.name.toLowerCase()).join(', ');
+    const frost = this.days().filter((d) => d.min <= 0);
+    const wind = this.days().filter((d) => d.windMax >= STRONG_WIND);
+    const list: { icon: IconName; text: string }[] = [];
+    if (frost.length) list.push({ icon: 'frost', text: `Helada: ${names(frost)}` });
+    if (wind.length) list.push({ icon: 'wind', text: `Viento fuerte: ${names(wind)}` });
+    return list;
+  });
 }
+
+/** Open-Meteo pide que se le cite donde se usen sus datos. */
+@Component({
+  selector: 'mw-weather-source',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'text-ink-2 block text-xs' },
+  template: `Datos del tiempo de
+    <a class="underline" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>`,
+})
+export class WeatherSource {}

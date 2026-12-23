@@ -96,9 +96,15 @@ export class Palette {
         ['Campañas', '/campo/campanas'],
         ['Fincas', '/campo/fincas'],
         ['Cosechas', '/labores/cosechas'],
+        ['Resumen de labores', '/labores/resumen'],
         ['Movimientos', '/almacen/movimientos'],
         ['Lotes', '/almacen/lotes'],
-        ...(this.session.can('sales.view') ? ([['Clientes', '/ventas/clientes']] as const) : []),
+        ...(this.session.can('sales.view')
+          ? ([
+              ['Clientes', '/ventas/clientes'],
+              ['Resumen de ventas', '/ventas/resumen'],
+            ] as const)
+          : []),
         ...(this.session.can('costs.manage')
           ? ([
               ['Gastos', '/costes/gastos'],
@@ -175,7 +181,7 @@ export class Palette {
           icon: 'plots' as const,
           run: () => {
             this.farm.chooseFarm(s.id);
-            return this.router.navigate(['/']);
+            return this.router.navigate(['/campo']);
           },
         }))
       : []),

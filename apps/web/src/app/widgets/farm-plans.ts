@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Farm } from '../core/farm';
-import { dayDiff } from '../core/format';
 import { Icon } from '../ui/icon';
 import { FarmPlan } from './farm-plan';
 
@@ -39,34 +38,19 @@ import { FarmPlan } from './farm-plan';
               </p>
             }
           </header>
-          <mw-farm-plan class="min-h-56 flex-1" [site]="c.site" />
+          <mw-farm-plan class="min-h-56 flex-1" [site]="c.site" (pick)="farm.toggle($event)" />
         </section>
       }
     } @else {
       <section class="panel grid" aria-label="Plano de la finca">
-        <mw-farm-plan [site]="cards()[0]?.site" />
+        <mw-farm-plan [site]="cards()[0]?.site" (pick)="farm.toggle($event)" />
       </section>
     }
   `,
 })
 export class FarmPlans {
   protected readonly farm = inject(Farm);
-  protected readonly cards = computed(() => {
-    const late = (this.farm.data()?.tasks ?? []).filter(
-      (t) => t.status !== 'done' && t.dueAt && dayDiff(t.dueAt) < 0 && t.plotId,
-    );
-    return this.farm.visible().map((site) => {
-      const area = site.plots.reduce((sum, p) => sum + (p.areaHa ?? 0), 0);
-      return {
-        site,
-        detail: [
-          site.plots.length === 1 ? '1 parcela' : `${site.plots.length || 'Sin'} parcelas`,
-          area && this.farm.area(area),
-        ]
-          .filter(Boolean)
-          .join(', '),
-        late: late.filter((t) => (t.farmId ?? 'none') === site.id).length,
-      };
-    });
-  });
+  protected readonly cards = computed(() =>
+    this.farm.visible().map((site) => ({ site, detail: this.farm.size(site), late: this.farm.late(site) })),
+  );
 }

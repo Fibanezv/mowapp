@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ACTIVITY_LABELS, type ActivityKind } from '@mowapp/shared';
+import { ACTIVITY_LABELS, type ActivityKind, type ActivityView, type Page } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { dayDiff, dayName, todayIso } from '../core/format';
+import { live } from '../core/records';
 import { Session } from '../core/session';
 import { Icon, type IconName } from '../ui/icon';
 import { State } from '../ui/state';
@@ -139,8 +140,12 @@ export class TodayPage {
   protected readonly free = computed(() =>
     this.all().filter((t) => !t.assigneeId && this.isNow(t) && t.status !== 'done'),
   );
+  private readonly activities = live<Page<ActivityView>>(() => {
+    const today = todayIso();
+    return { url: '/api/v1/activities', params: { from: today, to: today, pageSize: 100 } };
+  });
   protected readonly logged = computed(() => {
-    const [today, me] = [todayIso(), this.session.view()?.user.name];
-    return (this.farm.data()?.activities ?? []).filter((a) => a.date === today && a.author === me);
+    const me = this.session.view()?.user.name;
+    return this.activities.hasValue() ? this.activities.value().items.filter((a) => a.author === me) : [];
   });
 }

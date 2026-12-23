@@ -1,55 +1,84 @@
 import { expect, test } from '@playwright/test';
-import type { ActivityView, Page as Paged, PlotView } from '@mowapp/shared';
+import type { ActivityView, Page as Paged, PlotView, TaskView } from '@mowapp/shared';
 import { api, noTiles } from './people';
 
-test('elegir una parcela filtra el panel y se puede quitar', async ({ page }) => {
+test('el panel resume cada finca y desde él se entra en la finca y en la parcela', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Todas las fincas');
-  const plots = page.getByRole('group', { name: /^Plano de parcelas/ }).getByRole('button');
+  const farm = page.getByRole('region', { name: 'Las Vegas', exact: true });
+  await expect(page.locator('mw-farm-card')).toHaveCount(2);
+  await expect(page.locator('mw-farm-card mw-weather')).toHaveCount(2);
+  await expect(farm).toContainText(/Tareas\s*\d+/);
+  await expect(farm).toContainText(/Cosecha\s*[\d.]+\s*kg/);
+  await expect(farm).toContainText(/Trabajo\s*[\d.]+\s*h/);
+  await expect(farm).toContainText(/Riego\s*[\d.]+\s*m³/);
+  await expect(farm).toContainText(/Ventas\s*[\d.]+\s*€/);
+  // Los gráficos y los filtros están dentro de cada finca.
+  await expect(page.locator('main mw-bars, main select')).toHaveCount(0);
+  const plots = page.getByRole('group', { name: /^Plano de parcelas/ }).getByRole('link');
   // Las dibujadas: en la base local puede haber más que las de ejemplo.
   const listed = await api<PlotView[]>(page, 'GET', '/plots');
   await expect(plots).toHaveCount(listed.filter((p) => p.ring.length).length);
-  const hours = page.locator('mw-hours .figure');
+
+  await farm.getByRole('button', { name: 'Las Vegas' }).click();
+  await expect(page).toHaveURL(/campo$/);
+  const sheet = page.getByRole('region', { name: 'Ficha de Las Vegas' });
+  await expect(page.getByRole('button', { name: /^Carrascal Alto/ })).toHaveCount(0);
+  const hours = sheet.locator('mw-tile').filter({ hasText: 'Horas de trabajo' }).locator('.figure');
   const all = await hours.textContent();
-  await page.getByRole('button', { name: /^Carrascal Alto/ }).focus();
-  await page.keyboard.press('Enter');
+  await sheet.getByLabel('Horas, riego y ventas').selectOption({ label: 'Otras fechas' });
+  await sheet.getByLabel('Desde').fill('2026-01-01');
+  await sheet.getByLabel('Hasta').fill('2026-02-28');
   await expect(hours).not.toHaveText(all!);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Carrascal Alto');
-  await page.getByRole('button', { name: 'Todas las fincas' }).click();
-  await expect(hours).toHaveText(all!);
+  await page.setViewportSize({ width: 360, height: 780 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // Con el teclado, del plano del panel a la ficha de la parcela.
+  await page.goto('/');
+  await page.getByRole('link', { name: /^Carrascal Alto/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Ficha de Carrascal Alto' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Finca' })).toHaveValue(/.+/);
 });
 
-test('el panel baja de la empresa a la finca y a la parcela', async ({ page }) => {
+test('el calendario del panel enseña las tareas de cada día y añade otras', async ({ page }) => {
+  const title = `Desde el panel ${Date.now()}`;
   await page.goto('/');
-  const title = page.getByRole('heading', { level: 1 });
-  const tasks = page.getByRole('checkbox');
-  await expect(page.getByRole('region', { name: /^Finca / })).toHaveCount(2);
-  const all = await tasks.count();
-  await page.getByRole('button', { name: 'Las Vegas' }).click();
-  await expect(title).toHaveText('Las Vegas');
-  await expect(page.getByRole('button', { name: /^Carrascal Alto/ })).toHaveCount(0);
-  expect(await tasks.count()).toBeLessThan(all);
-  await expect(
-    page.getByRole('combobox', { name: 'Parcela' }).getByRole('option', { name: 'El Llano' }),
-  ).toBeAttached();
-  await expect(
-    page.getByRole('combobox', { name: 'Parcela' }).getByRole('option', { name: 'Viña Vieja' }),
-  ).toHaveCount(0);
+  const calendar = page.locator('mw-task-calendar');
+  const month = calendar.getByRole('heading', { level: 2 });
+  const now = await month.textContent();
+  await calendar.getByRole('button', { name: 'Mes siguiente' }).click();
+  await expect(month).not.toHaveText(now!);
+  await calendar.getByRole('button', { name: /, 14 de/ }).click();
+  await calendar.getByRole('button', { name: 'Añadir tarea' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Qué hay que hacer').fill(title);
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(dialog).toHaveCount(0);
+  const task = calendar.getByRole('checkbox', { name: title });
+  await expect(task).toBeVisible();
+  await expect(calendar.getByRole('button', { name: /, 14 de.*, \d+ tareas? pendientes?$/ })).toBeVisible();
+  await calendar.getByRole('button', { name: 'Hoy', exact: true }).click();
+  await expect(month).toHaveText(now!);
+  await expect(task).toHaveCount(0);
+  const { items } = await api<Paged<TaskView>>(page, 'GET', '/tasks?pageSize=500');
+  await api(page, 'DELETE', `/tasks/${items.find((t) => t.title === title)!.id}`);
+});
 
-  // La finca se recuerda, y el detalle de las horas se abre con ella.
-  await page.reload();
-  await expect(title).toHaveText('Las Vegas');
-  await page.getByRole('link', { name: 'Horas de trabajo' }).click();
+test('los resúmenes de labores y ventas llevan a su detalle', async ({ page }) => {
+  await page.goto('/labores/resumen');
+  await page.getByRole('combobox', { name: 'Finca' }).selectOption({ label: 'Las Vegas' });
   await expect(page).toHaveURL(/farmId=/);
-  await expect(page.getByRole('combobox', { name: 'Finca' })).toHaveValue(/.+/);
-  await page.goBack();
-
-  await page.getByRole('combobox', { name: 'Parcela' }).selectOption({ label: 'Lavandar' });
-  await expect(title).toHaveText('Lavandar');
-  await page.getByRole('button', { name: 'Las Vegas' }).click();
-  await expect(title).toHaveText('Las Vegas');
-  await page.getByRole('combobox', { name: 'Finca' }).selectOption('');
-  await expect(title).toHaveText('Todas las fincas');
+  await page.getByRole('link', { name: 'Agua de riego' }).click();
+  await expect(page).toHaveURL(/labores\?.*kind=riego/);
+  await expect(page).toHaveURL(/farmId=/);
+  await page.goto('/');
+  await page
+    .getByRole('region', { name: 'El Quejigar', exact: true })
+    .getByRole('link', { name: /€/ })
+    .click();
+  await expect(page).toHaveURL(/ventas\/resumen/);
+  await expect(page.locator('mw-tile').filter({ hasText: 'Por finca' })).toContainText('Otras ventas');
 });
 
 test('lo que se guarda mientras una lista carga también aparece', async ({ page }) => {
@@ -113,7 +142,7 @@ test('cada parcela se dibuja con sus plantas', async ({ page }) => {
 });
 
 test('completar una tarea se guarda y se puede deshacer', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/agenda?vista=lista');
   const task = page.getByRole('checkbox', { name: /Pedir analítica/ });
   await expect(task).toHaveAttribute('aria-checked', 'false');
   await task.click();
@@ -127,7 +156,7 @@ test('completar una tarea se guarda y se puede deshacer', async ({ page }) => {
 
 test('si el servidor falla, la tarea vuelve a su estado', async ({ page }) => {
   await page.route('**/api/v1/tasks/*', (r) => r.fulfill({ status: 500, json: {} }));
-  await page.goto('/');
+  await page.goto('/agenda?vista=lista');
   const task = page.getByRole('checkbox', { name: /Limpiar destilador/ });
   await task.click();
   await expect(page.locator('mw-toasts')).toContainText('No se ha podido guardar');
@@ -176,12 +205,14 @@ for (const path of [
   '/campo/fincas',
   '/labores',
   '/labores/cosechas',
+  '/labores/resumen',
   '/almacen',
   '/almacen/movimientos',
   '/almacen/lotes',
   '/ventas',
   '/ventas?payment=pending&from=2026-01-01',
   '/ventas/clientes',
+  '/ventas/resumen',
   '/costes',
   '/costes?por=cultivo&from=2026-01-01&to=2026-12-31',
   '/costes/gastos',

@@ -103,8 +103,8 @@ export function readPeriod(from?: string | null, to?: string | null): Period | n
   return month(to) - month(from) < 24 ? { from, to } : null;
 }
 
-/** Suma por mes la cantidad que se indique; lo que queda fuera del periodo se descarta. */
-export function monthly<T extends { date: string }>(
+/** Suma por mes la cantidad que se indique, con todos los meses del periodo aunque estén vacíos. */
+export function monthly<T extends { month: string }>(
   rows: T[],
   { from, to }: Period,
   amount: (row: T) => number,
@@ -114,8 +114,7 @@ export function monthly<T extends { date: string }>(
     return { key, label: MONTHS[Number(key.slice(5)) - 1]!, value: 0 };
   });
   for (const row of rows) {
-    if (row.date < from || row.date > to) continue;
-    const slot = months.find((m) => m.key === row.date.slice(0, 7));
+    const slot = months.find((m) => m.key === row.month);
     if (slot) slot.value += amount(row);
   }
   return months;

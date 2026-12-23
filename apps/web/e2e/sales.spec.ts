@@ -171,11 +171,11 @@ test('de la parcela al cobro', async ({ page }) => {
   await journey.getByRole('link', { name: 'Ver pedido' }).first().click();
   await expect(page).toHaveURL(/ventas\/pedidos/);
 
-  // Y la venta sale en el panel al elegir la campaña.
-  await page.goto('/');
-  await page.getByLabel('Horas, riego y ventas').selectOption({ label: campaign });
+  // Y la venta sale en el resumen al elegir la campaña.
+  await page.goto('/ventas/resumen');
+  await page.getByLabel('Periodo').selectOption({ label: campaign });
   await expect(page).toHaveURL(new RegExp(`from=${year - 1}-10-01&to=${year}-12-31`));
-  const sales = page.locator('mw-sales');
+  const sales = page.locator('mw-tile').filter({ hasText: 'Cobrado' });
   await expect(sales).toContainText(`1 oct ${year - 1}`);
   await expect(sales.locator('li')).toHaveCount(15);
   await page.reload();
@@ -266,32 +266,25 @@ test('con todo cobrado, una devolución deja dinero por devolver', async ({ page
   expect(await stock(page, item.id)).toEqual([8, 0]);
 });
 
-test('las cifras del panel llevan a su detalle', async ({ page }) => {
+test('lo pendiente de cobro lleva a sus pedidos', async ({ page }) => {
   const item = await addItem(page, unique('Queso'), '5');
   const customer = await addCustomer(page, unique('Mercado'));
   await addOrder(page, customer.id, item.id, { date: '2026-01-05', dueAt: '2026-01-20' });
-  await page.goto('/');
-  const figure = page.locator('dl > div').filter({ hasText: 'Pendiente de cobro' });
-  await expect(figure).toContainText('vencidos');
-  await figure.getByRole('link').click();
-  await expect(page).toHaveURL(/ventas\?payment=pending/);
-  await page.getByLabel('Cobro').selectOption({ label: 'Vencidos' });
+  await page.goto('/ventas/resumen');
+  await page.getByRole('link', { name: /^Vencido/ }).click();
+  await expect(page).toHaveURL(/ventas\?payment=overdue/);
   await page.getByRole('searchbox').fill(customer.name);
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await expect(page.locator('tbody tr')).toContainText('20,00 €, vencido');
-  await page.goto('/');
-  await page.locator('mw-irrigation').getByRole('link', { name: 'Agua de riego' }).click();
-  await expect(page).toHaveURL(/labores\?from=.*&kind=riego/);
-  await expect(page.getByLabel('Desde')).not.toHaveValue('');
 });
 
 test('quien trabaja en el campo no ve las ventas', async ({ browser }) => {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
   await signIn(page, 'campo');
-  await expect(page.locator('mw-hours')).toBeVisible();
-  await expect(page.locator('mw-sales')).toHaveCount(0);
-  await expect(page.getByText('Pendiente de cobro')).toHaveCount(0);
+  const farm = page.locator('mw-farm-card').first();
+  await expect(farm).toContainText('Trabajo');
+  await expect(farm).not.toContainText('Ventas');
   await expect(page.getByRole('link', { name: 'Ventas' })).toHaveCount(0);
   await page.goto('/ventas');
   await expect(page).not.toHaveURL(/ventas/);

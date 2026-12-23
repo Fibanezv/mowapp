@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import {
   type CustomerView,
-  type Dashboard,
+  type Figures,
   type ItemView,
   type LotView,
   type MovementView,
@@ -425,11 +425,9 @@ describe('devoluciones', () => {
     await giveBack(order.id, [[goods, '1']]).expect(422);
     await act(order.id, 'undo-delivery').expect(409);
 
-    // La devolución no cuenta como producto que entra por primera vez, ni la venta sigue en el recorrido.
+    // La devolución no cuenta como producto que entra por primera vez.
     const { body } = await as.sales('get', `/lots/${lot.id}`);
     expect([(body as LotView).entered, body.quantity]).toEqual([10, 10]);
-    const board = (await as.sales('get', '/dashboard')).body as Dashboard;
-    expect(board.lots.find((l) => l.id === lot.id)!.sales).toEqual([]);
 
     const undo = () => as.sales('post', `/returns/${full.returns[0]!.id}/cancel`);
     expect(statuses(await Promise.all([undo(), undo()]))).toEqual([200, 409]);
@@ -510,30 +508,113 @@ describe('cobros', () => {
   });
 });
 
-describe('panel', () => {
-  it('separa las ventas por periodo y suma todo lo pendiente', async () => {
+describe('cifras', () => {
+  it('separa las ventas por fechas y suma todo lo pendiente', async () => {
     const team = await tenant(db);
     const call = (await login(app, team.people[0]!.email)).call;
     const buyer = (await call('post', '/customers').send(forms.customer).expect(201)).body.id;
-    const add = async (date: string, dueAt: string, confirm = true) =>
-      (
-        await call('post', '/orders')
-          .send({ ...forms.order, key: randomUUID(), customerId: buyer, date, dueAt, confirm })
-          .expect(201)
-      ).body.id as string;
-    const [old, recent] = [await add('2020-03-01', '2020-04-01'), await add('2026-03-01', '')];
+    const add = (date: string, dueAt: string, confirm = true) =>
+      call('post', '/orders')
+        .send({ ...forms.order, key: randomUUID(), customerId: buyer, date, dueAt, confirm })
+        .expect(201);
+    await add('2020-03-01', '2020-04-01');
+    await add('2026-03-01', '');
     await add('2026-03-02', '', false);
-    const board = (await call('get', '/dashboard').expect(200)).body as Dashboard;
-    expect(board.owed).toEqual({ pendingCents: 200, overdueCents: 100 });
-    expect(board.orders!.map((o) => o.id)).toEqual([recent]);
-    const period = await call('get', '/dashboard/period?from=2020-01-01&to=2020-03-01').expect(200);
-    expect(period.body.orders.map((o: OrderView) => o.id)).toEqual([old]);
-    await call('get', '/dashboard/period?from=2020-01-01').expect(422);
+    const read = async (from: string, to: string) =>
+      (await call('get', `/figures?from=${from}&to=${to}`).expect(200)).body as Figures;
+    const now = await read('2026-01-01', '2026-12-31');
+    expect(now.owed).toEqual({ pendingCents: 200, overdueCents: 100 });
+    const loose = { plotId: null, farmId: null, paidCents: 0, pendingCents: 100 };
+    expect(now.sales).toEqual([{ ...loose, month: '2026-03' }]);
+    expect((await read('2020-01-01', '2020-03-01')).sales).toEqual([{ ...loose, month: '2020-03' }]);
+    expect((await read('2020-01-01', '2020-02-29')).sales).toEqual([]);
+    await call('get', '/figures?from=2020-01-01').expect(422);
+    await team.remove();
+  });
+
+  it('cada venta va a la parcela donde se cosechó el lote', async () => {
+    const team = await tenant(db);
+    const call = (await login(app, team.people[0]!.email)).call;
+    const add = async (path: string, body: object) =>
+      (await call('post', `/${path}`).send(body).expect(201)).body as { id: string };
+    const farm = (await add('farms', { ...forms.farm, name: 'Alta' })).id;
+    const plots = [];
+    for (const [name, farmId] of [
+      ['Una', farm],
+      ['Otra', ''],
+    ])
+      plots.push((await add('plots', { ...forms.plot, name, farmId })).id);
+    const [una, otra] = plots as [string, string];
+    const item = (await add('items', { ...forms.item, name: 'Miel', trackLots: true, category: 'cosecha' }))
+      .id;
+    // De un mismo lote, 3 kg salen de una parcela y 1 kg de la otra.
+    for (const [plotId, quantity] of [
+      [una, '3'],
+      [otra, '1'],
+    ])
+      await add('activities', {
+        ...forms.activity,
+        kind: 'cosecha',
+        plotId,
+        date: '2026-02-10',
+        hours: '1',
+        people: '2',
+        quantity,
+        unit: 'kg',
+        entry: { itemId: item, quantity, lotCode: 'M-1', expiresAt: '' },
+      });
+    // Las cajas no se suman a los kilos.
+    await add('activities', {
+      ...forms.activity,
+      kind: 'cosecha',
+      plotId: una,
+      date: '2026-02-11',
+      hours: '1',
+      quantity: '9',
+      unit: 'cajas',
+    });
+    const customer = (await add('customers', forms.customer)).id;
+    const lots = (await call('get', `/items/${item}`)).body.lots as { id: string }[];
+    const order = (await add('orders', {
+      ...forms.order,
+      key: randomUUID(),
+      customerId: customer,
+      date: '2026-03-01',
+      confirm: true,
+      lines: [
+        orderLine({ itemId: item, lotId: lots[0]!.id, quantity: '2', unitPrice: '5,005' }),
+        orderLine({ description: 'Reparto', unitPrice: '5' }),
+      ],
+    })) as OrderDetail;
+    await call('post', `/orders/${order.id}/payments`)
+      .send({ ...forms.payment, key: randomUUID(), amount: '7,51' })
+      .expect(201);
+    const { sales, work } = (await call('get', '/figures?from=2026-02-01&to=2026-03-31').expect(200))
+      .body as Figures;
+    const total = (plotId: string | null) => {
+      const row = sales!.find((s) => s.plotId === plotId)!;
+      return [row.farmId, row.paidCents + row.pendingCents];
+    };
+    // 10,01 € repartidos por kilos, sin perder un céntimo.
+    expect([total(una), total(otra), total(null)]).toEqual([
+      [farm, 751],
+      [null, 250],
+      [null, 500],
+    ]);
+    expect(sales!.reduce((s, r) => s + r.paidCents, 0)).toBe(751);
+    const done = (plotId: string) => {
+      const row = work.find((w) => w.plotId === plotId)!;
+      return [row.month, row.minutes, row.harvestKg];
+    };
+    expect([done(una), done(otra)]).toEqual([
+      ['2026-02', 180, 3],
+      ['2026-02', 120, 1],
+    ]);
     await team.remove();
   });
 
   it('no enseña las ventas a quien no puede verlas', async () => {
-    const { body } = await as.worker('get', '/dashboard/period?from=2026-01-01&to=2026-12-31').expect(200);
-    expect(body.orders).toBeNull();
+    const { body } = await as.worker('get', '/figures?from=2026-01-01&to=2026-12-31').expect(200);
+    expect([body.sales, body.owed]).toEqual([null, null]);
   });
 });

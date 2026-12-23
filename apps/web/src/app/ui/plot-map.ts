@@ -143,14 +143,18 @@ const points = (list: { x: number; y: number }[]) => list.map((p) => `${p.x},${p
       }
     </div>
     <div class="border-line flex flex-wrap gap-2 border-t p-3" role="toolbar" aria-label="Contorno">
-      @if (!closed()) {
-        <button type="button" class="btn btn-quiet" [disabled]="!ready()" (click)="addAtCenter()">
-          <mw-icon name="plus" [size]="18" />Punto en el centro
-        </button>
-        <button type="button" class="btn btn-quiet" [disabled]="ring().length < 3" (click)="close()">
-          Cerrar contorno
-        </button>
-      }
+      <!-- Los botones no desaparecen: la barra cambiaría de alto y el mapa saltaría bajo el puntero. -->
+      <button type="button" class="btn btn-quiet" [disabled]="!ready() || closed()" (click)="addAtCenter()">
+        <mw-icon name="plus" [size]="18" />Punto en el centro
+      </button>
+      <button
+        type="button"
+        class="btn btn-quiet"
+        [disabled]="closed() || ring().length < 3"
+        (click)="close()"
+      >
+        Cerrar contorno
+      </button>
       <button type="button" class="btn btn-quiet" [disabled]="!history().length" (click)="undo()">
         <mw-icon name="undo" [size]="18" />Deshacer
       </button>

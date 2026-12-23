@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   ACTIVITY_LABELS,
@@ -18,9 +18,11 @@ import { PlotPlan } from '../ui/plot-drawing';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FIELD_TABS, Tabs } from '../ui/tabs';
-import { HoursWidget, IrrigationWidget } from '../widgets/charts';
 import { FarmPlans } from '../widgets/farm-plans';
+import { FiguresPanel } from '../widgets/figures';
 import { PlacePicker } from '../widgets/place';
+import { TaskRow } from '../widgets/task-row';
+import { WeatherSource, WeatherWidget } from '../widgets/weather';
 import { amount, summary } from './activity-text';
 import { Editors } from './editors';
 
@@ -28,15 +30,17 @@ import { Editors } from './editors';
   selector: 'mw-plots',
   imports: [
     FarmPlans,
-    HoursWidget,
+    FiguresPanel,
     Icon,
-    IrrigationWidget,
     PlacePicker,
     PlotPlan,
     RouterLink,
     Scene,
     State,
     Tabs,
+    TaskRow,
+    WeatherSource,
+    WeatherWidget,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -90,7 +94,7 @@ import { Editors } from './editors';
         </div>
       } @else {
         <div class="grid gap-4 lg:grid-cols-[1fr_21rem]">
-          <mw-farm-plans class="min-h-72 content-stretch lg:min-h-[calc(34rem+2px)]" />
+          <mw-farm-plans class="min-h-72 content-stretch lg:min-h-[29rem]" />
           <ul class="panel overflow-auto lg:h-0 lg:min-h-full" aria-label="Lista de parcelas">
             @for (r of rows(); track r.plot?.id ?? r.site.id) {
               @if (r.plot; as p) {
@@ -234,12 +238,51 @@ import { Editors } from './editors';
                 >
               }
             </div>
-            <mw-hours />
-            <mw-irrigation />
           </div>
+          <mw-figures
+            class="lg:col-span-2"
+            [label]="figuresLabel()"
+            [place]="{ plotId: p.id }"
+            [from]="from() ?? ''"
+            [to]="to() ?? ''"
+          />
+        </section>
+      } @else if (only(); as s) {
+        <section class="mt-4" [attr.aria-label]="'Ficha de ' + farm.nameOf(s)">
+          <div class="panel mb-4 grid gap-x-8 gap-y-3 p-5 sm:grid-cols-[1fr_20rem]">
+            <div>
+              <h2 class="title text-xl">{{ farm.nameOf(s) }}</h2>
+              <p class="text-ink-2">{{ farm.size(s) }}</p>
+              <div class="mt-3 flex flex-wrap gap-2">
+                <a class="btn btn-quiet" routerLink="/agenda" [queryParams]="farm.place()">Tareas</a>
+                <a class="btn btn-quiet" routerLink="/labores" [queryParams]="farm.place()">Labores</a>
+                <a class="btn btn-quiet" routerLink="/labores/cosechas" [queryParams]="farm.place()"
+                  >Cosechas</a
+                >
+              </div>
+              @if (pending().length) {
+                <h3 class="title mt-5 mb-1">Próximas tareas</h3>
+                <ul class="-mx-2">
+                  @for (t of pending(); track t.id) {
+                    <li class="border-line border-b last:border-0"><mw-task-row [task]="t" /></li>
+                  }
+                </ul>
+              }
+            </div>
+            <div>
+              <mw-weather class="bg-sunken" [site]="s" />
+              <mw-weather-source class="mt-2" />
+            </div>
+          </div>
+          <mw-figures
+            [label]="figuresLabel()"
+            [place]="farm.placeOf(s)"
+            [from]="from() ?? ''"
+            [to]="to() ?? ''"
+          />
         </section>
       } @else if (farm.plots().length) {
-        <p class="text-ink-2 mt-4">Elige una parcela para ver su ficha.</p>
+        <p class="text-ink-2 mt-4">Elige una finca o una parcela para ver su ficha.</p>
       }
     } @else if (farm.board.status() === 'error') {
       <mw-state
@@ -266,6 +309,24 @@ export class PlotsPage {
   protected readonly num = num;
   protected readonly amount = amount;
   protected readonly summary = summary;
+  /** Fechas de los gráficos de la finca o de la parcela. */
+  readonly from = input<string>();
+  readonly to = input<string>();
+  protected readonly figuresLabel = computed(() =>
+    this.farm.seesSales() ? 'Horas, riego y ventas' : 'Horas y riego',
+  );
+  /** La finca que se está viendo, si es solo una. */
+  protected readonly only = computed(() => {
+    const [site, ...rest] = this.farm.visible();
+    return site?.plots.length && !rest.length ? site : null;
+  });
+  /** Las primeras tareas de la finca. Vienen ordenadas por fecha. */
+  protected readonly pending = computed(() =>
+    this.farm
+      .tasks()
+      .filter((t) => t.status !== 'done')
+      .slice(0, 3),
+  );
   protected readonly showArchived = signal(false);
   protected readonly canEdit = computed(() => this.session.can('field.edit'));
 

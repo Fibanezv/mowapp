@@ -7,6 +7,7 @@ import { PrismaService } from './common/prisma.service.js';
 import { ActivitiesController } from './modules/activities/activities.controller.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { DashboardController } from './modules/dashboard/dashboard.controller.js';
+import { FiguresController } from './modules/dashboard/figures.controller.js';
 import { HealthController } from './modules/health/health.controller.js';
 import { OrganizationController } from './modules/organization/organization.controller.js';
 import { ProfileController } from './modules/profile/profile.controller.js';
@@ -38,6 +39,7 @@ import { PeopleController } from './modules/people/people.controller.js';
     OrganizationController,
     TeamController,
     DashboardController,
+    FiguresController,
     ActivitiesController,
     TasksController,
     PeopleController,

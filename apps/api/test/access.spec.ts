@@ -361,9 +361,9 @@ describe('permisos por rol', () => {
     const org = { name: 'Prueba', taxId: '', address: '', phone: '', areaUnit: 'm2' };
     for (const role of ROLES) {
       const who = await login(app, person(role).email);
-      const board = await who.call('get', '/dashboard').expect(200);
+      const board = await who.call('get', '/figures?from=2026-01-01&to=2026-12-31').expect(200);
       const got = {
-        sales: board.body.orders !== null && board.body.owed !== null,
+        sales: board.body.sales !== null && board.body.owed !== null,
         task: (await who.call('patch', `/tasks/${task.id}`).send({ status: 'done' })).status,
         org: (await who.call('patch', '/organization').send(org)).status,
         team: (await who.call('get', '/team')).status,

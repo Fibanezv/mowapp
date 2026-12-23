@@ -6,7 +6,9 @@ import {
   DestroyRef,
   ElementRef,
   inject,
+  booleanAttribute,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { Farm } from '../core/farm';
@@ -15,7 +17,7 @@ import type { Site } from '../core/sites';
 import { PlotDrawing } from '../ui/plot-drawing';
 import { State } from '../ui/state';
 
-/** Plano de la finca. Al elegir una parcela, el resto de la pantalla muestra solo sus datos. */
+/** Plano de la finca. Con `links`, cada parcela lleva a su ficha; sin él, se queda elegida. */
 @Component({
   selector: 'mw-farm-plan',
   imports: [PlotDrawing, State],
@@ -76,15 +78,15 @@ import { State } from '../ui/state';
       @for (s of scene().shapes; track s.plot.id) {
         <g
           class="plot"
-          role="button"
+          [attr.role]="links() ? 'link' : 'button'"
           tabindex="0"
-          [class.on]="farm.plotId() === s.plot.id"
-          [class.dim]="farm.plotId() && farm.plotId() !== s.plot.id"
-          [attr.aria-pressed]="farm.plotId() === s.plot.id"
+          [class.on]="chosen() === s.plot.id"
+          [class.dim]="chosen() && chosen() !== s.plot.id"
+          [attr.aria-pressed]="links() ? null : chosen() === s.plot.id"
           [attr.aria-label]="label(s)"
-          (click)="farm.toggle(s.plot.id)"
-          (keydown.enter)="farm.toggle(s.plot.id)"
-          (keydown.space)="farm.toggle(s.plot.id); $event.preventDefault()"
+          (click)="pick.emit(s.plot.id)"
+          (keydown.enter)="pick.emit(s.plot.id)"
+          (keydown.space)="pick.emit(s.plot.id); $event.preventDefault()"
         >
           <g [mwPlot]="s" [scale]="detail()" />
           <polygon class="rim" [attr.points]="s.points" />
@@ -114,14 +116,23 @@ import { State } from '../ui/state';
 export class FarmPlan {
   protected readonly farm = inject(Farm);
   readonly site = input<Site>();
+  readonly links = input(false, { transform: booleanAttribute });
+  /** Aire alrededor de las parcelas, sobre un plano de 100 de ancho. */
+  readonly margin = input(2);
+  readonly pick = output<string>();
+  protected readonly chosen = computed(() => (this.links() ? null : this.farm.plotId()));
   protected readonly scene = computed(() => this.site()?.scene ?? { shapes: [], height: 60 });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly size = signal({ w: 800, h: 460 });
-  protected readonly viewBox = computed(() => `-2 -2 104 ${this.scene().height + 4}`);
+  protected readonly viewBox = computed(() => {
+    const m = this.margin();
+    return `${-m} ${-m} ${100 + 2 * m} ${this.scene().height + 2 * m}`;
+  });
   /** Unidades de plano que ocupa un píxel: mantiene el texto al mismo tamaño siempre. */
   protected readonly px = computed(() => {
     const { w, h } = this.size();
-    return Math.max(104 / w, (this.scene().height + 4) / h);
+    const m = 2 * this.margin();
+    return Math.max((100 + m) / w, (this.scene().height + m) / h);
   });
   /** En pantallas pequeñas se dibujan menos plantas, más grandes. */
   protected readonly detail = computed(() => (this.px() > 0.2 ? 1.6 : 1));

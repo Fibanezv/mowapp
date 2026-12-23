@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import type { Irrigation, ItemCategory } from './catalog.js';
-import type { OrderView } from './sales.js';
-import type { ActivityView, TaskView } from './work.js';
+import type { TaskView } from './work.js';
 
 /** Parámetros comunes a todos los listados. */
 export const listQuery = z.object({
@@ -63,50 +62,60 @@ export interface StockView {
   min: number;
 }
 
-/** Recorrido de un lote: de la parcela al cliente. */
-export interface LotJourney {
-  id: string;
-  lot: string;
-  item: string;
-  unit: string;
-  plotId: string | null;
-  plotName: string | null;
-  harvestedAt: string | null;
-  entered: number;
-  remaining: number;
-  /** Vacío del todo (`null`) si quien consulta no puede ver las ventas. */
-  sales: { orderId: string; customer: string; quantity: number; date: string }[] | null;
-}
-
+/** Lo que comparten todas las pantallas: las fincas en uso, sus parcelas y las tareas. */
 export interface Dashboard {
-  /** Las que están en uso, por nombre. */
   farms: { id: string; name: string }[];
   plots: PlotView[];
   tasks: TaskView[];
-  /** Actividad de los últimos doce meses. */
-  activities: ActivityView[];
-  stock: StockView[];
-  /** Los últimos de toda la empresa. */
-  lots: LotJourney[];
-  /** Pedidos confirmados y entregados de los últimos doce meses. `null` si quien consulta no puede ver las ventas. */
-  orders: OrderView[] | null;
-  /** Lo que falta por cobrar de todos los pedidos, también los más antiguos. */
+}
+
+interface Figure {
+  /** AAAA-MM */
+  month: string;
+  plotId: string | null;
+  farmId: string | null;
+}
+export interface WorkFigure extends Figure {
+  minutes: number;
+  liters: number;
+  /** Lo cosechado que se anotó por peso. */
+  harvestKg: number;
+}
+/** Sin parcela, no se sabe de dónde salió lo vendido. */
+export interface SalesFigure extends Figure {
+  paidCents: number;
+  pendingCents: number;
+}
+/** Horas, riego, cosecha y ventas entre dos fechas. Sin permiso para ver las ventas, lo suyo es `null`. */
+export interface Figures {
+  work: WorkFigure[];
+  sales: SalesFigure[] | null;
+  /** Lo que falta por cobrar de todos los pedidos, sean de las fechas que sean. */
   owed: { pendingCents: number; overdueCents: number } | null;
 }
 
-/** Lo que cambia en el panel al elegir otro periodo o una campaña. */
-export type PeriodFigures = Pick<Dashboard, 'activities' | 'orders'>;
+/** Estado del cielo. */
+export type Sky = 'clear' | 'partly' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'storm';
 
 export interface Weather {
   plotId: string;
   temperature: number;
+  sky: Sky;
   windKmh: number;
   windDirection: number;
   cloudCover: number;
   isDay: boolean;
   sunrise: string;
   sunset: string;
-  days: { date: string; min: number; max: number; rainMm: number; rainChance: number; windMax: number }[];
+  days: {
+    date: string;
+    sky: Sky;
+    min: number;
+    max: number;
+    rainMm: number;
+    rainChance: number;
+    windMax: number;
+  }[];
   fetchedAt: string;
   stale: boolean;
 }

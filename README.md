@@ -6,8 +6,8 @@ Está pensada para explotaciones pequeñas y medianas, con cualquier cultivo, y 
 
 ## Qué incluye
 
-- **Panel:** resumen de todas las fincas, de una finca o de una parcela, con su plano, tareas, tiempo, almacén, lotes, horas, riego y ventas, por campaña o entre dos fechas.
-- **Campo:** fincas, parcelas dibujadas sobre el mapa, cultivos y campañas.
+- **Panel:** cada finca con su plano, el tiempo y sus totales de tareas, trabajo, riego, cosecha y ventas, y un calendario de tareas.
+- **Campo:** fincas, parcelas dibujadas sobre el mapa, cultivos y campañas, con gráficos de cada finca y parcela por campaña o entre dos fechas.
 - **Trabajo:** agenda de tareas y registro de labores, riegos, tratamientos, incidencias y cosechas.
 - **Almacén:** existencias, movimientos, avisos de mínimo y lotes con su origen.
 - **Compras y costes:** proveedores, compras que entran en el almacén, gastos y lo que cuesta cada parcela y cada cultivo.

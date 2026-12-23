@@ -89,7 +89,7 @@ describe('parcelas', () => {
 });
 
 describe('filtros por finca', () => {
-  it('labores, tareas, cosechas y lotes se piden por finca o sin finca', async () => {
+  it('labores, tareas y cosechas se piden por finca o sin finca', async () => {
     const farm = await create('farms', { ...forms.farm, name: 'La de los filtros' });
     const inside = await create('plots', { ...forms.plot, name: 'Dentro', farmId: farm });
     const outside = await create('plots', { ...forms.plot, name: 'Fuera', farmId: '' });
@@ -113,8 +113,7 @@ describe('filtros por finca', () => {
     const loose = (await read('/tasks?pageSize=500&farmId=none')).items;
     expect(loose.map((t: { id: string }) => t.id)).not.toContain(general);
     expect(await read(`/activities/harvests?farmId=${farm}`)).toEqual([]);
-    expect(await read(`/dashboard/lots?farmId=${farm}`)).toEqual([]);
-    await as.viewer('get', '/dashboard/lots?farmId=otra').expect(422);
+    await as.viewer('get', '/tasks?farmId=otra').expect(422);
     expect((await read('/dashboard')).farms).toContainEqual({ id: farm, name: 'La de los filtros' });
   });
 });

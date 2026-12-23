@@ -37,14 +37,17 @@ import { Icon } from '../ui/icon';
         <span class="block font-medium" [class]="done() ? 'text-ink-2 line-through' : ''">{{
           task().title
         }}</span>
-        <span class="text-ink-2 text-sm">{{ detail() }}</span>
+        <span class="text-ink-2 text-sm">
+          @if (late()) {
+            <span class="text-danger font-medium">{{ due() }}.</span>
+          }
+          {{ detail() }}</span
+        >
       </span>
-      <span
-        class="mt-px max-w-28 text-right text-sm sm:max-w-none sm:whitespace-nowrap"
-        [class]="late() ? 'text-danger font-semibold' : 'text-ink-2'"
-      >
-        {{ due() }}
-      </span>
+      <!-- Lo atrasado va debajo, con el detalle, para no quitarle sitio al título. -->
+      @if (!late()) {
+        <span class="text-ink-2 mt-px text-right text-sm whitespace-nowrap">{{ due() }}</span>
+      }
     </button>
   `,
 })
@@ -57,10 +60,7 @@ export class TaskRow {
     const { dueAt } = this.task();
     return !this.done() && !!dueAt && dayDiff(dueAt) < 0;
   });
-  protected readonly due = computed(() => {
-    const label = dueLabel(this.task().dueAt);
-    return this.late() ? `Atrasada, ${label.toLowerCase()}` : label;
-  });
+  protected readonly due = computed(() => dueLabel(this.task().dueAt));
   protected readonly detail = computed(() => {
     const t = this.task();
     return [

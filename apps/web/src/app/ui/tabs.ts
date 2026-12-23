@@ -46,10 +46,12 @@ export const FIELD_TABS = [
 export const WORK_TABS = [
   { path: '/labores', label: 'Todas' },
   { path: '/labores/cosechas', label: 'Cosechas' },
+  { path: '/labores/resumen', label: 'Resumen' },
 ];
 export const SALES_TABS = [
   { path: '/ventas', label: 'Pedidos' },
   { path: '/ventas/clientes', label: 'Clientes' },
+  { path: '/ventas/resumen', label: 'Resumen' },
 ];
 export const COSTS_TABS = [
   { path: '/costes', label: 'Resumen' },

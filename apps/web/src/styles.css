@@ -21,6 +21,8 @@
   --mark: #4a7d5f;
   --mark-soft: #cfdfd4;
   --water: #3d7b99;
+  --sun: #dc9a1e;
+  --cloud: #a3afaa;
   /* Plano de parcelas: tonos de tierra y vegetación, como en una foto aérea. */
   --land: #e4e7dd;
 }
@@ -42,6 +44,8 @@
   --mark: #6fa686;
   --mark-soft: #33483c;
   --water: #69a9c7;
+  --sun: #e8b84e;
+  --cloud: #87958e;
   --land: #1d2320;
 }
 
