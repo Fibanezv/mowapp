@@ -50,7 +50,6 @@ export class MorePage {
             },
           ]
         : []),
-      { path: '/agenda', label: 'Agenda', text: 'Tareas por mes, semana o lista', icon: 'agenda' },
       { path: '/empresa', label: 'Empresa', text: 'Datos y unidades', icon: 'company' },
     ];
     if (this.session.can('team.manage'))

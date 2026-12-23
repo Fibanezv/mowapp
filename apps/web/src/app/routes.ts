@@ -35,11 +35,8 @@ export const routes: Routes = [
         title: 'Panel · Mowapp',
         loadComponent: () => import('./pages/dashboard').then((m) => m.DashboardPage),
       },
-      {
-        path: 'hoy',
-        title: 'Hoy · Mowapp',
-        loadComponent: () => import('./pages/today').then((m) => m.TodayPage),
-      },
+      // Dirección antigua: lo del día está ahora en la agenda.
+      { path: 'hoy', redirectTo: 'agenda' },
       {
         path: 'agenda',
         title: 'Agenda · Mowapp',

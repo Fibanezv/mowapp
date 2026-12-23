@@ -137,7 +137,7 @@ test('desde el móvil, los insumos de una labor bajan las existencias y vuelven 
   });
   const phone = await context.newPage();
   await signIn(phone, 'campo');
-  await phone.goto('/hoy');
+  await phone.goto('/agenda');
   await phone.getByRole('button', { name: 'Insumo' }).click();
   const dialog = phone.getByRole('dialog');
   await dialog.getByLabel('Parcela').selectOption(plots.find((p) => p.name === 'Los Almendros')!.id);
@@ -168,7 +168,7 @@ test('desde el móvil, los insumos de una labor bajan las existencias y vuelven 
   await expect(phone.getByText('Insumo en Los Almendros').first()).toBeVisible();
   await expect(phone.getByRole('button', { name: /Anular|Editar|Entrada/ })).toHaveCount(0);
 
-  await phone.goto('/hoy');
+  await phone.goto('/agenda');
   await saved.click();
   await dialog.getByRole('button', { name: 'Eliminar' }).click();
   await phone.getByRole('alertdialog').getByRole('button', { name: 'Eliminar' }).click();

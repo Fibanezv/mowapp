@@ -87,7 +87,6 @@ export class Palette {
 
   private readonly commands = computed<Command[]>(() => [
     { label: 'Panel', hint: 'Página', icon: 'panel', run: () => this.router.navigate(['/']) },
-    { label: 'Hoy', hint: 'Página', icon: 'today', run: () => this.router.navigate(['/hoy']) },
     { label: 'Agenda', hint: 'Página', icon: 'agenda', run: () => this.router.navigate(['/agenda']) },
     { label: 'Parcelas', hint: 'Página', icon: 'plots', run: () => this.router.navigate(['/campo']) },
     ...(

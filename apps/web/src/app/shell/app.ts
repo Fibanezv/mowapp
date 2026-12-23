@@ -114,8 +114,7 @@ export class App {
   protected readonly links = computed(() => {
     const links: { path: string; label: string; icon: IconName; only?: 'wide' | 'narrow' }[] = [
       { path: '/', label: 'Panel', icon: 'panel' },
-      { path: '/hoy', label: 'Hoy', icon: 'today' },
-      { path: '/agenda', label: 'Agenda', icon: 'agenda', only: 'wide' },
+      { path: '/agenda', label: 'Agenda', icon: 'agenda' },
       { path: '/labores', label: 'Labores', icon: 'work' },
       { path: '/campo', label: 'Campo', icon: 'plots' },
       { path: '/almacen', label: 'Almacén', icon: 'stock', only: 'wide' },

@@ -1,6 +1,6 @@
 import { type CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import type { Page, TaskView } from '@mowapp/shared';
 import { addDays, addMonths, monthOf, weekOf } from '../core/calendar';
 import { dayName, monthName, num, shortDate, todayIso } from '../core/format';
@@ -12,6 +12,7 @@ import { apiMessage } from '../ui/form';
 import { Toasts } from '../ui/toasts';
 import { PlacePicker } from '../widgets/place';
 import { TaskRow } from '../widgets/task-row';
+import { Today } from '../widgets/today';
 import { Editors } from './editors';
 
 type View = 'mes' | 'semana' | 'lista';
@@ -22,10 +23,10 @@ const VIEWS: { id: View; label: string }[] = [
 ];
 const PER_PAGE = 30;
 
-/** Tareas en calendario o en lista. La vista, la fecha y los filtros viven en la dirección. */
+/** Tareas en calendario o en lista, y al lado lo del día. La vista, la fecha y los filtros viven en la dirección. */
 @Component({
   selector: 'mw-agenda',
-  imports: [DragDropModule, Icon, PlacePicker, State, TaskRow],
+  imports: [DragDropModule, Icon, PlacePicker, State, TaskRow, Today],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .cdk-drag-preview {
@@ -39,224 +40,240 @@ const PER_PAGE = 30;
     }
   `,
   template: `
-    <header class="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Agenda</h1>
-      @if (canManage()) {
-        <button class="btn btn-primary" (click)="editors.task()"><mw-icon name="plus" />Nueva tarea</button>
-      }
-    </header>
-    <div class="mb-4 flex flex-wrap items-end gap-3">
-      <mw-place
-        [farmId]="farmId() ?? ''"
-        [plotId]="plotId() ?? ''"
-        (changed)="go({ farmId: $event.farmId || null, plotId: $event.plotId || null, pagina: null })"
-      />
-      <div class="panel flex p-1" role="group" aria-label="Vista">
-        @for (v of views; track v.id) {
-          <button
-            class="min-h-10 rounded-[6px] px-3 font-medium"
-            [class]="view() === v.id ? 'bg-primary text-on-primary' : 'hover:bg-sunken'"
-            [attr.aria-pressed]="view() === v.id"
-            (click)="go({ vista: v.id === 'mes' ? null : v.id, pagina: null })"
-          >
-            {{ v.label }}
-          </button>
-        }
-      </div>
-      <label class="flex min-h-11 items-center gap-2 font-medium"
-        ><input
-          type="checkbox"
-          class="accent-primary size-5"
-          [checked]="mias() === '1'"
-          (change)="go({ mias: mias() ? null : '1', pagina: null })"
-        />Solo las mías</label
-      >
-      @if (view() === 'lista') {
-        <label class="flex min-h-11 items-center gap-2 font-medium"
-          ><input
-            type="checkbox"
-            class="accent-primary size-5"
-            [checked]="hechas() === '1'"
-            (change)="go({ hechas: hechas() ? null : '1', pagina: null })"
-          />Ver las hechas</label
-        >
-      } @else {
-        <div class="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
-          <h2 class="title mr-auto text-lg sm:mr-3" aria-live="polite">{{ heading() }}</h2>
-          <button class="btn btn-quiet" (click)="go({ dia: null })">Hoy</button>
-          <button class="btn btn-quiet btn-icon" [attr.aria-label]="step('anterior')" (click)="move(-1)">
-            <mw-icon name="left" />
-          </button>
-          <button class="btn btn-quiet btn-icon" [attr.aria-label]="step('siguiente')" (click)="move(1)">
-            <mw-icon name="right" />
-          </button>
-        </div>
-      }
-    </div>
-    @if (list.status() === 'error') {
-      <div class="panel p-5">
-        <mw-state
-          kind="error"
-          title="No se han podido cargar las tareas"
-          action="Reintentar"
-          (act)="list.reload()"
-        />
-      </div>
-    } @else if (!data()) {
-      <mw-state kind="loading" />
-    } @else if (view() === 'lista') {
-      <ul class="panel px-2 py-1" aria-label="Tareas" [attr.aria-busy]="list.isLoading()">
-        @for (t of data()!.items; track t.id) {
-          <li class="border-line border-b last:border-0"><mw-task-row [task]="t" /></li>
-        } @empty {
-          <li class="p-3">
-            <mw-state [title]="hechas() ? 'Todavía no hay tareas hechas' : 'No hay tareas pendientes'" />
-          </li>
-        }
-      </ul>
-      @if (pages() > 1) {
-        <nav class="mt-3 flex items-center justify-between gap-3" aria-label="Páginas">
-          <p class="text-ink-2">Página {{ page() }} de {{ pages() }}, {{ num(data()!.total) }} tareas</p>
-          <div class="flex gap-2">
-            <button
-              class="btn btn-quiet btn-icon"
-              aria-label="Página anterior"
-              [disabled]="page() <= 1"
-              (click)="go({ pagina: page() - 1 })"
-            >
-              <mw-icon name="left" />
-            </button>
-            <button
-              class="btn btn-quiet btn-icon"
-              aria-label="Página siguiente"
-              [disabled]="page() >= pages()"
-              (click)="go({ pagina: page() + 1 })"
-            >
-              <mw-icon name="right" />
-            </button>
+    <h1 class="title mb-4 text-2xl">Agenda</h1>
+    <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <section class="min-w-0" aria-label="Todas las tareas">
+        <div class="mb-4 flex flex-wrap items-end gap-3">
+          <div class="flex max-w-100 min-w-0 grow basis-60 gap-3">
+            <mw-place
+              [farmId]="farmId() ?? ''"
+              [plotId]="plotId() ?? ''"
+              (changed)="go({ farmId: $event.farmId || null, plotId: $event.plotId || null, pagina: null })"
+            />
           </div>
-        </nav>
-      }
-    } @else {
-      @if (data()!.total > data()!.items.length) {
-        <p class="text-warning mb-3 font-medium">
-          Solo se muestran {{ num(data()!.items.length) }} de {{ num(data()!.total) }} tareas. Usa la lista
-          para verlas todas.
-        </p>
-      }
-      <div class="panel overflow-hidden" cdkDropListGroup>
-        <div class="border-line grid grid-cols-7 border-b text-sm font-semibold" aria-hidden="true">
-          @for (d of ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']; track d) {
-            <span class="py-2 text-center md:px-2 md:text-left">{{ d }}</span>
+          <div class="panel flex p-px max-sm:w-full" role="group" aria-label="Vista">
+            @for (v of views; track v.id) {
+              <button
+                class="min-h-10 rounded-[7px] px-3 font-medium max-sm:flex-1"
+                [class]="view() === v.id ? 'bg-primary text-on-primary' : 'hover:bg-sunken'"
+                [attr.aria-pressed]="view() === v.id"
+                (click)="go({ vista: v.id === 'mes' ? null : v.id, pagina: null })"
+              >
+                {{ v.label }}
+              </button>
+            }
+          </div>
+          <div class="flex grow flex-wrap items-center gap-3">
+            <label class="flex min-h-11 items-center gap-2 font-medium"
+              ><input
+                type="checkbox"
+                class="accent-primary size-5"
+                [checked]="mias() === '1'"
+                (change)="go({ mias: mias() ? null : '1', pagina: null })"
+              />Solo las mías</label
+            >
+            @if (view() === 'lista') {
+              <label class="flex min-h-11 items-center gap-2 font-medium"
+                ><input
+                  type="checkbox"
+                  class="accent-primary size-5"
+                  [checked]="hechas() === '1'"
+                  (change)="go({ hechas: hechas() ? null : '1', pagina: null })"
+                />Ver las hechas</label
+              >
+            }
+            @if (canManage()) {
+              <button class="btn btn-primary ml-auto px-3" (click)="editors.task()">
+                <mw-icon name="plus" [size]="18" />Nueva tarea
+              </button>
+            }
+          </div>
+          @if (view() !== 'lista') {
+            <div class="flex w-full items-center gap-2">
+              <h2 class="title mr-auto text-lg" aria-live="polite">{{ heading() }}</h2>
+              <button class="btn btn-quiet" (click)="go({ dia: null })">Hoy</button>
+              <button class="btn btn-quiet btn-icon" [attr.aria-label]="step('anterior')" (click)="move(-1)">
+                <mw-icon name="left" />
+              </button>
+              <button class="btn btn-quiet btn-icon" [attr.aria-label]="step('siguiente')" (click)="move(1)">
+                <mw-icon name="right" />
+              </button>
+            </div>
           }
         </div>
-        <ol class="grid grid-cols-7" [attr.aria-label]="heading()">
-          @for (c of cells(); track c.day; let i = $index) {
-            <li
-              class="group border-line relative min-w-0 md:p-1.5"
-              [class]="view() === 'mes' ? 'min-h-13 md:min-h-28' : 'min-h-13 md:min-h-[24rem]'"
-              [class.border-l]="i % 7"
-              [class.border-t]="i > 6"
-              [class.bg-sunken]="c.outside"
-              cdkDropList
-              [cdkDropListData]="c.day"
-              [cdkDropListSortingDisabled]="true"
-              (cdkDropListDropped)="drop($event)"
-            >
-              <!-- En pantallas pequeñas se toca el día y sus tareas salen debajo. -->
-              <button
-                class="flex h-full min-h-13 w-full flex-col items-center gap-1 pt-1.5 md:hidden"
-                [class]="day() === c.day ? 'bg-accent' : ''"
-                [attr.aria-pressed]="day() === c.day"
-                [attr.aria-label]="c.label"
-                (click)="go({ dia: c.day })"
-              >
-                <span
-                  class="grid size-7 place-items-center rounded-full text-sm tabular-nums"
-                  [class]="
-                    c.today ? 'bg-primary text-on-primary font-semibold' : c.outside ? 'text-ink-2' : ''
-                  "
-                  >{{ c.number }}</span
+        @if (list.status() === 'error') {
+          <div class="panel p-5">
+            <mw-state
+              kind="error"
+              title="No se han podido cargar las tareas"
+              action="Reintentar"
+              (act)="list.reload()"
+            />
+          </div>
+        } @else if (!data()) {
+          <mw-state kind="loading" />
+        } @else if (view() === 'lista') {
+          <ul class="panel px-2 py-1" aria-label="Tareas" [attr.aria-busy]="list.isLoading()">
+            @for (t of data()!.items; track t.id) {
+              <li class="border-line border-b last:border-0"><mw-task-row [task]="t" /></li>
+            } @empty {
+              <li class="p-3">
+                <mw-state [title]="hechas() ? 'Todavía no hay tareas hechas' : 'No hay tareas pendientes'" />
+              </li>
+            }
+          </ul>
+          @if (pages() > 1) {
+            <nav class="mt-3 flex items-center justify-between gap-3" aria-label="Páginas">
+              <p class="text-ink-2">Página {{ page() }} de {{ pages() }}, {{ num(data()!.total) }} tareas</p>
+              <div class="flex gap-2">
+                <button
+                  class="btn btn-quiet btn-icon"
+                  aria-label="Página anterior"
+                  [disabled]="page() <= 1"
+                  (click)="go({ pagina: page() - 1 })"
                 >
-                @if (c.open) {
-                  <span class="size-1.5 rounded-full" [class]="c.late ? 'bg-danger' : 'bg-primary'"></span>
-                }
-              </button>
-              <div class="hidden h-7 items-center justify-between md:flex">
-                <span
-                  class="grid size-7 place-items-center rounded-full text-sm tabular-nums"
-                  [class]="c.today ? 'bg-primary text-on-primary font-semibold' : 'text-ink-2'"
-                  >{{ c.number }}</span
+                  <mw-icon name="left" />
+                </button>
+                <button
+                  class="btn btn-quiet btn-icon"
+                  aria-label="Página siguiente"
+                  [disabled]="page() >= pages()"
+                  (click)="go({ pagina: page() + 1 })"
                 >
-                @if (canManage()) {
-                  <button
-                    class="hover:bg-sunken grid size-7 place-items-center rounded-[6px] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                    [attr.aria-label]="'Nueva tarea el ' + c.name"
-                    (click)="editors.task(undefined, { dueAt: c.day })"
-                  >
-                    <mw-icon name="plus" [size]="16" />
-                  </button>
-                }
+                  <mw-icon name="right" />
+                </button>
               </div>
-              <div class="mt-1 hidden flex-col gap-1 md:flex">
-                @for (t of c.shown; track t.id) {
+            </nav>
+          }
+        } @else {
+          @if (data()!.total > data()!.items.length) {
+            <p class="text-warning mb-3 font-medium">
+              Solo se muestran {{ num(data()!.items.length) }} de {{ num(data()!.total) }} tareas. Usa la
+              lista para verlas todas.
+            </p>
+          }
+          <div class="panel overflow-hidden" cdkDropListGroup>
+            <div class="border-line grid grid-cols-7 border-b text-sm font-semibold" aria-hidden="true">
+              @for (d of ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']; track d) {
+                <span class="py-2 text-center md:px-2 md:text-left">{{ d }}</span>
+              }
+            </div>
+            <ol class="grid grid-cols-7" [attr.aria-label]="heading()">
+              @for (c of cells(); track c.day; let i = $index) {
+                <li
+                  class="group border-line relative min-w-0 md:p-1"
+                  [class]="view() === 'mes' ? 'min-h-13 md:min-h-28' : 'min-h-13 md:min-h-[24rem]'"
+                  [class.border-l]="i % 7"
+                  [class.border-t]="i > 6"
+                  [class.bg-sunken]="c.outside"
+                  cdkDropList
+                  [cdkDropListData]="c.day"
+                  [cdkDropListSortingDisabled]="true"
+                  (cdkDropListDropped)="drop($event)"
+                >
+                  <!-- En pantallas pequeñas se toca el día y sus tareas salen debajo. -->
                   <button
-                    cdkDrag
-                    [cdkDragData]="t"
-                    [cdkDragDisabled]="!canManage()"
-                    [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
-                    class="bg-surface border-line hover:border-ink-2 w-full rounded-[6px] border px-2 py-1 text-left text-sm leading-tight"
-                    [class.truncate]="view() === 'mes'"
-                    [class]="t.status === 'done' ? 'text-ink-2' : isLate(t) ? 'text-danger font-medium' : ''"
-                    [attr.aria-label]="
-                      t.title + (isLate(t) ? ', atrasada' : t.status === 'done' ? ', hecha' : '')
-                    "
-                    [title]="t.title"
-                    (click)="editors.openTask(t)"
+                    class="flex h-full min-h-13 w-full flex-col items-center gap-1 pt-1.5 md:hidden"
+                    [class]="day() === c.day ? 'bg-accent' : ''"
+                    [attr.aria-pressed]="day() === c.day"
+                    [attr.aria-label]="c.label"
+                    (click)="go({ dia: c.day })"
                   >
-                    <span [class.line-through]="t.status === 'done'">{{ t.title }}</span>
-                    @if (view() === 'semana') {
-                      <span class="text-ink-2 mt-0.5 block text-xs font-normal"
-                        >{{ t.plotName ?? 'Toda la empresa' }}{{ t.assignee ? ', ' + t.assignee : '' }}</span
-                      >
+                    <span
+                      class="grid size-7 place-items-center rounded-full text-sm tabular-nums"
+                      [class]="
+                        c.today ? 'bg-primary text-on-primary font-semibold' : c.outside ? 'text-ink-2' : ''
+                      "
+                      >{{ c.number }}</span
+                    >
+                    @if (c.open) {
+                      <span
+                        class="size-1.5 rounded-full"
+                        [class]="c.late ? 'bg-danger' : 'bg-primary'"
+                      ></span>
                     }
                   </button>
-                }
-                @if (c.more) {
-                  <button
-                    class="min-h-6 px-2 text-left text-sm font-medium underline underline-offset-2"
-                    [attr.aria-label]="'Ver las ' + (c.more + c.shown.length) + ' tareas del ' + c.name"
-                    (click)="go({ vista: 'semana', dia: c.day })"
-                  >
-                    {{ c.more }} más
-                  </button>
-                }
-              </div>
-            </li>
+                  <div class="hidden h-7 items-center justify-between md:flex">
+                    <span
+                      class="grid size-7 place-items-center rounded-full text-sm tabular-nums"
+                      [class]="c.today ? 'bg-primary text-on-primary font-semibold' : 'text-ink-2'"
+                      >{{ c.number }}</span
+                    >
+                    @if (canManage()) {
+                      <button
+                        class="hover:bg-sunken grid size-7 place-items-center rounded-[6px] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                        [attr.aria-label]="'Nueva tarea el ' + c.name"
+                        (click)="editors.task(undefined, { dueAt: c.day })"
+                      >
+                        <mw-icon name="plus" [size]="16" />
+                      </button>
+                    }
+                  </div>
+                  <div class="mt-1 hidden flex-col gap-1 md:flex">
+                    @for (t of c.shown; track t.id) {
+                      <button
+                        cdkDrag
+                        [cdkDragData]="t"
+                        [cdkDragDisabled]="!canManage()"
+                        [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+                        class="bg-surface border-line hover:border-ink-2 w-full rounded-[6px] border px-1.5 py-1 text-left text-sm leading-tight wrap-break-word hyphens-auto xl:max-2xl:px-1 xl:max-2xl:text-[13px]"
+                        [class.truncate]="view() === 'mes'"
+                        [class]="
+                          t.status === 'done' ? 'text-ink-2' : isLate(t) ? 'text-danger font-medium' : ''
+                        "
+                        [attr.aria-label]="
+                          t.title + (isLate(t) ? ', atrasada' : t.status === 'done' ? ', hecha' : '')
+                        "
+                        [title]="t.title"
+                        (click)="editors.openTask(t)"
+                      >
+                        <span [class.line-through]="t.status === 'done'">{{ t.title }}</span>
+                        @if (view() === 'semana') {
+                          <span class="text-ink-2 mt-0.5 block text-xs font-normal"
+                            >{{ t.plotName ?? 'Toda la empresa'
+                            }}{{ t.assignee ? ', ' + t.assignee : '' }}</span
+                          >
+                        }
+                      </button>
+                    }
+                    @if (c.more) {
+                      <button
+                        class="min-h-6 px-2 text-left text-sm font-medium underline underline-offset-2"
+                        [attr.aria-label]="'Ver las ' + (c.more + c.shown.length) + ' tareas del ' + c.name"
+                        (click)="go({ vista: 'semana', dia: c.day })"
+                      >
+                        {{ c.more }} más
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+          </div>
+          <section class="mt-4 md:hidden" [attr.aria-label]="'Tareas del ' + dayTitle()">
+            <h2 class="title mb-2">{{ dayTitle() }}</h2>
+            <ul class="panel px-2 py-1">
+              @for (t of ofDay(); track t.id) {
+                <li class="border-line border-b last:border-0"><mw-task-row [task]="t" /></li>
+              } @empty {
+                <li class="text-ink-2 p-3">Sin tareas este día.</li>
+              }
+            </ul>
+            @if (canManage()) {
+              <button class="btn btn-quiet mt-3" (click)="editors.task(undefined, { dueAt: day() })">
+                <mw-icon name="plus" [size]="18" />Añadir a este día
+              </button>
+            }
+          </section>
+          @if (canManage()) {
+            <p class="text-ink-2 mt-3 hidden text-sm md:block">
+              Arrastra una tarea para cambiarla de día, o ábrela y edita su fecha.
+            </p>
           }
-        </ol>
-      </div>
-      <section class="mt-4 md:hidden" [attr.aria-label]="'Tareas del ' + dayTitle()">
-        <h2 class="title mb-2">{{ dayTitle() }}</h2>
-        <ul class="panel px-2 py-1">
-          @for (t of ofDay(); track t.id) {
-            <li class="border-line border-b last:border-0"><mw-task-row [task]="t" /></li>
-          } @empty {
-            <li class="text-ink-2 p-3">Sin tareas este día.</li>
-          }
-        </ul>
-        @if (canManage()) {
-          <button class="btn btn-quiet mt-3" (click)="editors.task(undefined, { dueAt: day() })">
-            <mw-icon name="plus" [size]="18" />Añadir a este día
-          </button>
         }
       </section>
-      @if (canManage()) {
-        <p class="text-ink-2 mt-3 hidden text-sm md:block">
-          Arrastra una tarea para cambiarla de día, o ábrela y edita su fecha.
-        </p>
-      }
-    }
+      <mw-today [class]="tasksFirst ? '' : 'max-xl:order-first'" />
+    </div>
   `,
 })
 export class AgendaPage {
@@ -270,9 +287,17 @@ export class AgendaPage {
 
   protected readonly editors = inject(Editors);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute).snapshot;
   private readonly records = inject(Records);
   private readonly toasts = inject(Toasts);
   private readonly session = inject(Session);
+  /**
+   * Con una sola columna va antes lo del día, salvo si se llega por un enlace a unas tareas concretas.
+   * Se decide al entrar, para que nada cambie de sitio al filtrar.
+   */
+  protected readonly tasksFirst = ['vista', 'dia', 'farmId', 'plotId'].some((key) =>
+    this.route.queryParamMap.has(key),
+  );
   protected readonly views = VIEWS;
   protected readonly num = num;
   protected readonly canManage = computed(() => this.session.can('tasks.manage'));

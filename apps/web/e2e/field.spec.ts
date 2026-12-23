@@ -40,8 +40,8 @@ test('desde el móvil se termina una tarea y su labor sale en la parcela', async
   });
   const phone = await context.newPage();
   await signIn(phone, 'campo');
-  await phone.getByRole('link', { name: 'Hoy' }).click();
-  const task = phone.getByRole('checkbox', { name: title });
+  await phone.getByRole('link', { name: 'Agenda', exact: true }).click();
+  const task = phone.getByRole('region', { name: 'Hoy', exact: true }).getByRole('checkbox', { name: title });
   await task.click();
   const dialog = phone.getByRole('dialog');
   await expect(dialog.getByLabel('Parcela')).toHaveValue(plotId);

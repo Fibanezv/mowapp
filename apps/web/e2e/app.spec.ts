@@ -1,6 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import type { ActivityView, Page as Paged, PlotView, TaskView } from '@mowapp/shared';
 import { api, noTiles } from './people';
+
+/** La agenda sin el bloque «Hoy», que repite algunas de sus tareas. */
+const allTasks = (page: Page) => page.getByRole('region', { name: 'Todas las tareas' });
 
 test('el panel resume cada finca y desde él se entra en la finca y en la parcela', async ({ page }) => {
   await page.goto('/');
@@ -141,9 +144,32 @@ test('cada parcela se dibuja con sus plantas', async ({ page }) => {
   await expect(page.getByText('No hay riegos registrados.')).toBeVisible();
 });
 
+test('la agenda lleva al lado lo de hoy y la dirección antigua entra en ella', async ({ page }) => {
+  const boxes = async () => {
+    const [tasks, today] = [allTasks(page), page.getByRole('region', { name: 'Hoy', exact: true })];
+    await expect(today.getByRole('heading', { name: 'Mis tareas' })).toBeVisible();
+    return [(await tasks.boundingBox())!, (await today.boundingBox())!] as const;
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/hoy');
+  await expect(page).toHaveURL(/\/agenda$/);
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Hoy' })).toHaveCount(0);
+  const [wide, side] = await boxes();
+  expect(side.x).toBeGreaterThan(wide.x + wide.width);
+  expect(wide.width / side.width).toBeCloseTo(2, 1);
+
+  // En el móvil va antes lo de hoy, salvo al llegar por un enlace a unas tareas concretas.
+  await page.setViewportSize({ width: 390, height: 844 });
+  let [tasks, today] = await boxes();
+  expect(today.y).toBeLessThan(tasks.y);
+  await page.goto('/agenda?vista=lista');
+  [tasks, today] = await boxes();
+  expect(today.y).toBeGreaterThan(tasks.y);
+});
+
 test('completar una tarea se guarda y se puede deshacer', async ({ page }) => {
   await page.goto('/agenda?vista=lista');
-  const task = page.getByRole('checkbox', { name: /Pedir analítica/ });
+  const task = allTasks(page).getByRole('checkbox', { name: /Pedir analítica/ });
   await expect(task).toHaveAttribute('aria-checked', 'false');
   await task.click();
   await expect(page.locator('mw-toasts')).toContainText('Hecho');
@@ -157,7 +183,7 @@ test('completar una tarea se guarda y se puede deshacer', async ({ page }) => {
 test('si el servidor falla, la tarea vuelve a su estado', async ({ page }) => {
   await page.route('**/api/v1/tasks/*', (r) => r.fulfill({ status: 500, json: {} }));
   await page.goto('/agenda?vista=lista');
-  const task = page.getByRole('checkbox', { name: /Limpiar destilador/ });
+  const task = allTasks(page).getByRole('checkbox', { name: /Limpiar destilador/ });
   await task.click();
   await expect(page.locator('mw-toasts')).toContainText('No se ha podido guardar');
   await expect(task).toHaveAttribute('aria-checked', 'false');
@@ -194,7 +220,6 @@ test('el buscador rápido lleva a una parcela con el teclado', async ({ page }) 
 
 for (const path of [
   '/',
-  '/hoy',
   '/agenda',
   '/agenda?vista=semana',
   '/agenda?vista=lista',
