@@ -19,7 +19,7 @@ const sum = (rows: { value: number }[]) => rows.reduce((s, m) => s + m.value, 0)
 export class HoursWidget {
   private readonly farm = inject(Farm);
   protected readonly months = computed(() =>
-    monthly(this.farm.activities(), todayIso(), (a) => a.minutes ?? 0),
+    monthly(this.farm.activities(), todayIso(), (a) => (a.minutes ?? 0) * (a.people ?? 1)),
   );
   protected readonly total = computed(() => num(Math.round(sum(this.months()) / 60)));
   protected readonly describe = (minutes: number) => duration(minutes);

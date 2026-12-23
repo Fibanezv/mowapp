@@ -1,5 +1,16 @@
-import type { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import type { CanDeactivateFn, Routes } from '@angular/router';
 import { allowed, passwordPending, signedIn, signedOut } from './core/session';
+import { Confirm } from './ui/confirm';
+
+/** Avisa antes de salir de un formulario con cambios sin guardar. */
+const unsaved: CanDeactivateFn<{ dirty(): boolean }> = (page) =>
+  !page?.dirty() ||
+  inject(Confirm).ask({
+    title: '¿Salir sin guardar?',
+    text: 'Se perderán los cambios de esta parcela.',
+    action: 'Salir sin guardar',
+  });
 
 export const routes: Routes = [
   {
@@ -25,14 +36,58 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/dashboard').then((m) => m.DashboardPage),
       },
       {
-        path: 'parcelas',
+        path: 'hoy',
+        title: 'Hoy · Mowapp',
+        loadComponent: () => import('./pages/today').then((m) => m.TodayPage),
+      },
+      {
+        path: 'agenda',
+        title: 'Agenda · Mowapp',
+        loadComponent: () => import('./pages/agenda').then((m) => m.AgendaPage),
+      },
+      {
+        path: 'campo',
         title: 'Parcelas · Mowapp',
         loadComponent: () => import('./pages/plots').then((m) => m.PlotsPage),
+      },
+      {
+        path: 'campo/parcelas/nueva',
+        title: 'Nueva parcela · Mowapp',
+        canActivate: [allowed('field.edit')],
+        canDeactivate: [unsaved],
+        loadComponent: () => import('./pages/plot-editor').then((m) => m.PlotEditorPage),
+      },
+      {
+        path: 'campo/parcelas/:id',
+        title: 'Editar parcela · Mowapp',
+        canActivate: [allowed('field.edit')],
+        canDeactivate: [unsaved],
+        loadComponent: () => import('./pages/plot-editor').then((m) => m.PlotEditorPage),
+      },
+      {
+        path: 'campo/cultivos',
+        title: 'Cultivos · Mowapp',
+        loadComponent: () => import('./pages/crops').then((m) => m.CropsPage),
+      },
+      {
+        path: 'campo/campanas',
+        title: 'Campañas · Mowapp',
+        loadComponent: () => import('./pages/campaigns').then((m) => m.CampaignsPage),
+      },
+      {
+        path: 'campo/fincas',
+        title: 'Fincas · Mowapp',
+        loadComponent: () => import('./pages/farms').then((m) => m.FarmsPage),
       },
       {
         path: 'labores',
         title: 'Labores · Mowapp',
         loadComponent: () => import('./pages/activities').then((m) => m.ActivitiesPage),
+      },
+      {
+        path: 'labores/cosechas',
+        title: 'Cosechas · Mowapp',
+        loadComponent: () => import('./pages/harvests').then((m) => m.HarvestsPage),
       },
       {
         path: 'equipo',

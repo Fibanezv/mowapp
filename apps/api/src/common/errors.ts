@@ -5,6 +5,7 @@ import {
   type ExceptionFilter,
   HttpException,
   Logger,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import type { ApiError } from '@mowapp/shared';
 import type { Response } from 'express';
@@ -45,9 +46,22 @@ export class ApiErrorFilter implements ExceptionFilter {
   }
 }
 
-/** Para `.catch()`: convierte el choque de correo único en un error que entiende el formulario. */
-export function emailTaken(error: unknown): never {
+/** Error que el formulario coloca junto a su campo. */
+export const fieldError = (field: string, message: string) =>
+  new UnprocessableEntityException({ code: 'datos_invalidos', message, fields: { [field]: message } });
+
+/** Para `.catch()`: convierte el choque de un valor único en un error que entiende el formulario. */
+const taken = (code: string, field: string, message: string) => (error: unknown) => {
   if ((error as { code?: string } | null)?.code !== 'P2002') throw error;
-  const message = 'Ese correo ya tiene cuenta';
-  throw new ConflictException({ code: 'correo_en_uso', message, fields: { email: message } });
-}
+  throw new ConflictException({ code, message, fields: { [field]: message } });
+};
+export const emailTaken: (error: unknown) => never = taken(
+  'correo_en_uso',
+  'email',
+  'Ese correo ya tiene cuenta',
+);
+export const nameTaken: (error: unknown) => never = taken(
+  'nombre_en_uso',
+  'name',
+  'Ya hay otro con ese nombre',
+);

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { describeApi } from '../src/app.js';
 import type { PrismaService } from '../src/common/prisma.service.js';
-import { address, login, PASSWORD, start, tenant, unique } from './helpers.js';
+import { address, login, PASSWORD, samples, start, tenant, unique } from './helpers.js';
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 type Tenant = Awaited<ReturnType<typeof tenant>>;
@@ -34,6 +34,13 @@ const PUBLIC = ['get /health', 'post /auth/login'];
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 const fill = (path: string, id = NO_ID) => path.replace(/\{\w+\}/g, id);
 
+const archivable = (path: string, id: string, body: object) => ({
+  [`patch /${path}/{id}`]: { id, body },
+  [`post /${path}/{id}/archive`]: { id },
+  [`post /${path}/{id}/restore`]: { id },
+  [`delete /${path}/{id}`]: { id },
+});
+
 /** Se aplica sola a cada ruta nueva: si le falta una regla o un caso, falla. */
 describe('todas las rutas', () => {
   it('piden sesión, salvo las públicas', async () => {
@@ -58,13 +65,44 @@ describe('todas las rutas', () => {
   });
 
   it('con identificador, no llegan a los datos de otra empresa', async () => {
-    const task = await db.task.create({ data: { organizationId: other.id, title: 'Secreta' } });
-    const plot = await db.plot.findFirstOrThrow({ where: { organizationId: { not: mine.id } } });
+    const organizationId = other.id;
+    const [task, farm, plot, crop, campaign] = await Promise.all([
+      db.task.create({ data: { organizationId, title: 'Secreta' } }),
+      db.farm.create({ data: { organizationId, name: 'Ajena' } }),
+      db.plot.create({ data: { organizationId, name: 'Ajena', centroidLat: 40, centroidLon: -1 } }),
+      db.crop.create({ data: { organizationId, name: 'Ajeno', varieties: [] } }),
+      db.campaign.create({ data: { organizationId, name: 'Ajena' } }),
+    ]);
+    const planting = await db.planting.create({
+      data: { organizationId, plotId: plot.id, cropId: crop.id },
+    });
+    const activity = await db.activity.create({
+      data: { organizationId, plotId: plot.id, kind: 'labor', performedAt: new Date('2026-01-01') },
+    });
+    const own = await db.plot.create({ data: { organizationId: mine.id, name: 'Propia' } });
+    const ownCrop = await db.crop.create({
+      data: { organizationId: mine.id, name: 'Propio', varieties: [] },
+    });
+    const bodies = samples(own.id, ownCrop.id);
     const foreign = await login(app, other.people[0]!.email);
     const device = (await foreign.call('get', '/profile/sessions')).body[0].id as string;
     const member = other.people[0]!.memberId;
     const cases: Record<string, { id: string; body?: object }> = {
       'patch /tasks/{id}': { id: task.id, body: { status: 'done' } },
+      'put /tasks/{id}': { id: task.id, body: bodies.task },
+      'patch /tasks/{id}/date': { id: task.id, body: { dueAt: '2026-01-01' } },
+      'delete /tasks/{id}': { id: task.id },
+      'put /activities/{id}': { id: activity.id, body: bodies.activity },
+      'delete /activities/{id}': { id: activity.id },
+      'patch /plantings/{id}': { id: planting.id, body: bodies.planting },
+      'delete /plantings/{id}': { id: planting.id },
+      'patch /campaigns/{id}': { id: campaign.id, body: { name: 'Mía', startDate: '', endDate: '' } },
+      'post /campaigns/{id}/close': { id: campaign.id },
+      'post /campaigns/{id}/reopen': { id: campaign.id },
+      'delete /campaigns/{id}': { id: campaign.id },
+      ...archivable('farms', farm.id, bodies.farm),
+      ...archivable('plots', plot.id, bodies.plot),
+      ...archivable('crops', crop.id, bodies.crop),
       'get /weather/{id}': { id: plot.id },
       'delete /profile/sessions/{id}': { id: device },
       'patch /team/{id}': { id: member, body: { role: 'viewer' } },
@@ -82,6 +120,26 @@ describe('todas las rutas', () => {
     }
     expect((await db.task.findUniqueOrThrow({ where: { id: task.id } })).status).toBe('pending');
     await foreign.call('get', '/auth/session').expect(200);
+
+    // Tampoco se pueden enlazar desde un formulario propio.
+    const links: [string, object, string][] = [
+      ['/plots', { ...bodies.plot, farmId: farm.id }, 'farmId'],
+      ['/plantings', { ...bodies.planting, plotId: plot.id }, 'plotId'],
+      ['/plantings', { ...bodies.planting, cropId: crop.id }, 'cropId'],
+      ['/plantings', { ...bodies.planting, campaignId: campaign.id }, 'campaignId'],
+      ['/tasks', { ...bodies.task, plotId: plot.id }, 'plotId'],
+      ['/tasks', { ...bodies.task, assigneeId: other.people[0]!.userId }, 'assigneeId'],
+      ['/activities', { ...bodies.activity, plotId: plot.id }, 'plotId'],
+      ['/activities', { ...bodies.activity, plantingId: planting.id }, 'plantingId'],
+    ];
+    for (const [path, body, field] of links) {
+      const res = await owner.call('post', path).send(body);
+      expect([path, res.status, Object.keys(res.body.fields ?? {})]).toEqual([path, 422, [field]]);
+    }
+    await owner
+      .call('post', '/activities')
+      .send({ ...bodies.activity, taskId: task.id })
+      .expect(404);
   });
 });
 
@@ -125,6 +183,11 @@ describe('sesión', () => {
     expect(all.filter((r) => r.status === 429)).toHaveLength(7);
     await attempt(email, PASSWORD).expect(429);
     await team.remove();
+  });
+
+  it('varias personas pueden entrar a la vez', async () => {
+    const all = [...mine.people, ...mine.people, ...mine.people].map((p) => attempt(p.email, PASSWORD));
+    expect((await Promise.all(all)).map((r) => r.status)).toEqual(all.map(() => 200));
   });
 
   it('caduca y se cierra', async () => {

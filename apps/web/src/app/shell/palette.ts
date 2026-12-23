@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   effect,
+  EnvironmentInjector,
   inject,
   Injectable,
   signal,
@@ -77,6 +78,7 @@ export class Palette {
   protected readonly farm = inject(Farm);
   private readonly theme = inject(ThemeService);
   private readonly session = inject(Session);
+  private readonly injector = inject(EnvironmentInjector);
   protected readonly query = signal('');
   protected readonly active = signal(0);
   /** Intro pulsado antes de que lleguen las parcelas: se ejecuta en cuanto haya resultado. */
@@ -84,7 +86,28 @@ export class Palette {
 
   private readonly commands = computed<Command[]>(() => [
     { label: 'Panel', hint: 'Página', icon: 'panel', run: () => this.router.navigate(['/']) },
-    { label: 'Parcelas', hint: 'Página', icon: 'plots', run: () => this.router.navigate(['/parcelas']) },
+    { label: 'Hoy', hint: 'Página', icon: 'today', run: () => this.router.navigate(['/hoy']) },
+    { label: 'Agenda', hint: 'Página', icon: 'agenda', run: () => this.router.navigate(['/agenda']) },
+    { label: 'Parcelas', hint: 'Página', icon: 'plots', run: () => this.router.navigate(['/campo']) },
+    ...(
+      [
+        ['Cultivos', '/campo/cultivos'],
+        ['Campañas', '/campo/campanas'],
+        ['Fincas', '/campo/fincas'],
+        ['Cosechas', '/labores/cosechas'],
+      ] as const
+    ).map(([label, path]) => ({
+      label,
+      hint: 'Página',
+      icon: 'right' as const,
+      run: () => this.router.navigate([path]),
+    })),
+    ...(this.session.can('activities.register')
+      ? [{ label: 'Anotar labor', hint: 'Acción', icon: 'plus' as const, run: () => this.edit('activity') }]
+      : []),
+    ...(this.session.can('tasks.manage')
+      ? [{ label: 'Nueva tarea', hint: 'Acción', icon: 'plus' as const, run: () => this.edit('task') }]
+      : []),
     { label: 'Labores', hint: 'Página', icon: 'work', run: () => this.router.navigate(['/labores']) },
     { label: 'Empresa', hint: 'Página', icon: 'company', run: () => this.router.navigate(['/empresa']) },
     ...(this.session.can('team.manage')
@@ -104,7 +127,7 @@ export class Palette {
       icon: 'plots' as const,
       run: () => {
         this.farm.plotId.set(p.id);
-        return this.router.navigate(['/parcelas']);
+        return this.router.navigate(['/campo']);
       },
     })),
     {
@@ -124,6 +147,13 @@ export class Palette {
       const first = this.results()[0];
       if (this.waiting() && first) untracked(() => this.run(first));
     });
+  }
+
+  /** Los formularios se cargan al usarlos, para no pesar en el arranque. */
+  private async edit(what: 'activity' | 'task') {
+    const { injector } = this;
+    const { Editors } = await import('../pages/editors');
+    await injector.get(Editors)[what]();
   }
 
   protected search(e: Event) {

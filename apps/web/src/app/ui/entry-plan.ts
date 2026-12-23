@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import type { PlotView, Position } from '@mowapp/shared';
-import { aerial } from '../core/series';
+import { aerial, SAMPLE_PLOT } from '../core/series';
 import { PlotDrawing } from './plot-drawing';
 
 /** Parcelas inventadas, con el mismo dibujo que el plano de la aplicación. */
@@ -62,18 +62,7 @@ const FIELDS: [string, Position[]][] = [
 ];
 const plots = FIELDS.map(([crop, corners], i): PlotView => {
   const ring = corners.map(([x, y]): Position => [x / 1000, -y / 1000]);
-  return {
-    id: String(i),
-    name: '',
-    kind: '',
-    crop,
-    variety: null,
-    plantedAt: null,
-    areaHa: null,
-    location: null,
-    center: null,
-    ring: [...ring, ring[0]!],
-  };
+  return { ...SAMPLE_PLOT, id: String(i), crop, ring: [...ring, ring[0]!] };
 });
 
 @Component({

@@ -18,7 +18,9 @@ model Organization {
   createdAt   DateTime        @default(now()) @map("created_at")
   memberships Membership[]
   sessions    LoginSession[]
+  farms       Farm[]
   plots       Plot[]
+  crops       Crop[]
   campaigns   Campaign[]
   plantings   Planting[]
   tasks       Task[]
@@ -42,6 +44,8 @@ model User {
   createdAt           DateTime       @default(now()) @map("created_at")
   memberships         Membership[]
   sessions            LoginSession[]
+  tasks               Task[]
+  activities          Activity[]
 
   @@map("users")
 }
@@ -86,18 +90,43 @@ model LoginAttempt {
   @@map("login_attempts")
 }
 
+model Farm {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  name           String       @db.VarChar(120)
+  location       String?      @db.VarChar(120)
+  notes          String?      @db.Text
+  archivedAt     DateTime?    @map("archived_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  plots          Plot[]
+
+  @@unique([organizationId, name])
+  @@map("farms")
+}
+
 model Plot {
   id             String       @id @default(uuid()) @db.Char(36)
   organizationId String       @map("organization_id") @db.Char(36)
   name           String       @db.VarChar(120)
   kind           String       @default("parcela") @db.VarChar(40)
+  farmId         String?      @map("farm_id") @db.Char(36)
   locationName   String?      @map("location_name") @db.VarChar(120)
+  /// La que se muestra: la escrita a mano o, si no hay, la del contorno.
   areaHa         Decimal?     @map("area_ha") @db.Decimal(12, 4)
+  declaredAreaHa Decimal?     @map("declared_area_ha") @db.Decimal(12, 4)
+  irrigation     String?      @db.VarChar(20)
+  soil           String?      @db.VarChar(80)
+  /// Catastro o SIGPAC.
+  reference      String?      @db.VarChar(60)
+  notes          String?      @db.Text
   centroidLat    Decimal?     @map("centroid_lat") @db.Decimal(10, 6)
   centroidLon    Decimal?     @map("centroid_lon") @db.Decimal(10, 6)
   polygon        Json?
+  archivedAt     DateTime?    @map("archived_at")
   createdAt      DateTime     @default(now()) @map("created_at")
   organization   Organization @relation(fields: [organizationId], references: [id])
+  farm           Farm?        @relation(fields: [farmId], references: [id])
   plantings      Planting[]
   tasks          Task[]
   activities     Activity[]
@@ -106,12 +135,29 @@ model Plot {
   @@map("plots")
 }
 
+model Crop {
+  id             String       @id @default(uuid()) @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  name           String       @db.VarChar(120)
+  /// Dura varios años y no va ligado a una campaña.
+  permanent      Boolean      @default(false)
+  /// Lista de nombres. Quitar uno no cambia las siembras ya anotadas.
+  varieties      Json
+  archivedAt     DateTime?    @map("archived_at")
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  plantings      Planting[]
+
+  @@unique([organizationId, name])
+  @@map("crops")
+}
+
 model Campaign {
   id             String       @id @default(uuid()) @db.Char(36)
   organizationId String       @map("organization_id") @db.Char(36)
   name           String       @db.VarChar(120)
   startDate      DateTime?    @map("start_date") @db.Date
   endDate        DateTime?    @map("end_date") @db.Date
+  closedAt       DateTime?    @map("closed_at")
   organization   Organization @relation(fields: [organizationId], references: [id])
   plantings      Planting[]
 
@@ -123,13 +169,19 @@ model Planting {
   organizationId String       @map("organization_id") @db.Char(36)
   plotId         String       @map("plot_id") @db.Char(36)
   campaignId     String?      @map("campaign_id") @db.Char(36)
-  cropName       String       @map("crop_name") @db.VarChar(120)
+  cropId         String       @map("crop_id") @db.Char(36)
   variety        String?      @db.VarChar(120)
   plantedAt      DateTime?    @map("planted_at") @db.Date
+  finishedAt     DateTime?    @map("finished_at") @db.Date
+  plantCount     Int?         @map("plant_count")
+  /// Marco de plantación, tal como se escribe: «6 × 5 m».
+  spacing        String?      @db.VarChar(40)
+  notes          String?      @db.Text
   status         String       @default("active") @db.VarChar(30)
   organization   Organization @relation(fields: [organizationId], references: [id])
   plot           Plot         @relation(fields: [plotId], references: [id])
   campaign       Campaign?    @relation(fields: [campaignId], references: [id])
+  crop           Crop         @relation(fields: [cropId], references: [id])
   activities     Activity[]
 
   @@map("plantings")
@@ -143,9 +195,19 @@ model Task {
   dueAt          DateTime?    @map("due_at") @db.Date
   status         String       @default("pending") @db.VarChar(20)
   priority       String       @default("normal") @db.VarChar(20)
+  assigneeId     String?      @map("assignee_id") @db.Char(36)
+  /// Tipo de labor que se registra al terminarla.
+  kind           String?      @db.VarChar(40)
+  notes          String?      @db.Text
+  repeat         String?      @map("repeat_every") @db.VarChar(20)
+  /// Tarea de la que esta es la repetición. Único: terminarla dos veces no crea dos.
+  previousId     String?      @unique @map("previous_id") @db.Char(36)
+  completedAt    DateTime?    @map("completed_at")
   createdAt      DateTime     @default(now()) @map("created_at")
   organization   Organization @relation(fields: [organizationId], references: [id])
   plot           Plot?        @relation(fields: [plotId], references: [id])
+  assignee       User?        @relation(fields: [assigneeId], references: [id])
+  activity       Activity?
 
   @@index([organizationId, status, dueAt])
   @@map("tasks")
@@ -162,11 +224,19 @@ model Activity {
   waterLiters     Decimal?        @map("water_liters") @db.Decimal(14, 2)
   quantity        Decimal?        @db.Decimal(14, 2)
   quantityUnit    String?         @map("quantity_unit") @db.VarChar(20)
+  /// La duración es por persona.
+  people          Int?
+  quality         String?         @db.VarChar(40)
+  destination     String?         @db.VarChar(80)
   notes           String?         @db.Text
+  taskId          String?         @unique @map("task_id") @db.Char(36)
+  createdById     String?         @map("created_by_id") @db.Char(36)
   createdAt       DateTime        @default(now()) @map("created_at")
   organization    Organization    @relation(fields: [organizationId], references: [id])
   plot            Plot            @relation(fields: [plotId], references: [id])
   planting        Planting?       @relation(fields: [plantingId], references: [id])
+  task            Task?           @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  createdBy       User?           @relation(fields: [createdById], references: [id])
   movements       StockMovement[]
 
   @@index([organizationId, performedAt])

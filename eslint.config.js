@@ -9,6 +9,7 @@ export default ts.config(
       '**/.angular/**',
       '**/generated/**',
       'web/**',
+      'apps/web/public/**',
       'privado/**',
       '.venv/**',
       '**/test-results/**',

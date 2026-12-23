@@ -1,0 +1,187 @@
+import { z } from 'zod';
+import {
+  ACTIVITY_KINDS,
+  type ActivityKind,
+  PRIORITIES,
+  type Priority,
+  type Repeat,
+  REPEATS,
+  TASK_STATUSES,
+  type TaskStatus,
+} from './catalog.js';
+import { listQuery } from './contracts.js';
+import { optionalDate, optionalId, optionalNumber, optionalText, requiredId } from './inputs.js';
+
+/* Trabajo: tareas, labores y cosechas. */
+
+const none = <T extends z.ZodType>(schema: T) =>
+  z.union([schema, z.literal(''), z.null()], 'Elige una opción de la lista').transform((v) => v || null);
+
+export const taskInput = z
+  .object({
+    title: z.string().trim().min(2, 'Escribe al menos 2 letras').max(160, 'Es demasiado largo'),
+    plotId: optionalId,
+    assigneeId: optionalId,
+    dueAt: optionalDate,
+    priority: z.enum(PRIORITIES),
+    kind: none(z.enum(ACTIVITY_KINDS)),
+    repeat: none(z.enum(REPEATS)),
+    notes: optionalText(2000),
+  })
+  .refine((t) => !t.repeat || t.dueAt, {
+    path: ['dueAt'],
+    message: 'Para repetirla hace falta una fecha',
+  });
+export type TaskInput = z.infer<typeof taskInput>;
+
+export const taskPatch = z.object({ status: z.enum(TASK_STATUSES) });
+export type TaskPatch = z.infer<typeof taskPatch>;
+export const taskDate = z.object({ dueAt: optionalDate });
+export type TaskDate = z.infer<typeof taskDate>;
+
+export const taskQuery = listQuery.extend({
+  pageSize: z.coerce.number().int().min(1).max(500).default(50),
+  state: z.enum(['open', 'done', 'all']).default('open'),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  mine: z.enum(['true', 'false']).default('false'),
+  plotId: z.uuid().optional(),
+});
+export type TaskQuery = z.infer<typeof taskQuery>;
+
+/** Siguiente fecha de una tarea que se repite. El 31 pasa al último día si el mes es más corto. */
+export function nextDate(iso: string, repeat: Repeat): string {
+  const date = new Date(iso);
+  if (repeat === 'weekly' || repeat === 'biweekly')
+    date.setUTCDate(date.getUTCDate() + (repeat === 'weekly' ? 7 : 14));
+  else {
+    const day = date.getUTCDate();
+    date.setUTCDate(1);
+    date.setUTCMonth(date.getUTCMonth() + (repeat === 'monthly' ? 1 : 12));
+    const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+    date.setUTCDate(Math.min(day, last));
+  }
+  return date.toISOString().slice(0, 10);
+}
+
+/** Datos que tiene cada tipo de labor, además de la fecha, la duración y las notas. */
+export const ACTIVITY_FIELDS: Record<ActivityKind, readonly ('water' | 'quantity' | 'harvest')[]> = {
+  labor: [],
+  riego: ['water'],
+  insumo: ['quantity'],
+  incidencia: [],
+  cosecha: ['quantity', 'harvest'],
+};
+
+export const activityInput = z
+  .object({
+    kind: z.enum(ACTIVITY_KINDS),
+    plotId: requiredId,
+    plantingId: optionalId,
+    date: z.iso
+      .date('Escribe una fecha válida')
+      // Un día de margen, por la diferencia horaria entre el servidor y quien escribe.
+      .refine((d) => Date.parse(d) <= Date.now() + 86_400_000, 'No puede ser una fecha futura'),
+    /** Por persona. */
+    hours: optionalNumber(1000),
+    people: optionalNumber(500, { decimals: 0, min: 1 }),
+    cubicMeters: optionalNumber(1_000_000, { decimals: 3 }),
+    quantity: optionalNumber(100_000_000),
+    unit: optionalText(20),
+    quality: optionalText(40),
+    destination: optionalText(80),
+    notes: optionalText(2000),
+    /** Tarea que se da por hecha al guardar la labor. */
+    taskId: optionalId.optional(),
+  })
+  .superRefine((a, ctx) => {
+    const need = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
+    const fields = ACTIVITY_FIELDS[a.kind];
+    if (fields.includes('quantity')) {
+      if (!a.quantity) need('quantity', 'Escribe la cantidad');
+      if (!a.unit) need('unit', 'Escribe la unidad: kg, l…');
+    }
+    if (a.kind === 'riego' && !a.cubicMeters && !a.hours)
+      need('cubicMeters', 'Escribe el agua o las horas de riego');
+    if (a.kind !== 'riego' && a.kind !== 'cosecha' && !a.notes)
+      need('notes', 'Describe brevemente qué se hizo');
+  })
+  // Lo que no corresponde al tipo se descarta, por si se cambió de tipo con el formulario a medias.
+  .transform((a) => {
+    const fields = ACTIVITY_FIELDS[a.kind];
+    const quantity = fields.includes('quantity');
+    const harvest = fields.includes('harvest');
+    return {
+      ...a,
+      cubicMeters: fields.includes('water') ? a.cubicMeters : null,
+      quantity: quantity ? a.quantity : null,
+      unit: quantity ? a.unit : null,
+      quality: harvest ? a.quality : null,
+      destination: harvest ? a.destination : null,
+    };
+  });
+export type ActivityInput = z.infer<typeof activityInput>;
+
+export const activityQuery = listQuery.extend({
+  kind: z.enum(ACTIVITY_KINDS).optional(),
+  plotId: z.uuid().optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  sort: z.enum(['date', '-date', 'plot', '-plot', 'minutes', '-minutes']).default('-date'),
+});
+export type ActivityQuery = z.infer<typeof activityQuery>;
+export const periodQuery = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional() });
+export type PeriodQuery = z.infer<typeof periodQuery>;
+
+export interface TaskView {
+  id: string;
+  title: string;
+  plotId: string | null;
+  plotName: string | null;
+  assigneeId: string | null;
+  assignee: string | null;
+  dueAt: string | null;
+  status: TaskStatus;
+  priority: Priority;
+  kind: ActivityKind | null;
+  repeat: Repeat | null;
+  notes: string | null;
+  /** Labor que se registró al terminarla. */
+  activityId: string | null;
+}
+
+export interface ActivityView {
+  id: string;
+  kind: ActivityKind;
+  date: string;
+  plotId: string;
+  plotName: string;
+  plantingId: string | null;
+  crop: string | null;
+  /** Por persona. */
+  minutes: number | null;
+  people: number | null;
+  liters: number | null;
+  quantity: number | null;
+  unit: string | null;
+  quality: string | null;
+  destination: string | null;
+  notes: string | null;
+  author: string | null;
+  /** Quien consulta puede corregirla o borrarla. */
+  editable: boolean;
+}
+
+/** Total cosechado de un cultivo en una unidad. No se suman unidades distintas. */
+export interface HarvestTotal {
+  crop: string | null;
+  unit: string;
+  quantity: number;
+  harvests: number;
+  plots: { name: string; quantity: number }[];
+}
+
+export interface PersonView {
+  id: string;
+  name: string;
+}

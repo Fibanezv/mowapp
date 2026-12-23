@@ -24,3 +24,4 @@ packages/*/dist/
 apps/api/src/generated/
 test-results/
 playwright-report/
+apps/web/public/mapa/

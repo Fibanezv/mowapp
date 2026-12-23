@@ -11,11 +11,12 @@ import {
 import { Farm } from '../core/farm';
 import type { PlotShape } from '../core/series';
 import { PlotDrawing } from '../ui/plot-drawing';
+import { State } from '../ui/state';
 
 /** Plano de la finca. Al elegir una parcela, el resto de la pantalla muestra solo sus datos. */
 @Component({
   selector: 'mw-farm-plan',
-  imports: [PlotDrawing],
+  imports: [PlotDrawing, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'relative block overflow-hidden rounded-[7px]' },
   styles: `
@@ -57,6 +58,13 @@ import { PlotDrawing } from '../ui/plot-drawing';
     }
   `,
   template: `
+    @if (!farm.scene().shapes.length) {
+      <mw-state
+        class="p-5"
+        title="Todavía no hay parcelas dibujadas"
+        text="Al dibujar una parcela en el mapa aparecerá aquí su plano."
+      />
+    }
     <svg
       class="absolute inset-0 h-full w-full"
       [attr.viewBox]="viewBox()"

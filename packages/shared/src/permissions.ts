@@ -4,8 +4,16 @@ import type { Role } from './catalog.js';
 export const PERMISSIONS = {
   'organization.edit': ['owner'],
   'team.manage': ['owner'],
+  /** Fincas, parcelas, cultivos, campañas y siembras. */
+  'field.edit': ['owner', 'manager'],
+  'campaign.reopen': ['owner'],
   'sales.view': ['owner', 'manager', 'sales'],
   'tasks.complete': ['owner', 'manager', 'worker'],
+  'tasks.manage': ['owner', 'manager'],
+  /** Anotar labores y corregir las propias. */
+  'activities.register': ['owner', 'manager', 'worker'],
+  /** Corregir y borrar las de cualquiera. */
+  'activities.manage': ['owner', 'manager'],
 } as const satisfies Record<string, readonly Role[]>;
 export type Permission = keyof typeof PERMISSIONS;
 

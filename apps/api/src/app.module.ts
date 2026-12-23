@@ -13,6 +13,12 @@ import { ProfileController } from './modules/profile/profile.controller.js';
 import { TasksController } from './modules/tasks/tasks.controller.js';
 import { TeamController } from './modules/team/team.controller.js';
 import { WeatherController } from './modules/weather/weather.controller.js';
+import { FarmsController } from './modules/field/farms.controller.js';
+import { PlotsController } from './modules/field/plots.controller.js';
+import { CropsController } from './modules/field/crops.controller.js';
+import { CampaignsController } from './modules/field/campaigns.controller.js';
+import { PlantingsController } from './modules/field/plantings.controller.js';
+import { PeopleController } from './modules/people/people.controller.js';
 
 @Module({
   controllers: [
@@ -24,6 +30,12 @@ import { WeatherController } from './modules/weather/weather.controller.js';
     DashboardController,
     ActivitiesController,
     TasksController,
+    PeopleController,
+    FarmsController,
+    PlotsController,
+    CropsController,
+    CampaignsController,
+    PlantingsController,
     WeatherController,
   ],
   providers: [

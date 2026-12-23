@@ -1,32 +1,40 @@
-import { HttpClient, httpResource } from '@angular/common/http';
+import { httpResource } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { Dashboard, TaskView, Weather } from '@mowapp/shared';
-import { firstValueFrom } from 'rxjs';
 import { num } from './format';
 import { aerial } from './series';
+import { live, Records } from './records';
 import { Session } from './session';
 import { Toasts } from '../ui/toasts';
 
 /** Datos de la explotación y parcela seleccionada, compartidos por todos los widgets. */
 @Injectable({ providedIn: 'root' })
 export class Farm {
-  private readonly http = inject(HttpClient);
+  private readonly records = inject(Records);
   private readonly toasts = inject(Toasts);
   private readonly session = inject(Session);
 
-  readonly board = httpResource<Dashboard>(() => (this.session.ready() ? '/api/v1/dashboard' : undefined));
+  readonly board = live<Dashboard>(() => (this.session.ready() ? '/api/v1/dashboard' : undefined));
   readonly data = computed(() => (this.board.hasValue() ? this.board.value() : null));
   readonly plotId = signal<string | null>(null);
 
   readonly plots = computed(() => this.data()?.plots ?? []);
-  readonly scene = computed(() => aerial(this.plots()));
+  /** Finca elegida en la página de parcelas; vacía, todas. */
+  readonly farmId = signal('');
+  readonly shown = computed(() => this.plots().filter((p) => !this.farmId() || p.farmId === this.farmId()));
+  readonly scene = computed(() => aerial(this.shown()));
   readonly plot = computed(() => this.plots().find((p) => p.id === this.plotId()) ?? null);
   readonly activities = computed(() => this.only(this.data()?.activities ?? []));
   readonly tasks = computed(() => this.only(this.data()?.tasks ?? []));
   readonly lots = computed(() => this.only(this.data()?.lots ?? []));
 
+  /** Sin parcela elegida se usa la primera que esté dibujada. */
+  readonly weatherPlot = computed(() => {
+    const plot = this.plot() ?? this.plots().find((p) => p.center);
+    return plot?.center ? plot : null;
+  });
   private readonly weatherRes = httpResource<Weather>(() => {
-    const id = this.plotId() ?? this.plots()[0]?.id;
+    const id = this.weatherPlot()?.id;
     return id ? `/api/v1/weather/${id}` : undefined;
   });
   readonly weather = computed(() => (this.weatherRes.hasValue() ? this.weatherRes.value() : null));
@@ -35,10 +43,10 @@ export class Farm {
   readonly canComplete = computed(() => this.session.can('tasks.complete'));
 
   /** Superficie en la unidad elegida por la empresa. */
-  area(ha: number | null) {
+  area(ha: number | null, decimals = 1) {
     return this.session.view()?.organization.areaUnit === 'm2'
-      ? `${num((ha ?? 0) * 10_000)} m²`
-      : `${num(ha ?? 0)} ha`;
+      ? `${num((ha ?? 0) * 10_000, 0)} m²`
+      : `${num(ha ?? 0, decimals)} ha`;
   }
 
   toggle(id: string) {
@@ -53,7 +61,7 @@ export class Farm {
   async setTask(task: TaskView, status: TaskView['status']) {
     this.patchTask(task.id, status);
     try {
-      await firstValueFrom(this.http.patch(`/api/v1/tasks/${task.id}`, { status }));
+      await this.records.send('PATCH', `/tasks/${task.id}`, { status });
       if (status === 'done')
         this.toasts.show(`Hecho: ${task.title}`, 'ok', {
           label: 'Deshacer',

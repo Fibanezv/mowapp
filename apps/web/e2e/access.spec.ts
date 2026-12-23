@@ -72,7 +72,7 @@ test('alta, primer acceso y baja de una persona', async ({ page, browser }) => {
   const other = await context.newPage();
   await signIn(other, email, temporary);
   await expect(other.getByRole('heading', { name: 'Elige tu contraseña' })).toBeVisible();
-  await other.goto('/parcelas');
+  await other.goto('/campo');
   await expect(other).toHaveURL(/contrasena/);
   await other.getByLabel('Contraseña temporal', { exact: true }).fill(temporary);
   await other.getByLabel('Contraseña nueva', { exact: true }).fill('una contraseña mía');
@@ -80,7 +80,7 @@ test('alta, primer acceso y baja de una persona', async ({ page, browser }) => {
   await expect(other.getByRole('heading', { name: 'Finca Los Quejigos' })).toBeVisible();
 
   await row.getByRole('button', { name: 'Dar de baja' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Dar de baja' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Dar de baja' }).click();
   await expect(row).toContainText('De baja, sin acceso');
   await other.getByRole('link', { name: 'Labores' }).click();
   await expect(other).toHaveURL(/entrar/);
@@ -98,7 +98,7 @@ test('la unidad de superficie de la empresa cambia los planos', async ({ page })
   await page.getByLabel('Unidad de superficie').selectOption('m2');
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByRole('status')).toContainText('Datos guardados');
-  await page.getByRole('link', { name: 'Parcelas' }).click();
+  await page.getByRole('link', { name: 'Campo' }).click();
   await expect(page.getByRole('button', { name: /^Huerto de Casa.*m²/ }).first()).toBeVisible();
 });
 

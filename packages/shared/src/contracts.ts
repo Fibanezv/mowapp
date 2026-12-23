@@ -1,11 +1,6 @@
 import { z } from 'zod';
-import {
-  ACTIVITY_KINDS,
-  type ActivityKind,
-  type Priority,
-  TASK_STATUSES,
-  type TaskStatus,
-} from './catalog.js';
+import type { Irrigation } from './catalog.js';
+import type { ActivityView, TaskView } from './work.js';
 
 /** Parámetros comunes a todos los listados. */
 export const listQuery = z.object({
@@ -13,16 +8,6 @@ export const listQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(12),
 });
-
-export const activityQuery = listQuery.extend({
-  kind: z.enum(ACTIVITY_KINDS).optional(),
-  plotId: z.uuid().optional(),
-  sort: z.enum(['date', '-date', 'plot', '-plot', 'minutes', '-minutes']).default('-date'),
-});
-export type ActivityQuery = z.infer<typeof activityQuery>;
-
-export const taskPatch = z.object({ status: z.enum(TASK_STATUSES) });
-export type TaskPatch = z.infer<typeof taskPatch>;
 
 export interface Page<T> {
   items: T[];
@@ -47,33 +32,19 @@ export interface PlotView {
   crop: string | null;
   variety: string | null;
   plantedAt: string | null;
+  /** La escrita a mano o, si no hay, la del contorno. */
   areaHa: number | null;
+  declaredAreaHa: number | null;
   location: string | null;
+  farmId: string | null;
+  irrigation: Irrigation | null;
+  soil: string | null;
+  /** Catastro o SIGPAC. */
+  reference: string | null;
+  notes: string | null;
+  archived: boolean;
   center: Position | null;
   ring: Position[];
-}
-
-export interface TaskView {
-  id: string;
-  title: string;
-  plotId: string | null;
-  dueAt: string | null;
-  status: TaskStatus;
-  priority: Priority;
-}
-
-export interface ActivityView {
-  id: string;
-  kind: ActivityKind;
-  date: string;
-  plotId: string;
-  plotName: string;
-  crop: string | null;
-  minutes: number | null;
-  liters: number | null;
-  quantity: number | null;
-  unit: string | null;
-  notes: string | null;
 }
 
 export interface StockView {

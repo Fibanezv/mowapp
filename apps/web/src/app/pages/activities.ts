@@ -1,18 +1,30 @@
-import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ACTIVITY_KINDS, ACTIVITY_LABELS, type ActivityView, type Page } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { duration, longDate, num } from '../core/format';
+import { live } from '../core/records';
+import { Session } from '../core/session';
 import { type Column, DataTable } from '../ui/data-table';
+import { Icon } from '../ui/icon';
+import { Tabs, WORK_TABS } from '../ui/tabs';
+import { Editors } from './editors';
 
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
   selector: 'mw-activities',
-  imports: [DataTable],
+  imports: [DataTable, Icon, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1 class="title mb-5 text-2xl">Labores</h1>
+    <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
+      <h1 class="title text-2xl">Labores</h1>
+      @if (session.can('activities.register')) {
+        <button class="btn btn-primary" (click)="editors.activity()">
+          <mw-icon name="plus" />Anotar labor
+        </button>
+      }
+    </header>
+    <mw-tabs label="Labores" [tabs]="tabs" />
     <div class="mb-4 flex flex-wrap items-end gap-3">
       <label class="basis-64"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
@@ -54,6 +66,8 @@ import { type Column, DataTable } from '../ui/data-table';
       [sort]="sort() ?? '-date'"
       [busy]="list.isLoading()"
       [failed]="list.status() === 'error'"
+      [editable]="canEdit"
+      (edit)="editors.activity($event)"
       (sortChange)="filter({ sort: $event })"
       (go)="go($event)"
       (retry)="list.reload()"
@@ -62,6 +76,10 @@ import { type Column, DataTable } from '../ui/data-table';
 })
 export class ActivitiesPage {
   protected readonly farm = inject(Farm);
+  protected readonly session = inject(Session);
+  protected readonly editors = inject(Editors);
+  protected readonly tabs = WORK_TABS;
+  protected readonly canEdit = (a: ActivityView) => a.editable;
   private readonly router = inject(Router);
   readonly q = input<string>();
   readonly kind = input<string>();
@@ -79,7 +97,12 @@ export class ActivitiesPage {
     { label: 'Parcela', sort: 'plot', text: (a) => a.plotName },
     { label: 'Cultivo', text: (a) => a.crop ?? '–' },
     { label: 'Fecha', sort: 'date', text: (a) => longDate(a.date) },
-    { label: 'Tiempo', sort: 'minutes', numeric: true, text: (a) => (a.minutes ? duration(a.minutes) : '–') },
+    {
+      label: 'Tiempo',
+      sort: 'minutes',
+      numeric: true,
+      text: (a) => (a.minutes ? duration(a.minutes * (a.people ?? 1)) : '–'),
+    },
     {
       label: 'Cantidad',
       numeric: true,
@@ -88,7 +111,7 @@ export class ActivitiesPage {
     },
   ];
 
-  protected readonly list = httpResource<Page<ActivityView>>(() => {
+  protected readonly list = live<Page<ActivityView>>(() => {
     const params: Record<string, string> = {};
     for (const key of ['q', 'kind', 'plotId', 'sort', 'page'] as const) {
       const value = this[key]();

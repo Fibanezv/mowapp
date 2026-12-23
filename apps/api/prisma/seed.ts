@@ -50,9 +50,20 @@ const areaHa = (points: number[][]) =>
     }, 0) / 2,
   ) / 100;
 
+const CROPS = [
+  ['Encina micorrizada', true, ['Trufa negra']],
+  ['Almendro', true, ['Vairo', 'Lauranne', 'Guara']],
+  ['Lavandín', true, ['Super', 'Grosso']],
+  ['Viña', true, ['Garnacha', 'Tempranillo']],
+  ['Trigo blando', false, ['Marius', 'Filón']],
+  ['Cebada', false, ['Meseta', 'Hispanic']],
+  ['Hortícolas', false, []],
+] as const;
+
 const PLOTS = [
   {
     name: 'Carrascal Alto',
+    irrigation: 'aspersion',
     crop: 'Encina micorrizada',
     variety: 'Trufa negra',
     since: 4300,
@@ -67,6 +78,7 @@ const PLOTS = [
   },
   {
     name: 'La Umbría',
+    irrigation: 'aspersion',
     crop: 'Encina micorrizada',
     variety: 'Trufa negra',
     since: 1500,
@@ -80,6 +92,7 @@ const PLOTS = [
   },
   {
     name: 'Los Almendros',
+    irrigation: 'goteo',
     crop: 'Almendro',
     variety: 'Vairo',
     since: 2900,
@@ -93,6 +106,7 @@ const PLOTS = [
   },
   {
     name: 'El Llano',
+    irrigation: 'secano',
     crop: 'Trigo blando',
     variety: 'Marius',
     since: 50,
@@ -107,6 +121,7 @@ const PLOTS = [
   },
   {
     name: 'Lavandar',
+    irrigation: 'secano',
     crop: 'Lavandín',
     variety: 'Super',
     since: 1200,
@@ -119,6 +134,7 @@ const PLOTS = [
   },
   {
     name: 'Viña Vieja',
+    irrigation: 'secano',
     crop: 'Viña',
     variety: 'Garnacha',
     since: 9000,
@@ -131,6 +147,7 @@ const PLOTS = [
   },
   {
     name: 'La Hoya',
+    irrigation: 'secano',
     crop: 'Cebada',
     variety: 'Meseta',
     since: 45,
@@ -144,6 +161,7 @@ const PLOTS = [
   },
   {
     name: 'Huerto de Casa',
+    irrigation: 'goteo',
     crop: 'Hortícolas',
     variety: null,
     since: 200,
@@ -167,7 +185,9 @@ async function reset() {
   await db.task.deleteMany();
   await db.planting.deleteMany();
   await db.campaign.deleteMany();
+  await db.crop.deleteMany();
   await db.plot.deleteMany();
+  await db.farm.deleteMany();
   await db.auditEvent.deleteMany();
   await db.loginAttempt.deleteMany();
   await db.loginSession.deleteMany();
@@ -181,17 +201,45 @@ async function main() {
   const org = await db.organization.create({ data: { name: 'Finca Los Quejigos' } });
   const organizationId = org.id;
   const passwordHash = await hashPassword(DEMO_PASSWORD);
-  for (const [name, email, role] of PEOPLE)
-    await db.membership.create({
+  const people = new Map<string, string>();
+  for (const [name, email, role] of PEOPLE) {
+    const member = await db.membership.create({
       data: {
         role,
         organization: { connect: { id: organizationId } },
         user: { create: { name, email, passwordHash } },
       },
     });
-  const campaign = await db.campaign.create({
-    data: { organizationId, name: 'Campaña 2026/27', startDate: daysAgo(100), endDate: daysAgo(-265) },
-  });
+    people.set(role, member.userId);
+  }
+  // La campaña agrícola empieza el 1 de septiembre.
+  const year = today.getUTCFullYear() - (today.getUTCMonth() < 8 ? 1 : 0);
+  const campaignOf = (from: number, closed: boolean) =>
+    db.campaign.create({
+      data: {
+        organizationId,
+        name: `Campaña ${from}/${String(from + 1).slice(2)}`,
+        startDate: new Date(Date.UTC(from, 8, 1)),
+        endDate: new Date(Date.UTC(from + 1, 7, 31)),
+        closedAt: closed ? new Date(Date.UTC(from + 1, 8, 5)) : null,
+      },
+    });
+  const campaign = await campaignOf(year, false);
+  const previous = await campaignOf(year - 1, true);
+
+  const farms = new Map<string, string>();
+  for (const [name, location] of [
+    ['El Quejigar', 'Partida del Monte'],
+    ['Las Vegas', 'Junto al río'],
+  ] as const)
+    farms.set(name, (await db.farm.create({ data: { organizationId, name, location } })).id);
+  const crops = new Map<string, string>();
+  for (const [name, permanent, varieties] of CROPS)
+    crops.set(
+      name,
+      (await db.crop.create({ data: { organizationId, name, permanent, varieties: [...varieties] } })).id,
+    );
+  const permanentCrops = new Set<string>(CROPS.filter((c) => c[1]).map((c) => c[0]));
 
   const plots: { id: string; planting: string; name: string }[] = [];
   for (const p of PLOTS) {
@@ -203,7 +251,9 @@ async function main() {
       data: {
         organizationId,
         name: p.name,
+        farmId: farms.get(p.pts[0]![1]! < 25 ? 'El Quejigar' : 'Las Vegas') ?? null,
         locationName: 'Paraje de ejemplo',
+        irrigation: p.irrigation,
         areaHa: areaHa(p.pts).toFixed(4),
         centroidLat: lat,
         centroidLon: lon,
@@ -211,8 +261,8 @@ async function main() {
         plantings: {
           create: {
             organizationId,
-            campaignId: campaign.id,
-            cropName: p.crop,
+            campaignId: permanentCrops.has(p.crop) ? null : campaign.id,
+            cropId: crops.get(p.crop)!,
             variety: p.variety,
             plantedAt: daysAgo(p.since),
           },
@@ -222,6 +272,23 @@ async function main() {
     });
     plots.push({ id: plot.id, name: p.name, planting: plot.plantings[0]?.id ?? '' });
   }
+  // Lo que hubo el año pasado en las parcelas que rotan.
+  for (const [plot, crop, variety] of [
+    ['El Llano', 'Cebada', 'Meseta'],
+    ['La Hoya', 'Trigo blando', 'Marius'],
+  ] as const)
+    await db.planting.create({
+      data: {
+        organizationId,
+        plotId: plots.find((p) => p.name === plot)!.id,
+        cropId: crops.get(crop)!,
+        campaignId: previous.id,
+        variety,
+        status: 'finished',
+        plantedAt: new Date(Date.UTC(year - 1, 10, 4)),
+        finishedAt: new Date(Date.UTC(year, 6, 12)),
+      },
+    });
   const at = (name: string) => plots.find((p) => p.name === name) ?? (plots[0] as (typeof plots)[number]);
 
   type Act = {
@@ -368,29 +435,36 @@ async function main() {
       waterLiters: a.liters ?? null,
       quantity: a.qty ?? null,
       quantityUnit: a.unit ?? null,
+      quality: a.kind === 'cosecha' && a.notes === 'Búsqueda con perro' ? 'Extra' : null,
+      destination: a.kind === 'cosecha' && a.unit === 'kg' && (a.qty ?? 0) > 500 ? 'Cooperativa' : null,
+      createdById: people.get('worker')!,
       notes: a.notes,
     })),
   });
 
-  const tasks: [string, string | null, number, string, string][] = [
-    ['Buscar trufa con Lola', 'Carrascal Alto', 0, 'high', 'in_progress'],
-    ['Reparar vallado norte', 'La Umbría', -2, 'high', 'pending'],
-    ['Podar las primeras veinte cepas', 'Viña Vieja', 0, 'normal', 'pending'],
+  const tasks: [string, string | null, number, string, string, string?, string?][] = [
+    ['Buscar trufa con Lola', 'Carrascal Alto', 0, 'high', 'in_progress', 'cosecha', 'weekly'],
+    ['Reparar vallado norte', 'La Umbría', -2, 'high', 'pending', 'labor'],
+    ['Podar las primeras veinte cepas', 'Viña Vieja', 0, 'normal', 'pending', 'labor'],
     ['Pedir analítica de suelo', 'La Hoya', 1, 'normal', 'pending'],
     ['Llevar pedido a Restaurante La Era', null, 2, 'normal', 'pending'],
     ['Revisar goteros antes de la helada', 'Huerto de Casa', 3, 'low', 'pending'],
-    ['Tratamiento de invierno', 'Los Almendros', 6, 'normal', 'pending'],
+    ['Tratamiento de invierno', 'Los Almendros', 6, 'normal', 'pending', 'insumo'],
     ['Limpiar destilador', 'Lavandar', 9, 'low', 'pending'],
     ['Afilar tijeras y serruchos', null, -1, 'low', 'done'],
   ];
   await db.task.createMany({
-    data: tasks.map(([title, plot, inDays, priority, status]) => ({
+    data: tasks.map(([title, plot, inDays, priority, status, kind, repeat]) => ({
       organizationId,
       title,
       plotId: plot ? at(plot).id : null,
       dueAt: daysAgo(-inDays),
       priority,
       status,
+      kind: kind ?? null,
+      repeat: repeat ?? null,
+      assigneeId: people.get(plot ? 'worker' : 'manager')!,
+      completedAt: status === 'done' ? daysAgo(1) : null,
     })),
   });
 

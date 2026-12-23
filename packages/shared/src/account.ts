@@ -1,19 +1,13 @@
 import { z } from 'zod';
 import { AREA_UNITS, type AreaUnit, type Role, ROLES } from './catalog.js';
+import { nameInput as name, optionalText } from './inputs.js';
 
-const name = z.string().trim().min(2, 'Escribe al menos 2 letras').max(120, 'Es demasiado largo');
 const email = z
   .string()
   .trim()
   .toLowerCase()
   .max(254, 'Es demasiado largo')
   .pipe(z.email('Escribe un correo válido'));
-const optional = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max, 'Es demasiado largo')
-    .transform((v) => v || null);
 
 export const loginInput = z.object({
   email,
@@ -33,9 +27,9 @@ export type ProfileInput = z.infer<typeof profileInput>;
 
 export const organizationInput = z.object({
   name,
-  taxId: optional(20),
-  address: optional(200),
-  phone: optional(40),
+  taxId: optionalText(20),
+  address: optionalText(200),
+  phone: optionalText(40),
   areaUnit: z.enum(AREA_UNITS),
 });
 export type OrganizationInput = z.infer<typeof organizationInput>;

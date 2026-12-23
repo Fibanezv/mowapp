@@ -62,7 +62,7 @@ export class AuthController {
     await this.attempts.clear(byEmail);
     await this.attempts.giveBack(byAddress);
     const { organizationId } = member;
-    return this.db.$transaction(async (tx) => {
+    return this.db.write(async (tx) => {
       const session = await openSession(tx, req, res, { userId: user.id, organizationId });
       await tx.auditEvent.create({ data: { organizationId, userId: user.id, action: 'session.login' } });
       return sessionView(session, member.role as Role);

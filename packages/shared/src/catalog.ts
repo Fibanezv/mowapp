@@ -7,6 +7,22 @@ export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const PRIORITIES = ['low', 'normal', 'high'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 
+export const PRIORITY_LABELS: Record<Priority, string> = { low: 'Baja', normal: 'Normal', high: 'Alta' };
+export const TASK_LABELS: Record<TaskStatus, string> = {
+  pending: 'Pendiente',
+  in_progress: 'En curso',
+  done: 'Hecha',
+};
+
+export const REPEATS = ['weekly', 'biweekly', 'monthly', 'yearly'] as const;
+export type Repeat = (typeof REPEATS)[number];
+export const REPEAT_LABELS: Record<Repeat, string> = {
+  weekly: 'Cada semana',
+  biweekly: 'Cada dos semanas',
+  monthly: 'Cada mes',
+  yearly: 'Cada año',
+};
+
 export const ACTIVITY_KINDS = ['labor', 'riego', 'insumo', 'incidencia', 'cosecha'] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
@@ -37,4 +53,21 @@ export type AreaUnit = (typeof AREA_UNITS)[number];
 export const AREA_UNIT_LABELS: Record<AreaUnit, string> = {
   ha: 'Hectáreas (ha)',
   m2: 'Metros cuadrados (m²)',
+};
+
+export const IRRIGATIONS = ['secano', 'goteo', 'aspersion', 'superficie'] as const;
+export type Irrigation = (typeof IRRIGATIONS)[number];
+export const IRRIGATION_LABELS: Record<Irrigation, string> = {
+  secano: 'Secano',
+  goteo: 'Goteo',
+  aspersion: 'Aspersión',
+  superficie: 'A manta o por surcos',
+};
+
+export const PLANTING_STATUSES = ['planned', 'active', 'finished'] as const;
+export type PlantingStatus = (typeof PLANTING_STATUSES)[number];
+export const PLANTING_LABELS: Record<PlantingStatus, string> = {
+  planned: 'Previsto',
+  active: 'En curso',
+  finished: 'Terminado',
 };

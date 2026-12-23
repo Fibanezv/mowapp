@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { noTiles } from './people';
 
 test('elegir una parcela filtra el panel y se puede quitar', async ({ page }) => {
   await page.goto('/');
@@ -15,7 +16,7 @@ test('elegir una parcela filtra el panel y se puede quitar', async ({ page }) =>
 });
 
 test('cada parcela se dibuja con sus plantas', async ({ page }) => {
-  await page.goto('/parcelas');
+  await page.goto('/campo');
   await page
     .getByRole('button', { name: /^Huerto de Casa/ })
     .first()
@@ -77,15 +78,33 @@ test('el buscador rápido lleva a una parcela con el teclado', async ({ page }) 
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox', { name: 'Buscar' }).fill('vina');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/parcelas/);
+  await expect(page).toHaveURL(/campo/);
   await expect(page.getByRole('heading', { name: 'Viña Vieja' })).toBeVisible();
 });
 
-for (const path of ['/', '/parcelas', '/labores', '/equipo', '/empresa', '/cuenta', '/sistema'])
+for (const path of [
+  '/',
+  '/hoy',
+  '/agenda',
+  '/agenda?vista=semana',
+  '/agenda?vista=lista',
+  '/campo',
+  '/campo/parcelas/nueva',
+  '/campo/cultivos',
+  '/campo/campanas',
+  '/campo/fincas',
+  '/labores',
+  '/labores/cosechas',
+  '/equipo',
+  '/empresa',
+  '/cuenta',
+  '/sistema',
+])
   for (const width of [360, 768, 1100, 1920])
     test(`sin desbordes ni errores en ${path} a ${width} px`, async ({ page }) => {
       const errors: string[] = [];
       page.on('pageerror', (e) => errors.push(e.message));
+      await noTiles(page);
       await page.setViewportSize({ width, height: 800 });
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

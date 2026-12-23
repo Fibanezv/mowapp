@@ -47,6 +47,11 @@ import { Tile } from '../ui/tile';
           Datos de
           <a class="underline" href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>
         </p>
+      } @else if (!farm.weatherPlot()) {
+        <mw-state
+          title="Sin ubicación"
+          text="La previsión aparece cuando la parcela está dibujada en el mapa."
+        />
       } @else if (farm.weatherFailed()) {
         <mw-state
           kind="error"

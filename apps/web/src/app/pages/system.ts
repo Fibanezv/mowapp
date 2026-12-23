@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { CROP_FAMILIES, type CropFamily } from '@mowapp/shared';
-import type { PlotShape } from '../core/series';
+import { type PlotShape, SAMPLE_PLOT } from '../core/series';
 import { Confirm } from '../ui/confirm';
 import { Icon } from '../ui/icon';
 import { PlotPlan } from '../ui/plot-drawing';
@@ -23,16 +23,8 @@ function sample(family: CropFamily): PlotShape {
     [25, 15],
     [2, 17],
   ];
-  const plot = {
-    id: family,
-    name: NAMES[family],
-    kind: 'parcela',
-    crop: null,
-    variety: null,
-    plantedAt: null,
-  };
   return {
-    plot: { ...plot, areaHa: null, location: null, center: null, ring: [] },
+    plot: { ...SAMPLE_PLOT, id: family, name: NAMES[family], crop: NAMES[family] },
     family,
     corners,
     points: corners.join(' '),

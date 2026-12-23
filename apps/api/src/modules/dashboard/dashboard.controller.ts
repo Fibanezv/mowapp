@@ -6,6 +6,7 @@ import {
   isoDate,
   plotInclude,
   plotView,
+  taskInclude,
   taskView,
 } from '../../common/mappers.js';
 import { PrismaService } from '../../common/prisma.service.js';
@@ -24,11 +25,20 @@ export class DashboardController {
     const sales = can(who.role, 'sales.view');
     const since = new Date(Date.now() - YEAR);
     const [plots, tasks, activities, items, orders, lots] = await Promise.all([
-      this.db.plot.findMany({ where: { organizationId }, include: plotInclude, orderBy: { name: 'asc' } }),
+      this.db.plot.findMany({
+        where: { organizationId, archivedAt: null },
+        include: plotInclude,
+        orderBy: { name: 'asc' },
+      }),
       this.db.task.findMany({
-        where: { organizationId },
-        orderBy: [{ dueAt: 'asc' }, { title: 'asc' }],
-        take: 60,
+        // Las pendientes y lo hecho en los dos últimos días.
+        where: {
+          organizationId,
+          OR: [{ status: { not: 'done' } }, { completedAt: { gte: new Date(Date.now() - 2 * 86_400_000) } }],
+        },
+        include: taskInclude,
+        orderBy: [{ dueAt: { sort: 'asc', nulls: 'last' } }, { title: 'asc' }],
+        take: 200,
       }),
       this.db.activity.findMany({
         where: { organizationId, performedAt: { gte: since } },
@@ -46,7 +56,7 @@ export class DashboardController {
     return {
       plots: plots.map(plotView),
       tasks: tasks.map(taskView),
-      activities: activities.map(activityView),
+      activities: activities.map(activityView(who)),
       stock: items.map((i) => ({
         id: i.id,
         name: i.name,

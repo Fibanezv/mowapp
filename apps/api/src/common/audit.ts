@@ -24,7 +24,7 @@ export class Audit {
     resourceId: string | null,
     change: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
-    const result = await this.db.$transaction(async (tx) => {
+    const result = await this.db.write(async (tx) => {
       const value = await change(tx);
       const created = (value as { id?: unknown } | null)?.id;
       await tx.auditEvent.create({

@@ -18,7 +18,7 @@ export class Attempts {
     const since = new Date(now.getTime() - WINDOW);
     // Pasado el límite no se renueva la fecha: el bloqueo acaba a los 15 minutos aunque sigan probando.
     // La fila queda bloqueada hasta el final, así cada petición lee su propio número de intento.
-    const row = await this.db.$transaction(async (tx) => {
+    const row = await this.db.write(async (tx) => {
       await tx.$executeRaw`
         INSERT INTO login_attempts (\`key\`, failures, updated_at) VALUES (${key}, 1, ${now})
         ON DUPLICATE KEY UPDATE

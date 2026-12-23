@@ -52,11 +52,69 @@ export async function tenant(db: PrismaService, roles: Role[] = ['owner']) {
     const users = (await db.membership.findMany({ where })).map((m) => m.userId);
     await db.auditEvent.deleteMany({ where });
     await db.loginSession.deleteMany({ where });
+    await db.activity.deleteMany({ where });
     await db.task.deleteMany({ where });
+    await db.planting.deleteMany({ where });
+    await db.campaign.deleteMany({ where });
+    await db.crop.deleteMany({ where });
     await db.plot.deleteMany({ where });
+    await db.farm.deleteMany({ where });
     await db.membership.deleteMany({ where });
     await db.user.deleteMany({ where: { id: { in: users } } });
     await db.organization.delete({ where: { id: org.id } });
   };
   return { id: org.id, people, remove };
 }
+
+/** Un formulario válido de cada tipo. */
+export const samples = (plotId: string, cropId: string) => ({
+  farm: { name: 'Finca', location: '', notes: '' },
+  plot: {
+    name: 'Parcela',
+    farmId: '',
+    location: '',
+    declaredAreaHa: '',
+    irrigation: '',
+    soil: '',
+    reference: '',
+    notes: '',
+    ring: [] as [number, number][],
+  },
+  crop: { name: 'Cultivo', permanent: false, varieties: [] as string[] },
+  planting: {
+    plotId,
+    cropId,
+    variety: '',
+    campaignId: '',
+    status: 'active',
+    plantedAt: '2026-01-10',
+    finishedAt: '',
+    plantCount: '',
+    spacing: '',
+    notes: '',
+  },
+  task: {
+    title: 'Podar',
+    plotId,
+    assigneeId: '',
+    dueAt: '2026-01-31',
+    priority: 'normal',
+    kind: '',
+    repeat: '',
+    notes: '',
+  },
+  activity: {
+    kind: 'labor',
+    plotId,
+    plantingId: '',
+    date: '2026-01-12',
+    hours: '1,5',
+    people: '',
+    cubicMeters: '',
+    quantity: '',
+    unit: '',
+    quality: '',
+    destination: '',
+    notes: 'Poda',
+  },
+});

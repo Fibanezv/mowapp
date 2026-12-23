@@ -88,12 +88,24 @@ let ids = 0;
             <option [value]="o.value" [selected]="o.value === value()">{{ o.label }}</option>
           }
         </select>
+      } @else if (type() === 'area') {
+        <textarea
+          class="field py-2.5"
+          [rows]="rows()"
+          [id]="id"
+          [value]="value()"
+          [attr.aria-invalid]="!!error()"
+          [attr.aria-describedby]="describedBy()"
+          (input)="read($event)"
+        ></textarea>
       } @else {
         <input
           class="field"
           [class.pr-24]="type() === 'password'"
           [id]="id"
-          [type]="shown() ? 'text' : type()"
+          [type]="shown() || type() === 'decimal' ? 'text' : type()"
+          [attr.inputmode]="type() === 'decimal' ? 'decimal' : null"
+          [attr.list]="suggestions().length ? id + '-list' : null"
           [value]="value()"
           [attr.autocomplete]="autocomplete()"
           [attr.autocapitalize]="type() === 'text' ? null : 'none'"
@@ -102,6 +114,13 @@ let ids = 0;
           [attr.aria-describedby]="describedBy()"
           (input)="read($event)"
         />
+        @if (suggestions().length) {
+          <datalist [id]="id + '-list'">
+            @for (s of suggestions(); track s) {
+              <option [value]="s"></option>
+            }
+          </datalist>
+        }
         @if (type() === 'password') {
           <button
             type="button"
@@ -125,7 +144,9 @@ let ids = 0;
 export class Field {
   readonly label = input.required<string>();
   readonly value = model('');
-  readonly type = input<'text' | 'email' | 'password' | 'tel'>('text');
+  readonly type = input<'text' | 'email' | 'password' | 'tel' | 'date' | 'decimal' | 'area'>('text');
+  readonly rows = input(3);
+  readonly suggestions = input<readonly string[]>([]);
   readonly autocomplete = input('off');
   readonly hint = input('');
   readonly error = input('');
@@ -137,6 +158,6 @@ export class Field {
   );
 
   protected read(event: Event) {
-    this.value.set((event.target as HTMLInputElement | HTMLSelectElement).value);
+    this.value.set((event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value);
   }
 }

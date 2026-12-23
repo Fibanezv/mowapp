@@ -85,7 +85,16 @@ export interface Column<T> {
                   @if (!first) {
                     <span class="text-ink-2 block text-sm lg:hidden">{{ c.label }}</span>
                   }
-                  {{ c.text(row) }}
+                  @if (first && editable()?.(row)) {
+                    <button
+                      class="min-h-11 text-left underline decoration-[var(--line)] decoration-2 underline-offset-4 hover:decoration-current lg:-my-2.5"
+                      (click)="edit.emit(row)"
+                    >
+                      {{ c.text(row) }}<span class="sr-only">. Editar</span>
+                    </button>
+                  } @else {
+                    {{ c.text(row) }}
+                  }
                 </td>
               }
             </tr>
@@ -123,6 +132,9 @@ export class DataTable<T> {
   readonly sort = input('');
   readonly busy = input(false);
   readonly failed = input(false);
+  /** Filas que se pueden abrir para editarlas. */
+  readonly editable = input<((row: T) => boolean) | null>(null);
+  readonly edit = output<T>();
   readonly sortChange = output<string>();
   readonly go = output<number>();
   readonly retry = output();

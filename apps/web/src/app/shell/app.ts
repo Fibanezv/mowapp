@@ -116,8 +116,10 @@ export class App {
   protected readonly links = computed(() => {
     const links: { path: string; label: string; icon: IconName; wide?: boolean }[] = [
       { path: '/', label: 'Panel', icon: 'panel' },
-      { path: '/parcelas', label: 'Parcelas', icon: 'plots' },
+      { path: '/hoy', label: 'Hoy', icon: 'today' },
+      { path: '/agenda', label: 'Agenda', icon: 'agenda' },
       { path: '/labores', label: 'Labores', icon: 'work' },
+      { path: '/campo', label: 'Campo', icon: 'plots' },
     ];
     if (this.session.can('team.manage'))
       links.push({ path: '/equipo', label: 'Equipo', icon: 'team', wide: true });

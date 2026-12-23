@@ -3,6 +3,27 @@ import { MONTHS } from './format';
 
 /* Cálculos puros que alimentan los gráficos. No dependen de Angular y tienen pruebas propias. */
 
+/** Para dibujar parcelas que no salen de la base de datos. */
+export const SAMPLE_PLOT: PlotView = {
+  id: '',
+  name: '',
+  kind: 'parcela',
+  crop: null,
+  variety: null,
+  plantedAt: null,
+  areaHa: null,
+  declaredAreaHa: null,
+  location: null,
+  farmId: null,
+  irrigation: null,
+  soil: null,
+  reference: null,
+  notes: null,
+  archived: false,
+  center: null,
+  ring: [],
+};
+
 export interface PlotShape {
   plot: PlotView;
   family: CropFamily;

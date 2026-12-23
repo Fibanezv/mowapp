@@ -31,7 +31,11 @@ export class Confirm {
   private readonly dialog = inject(Dialog);
 
   async ask(data: ConfirmData): Promise<boolean> {
-    const ref = this.dialog.open<boolean>(ConfirmDialog, { data, ariaLabelledBy: 'confirm-title' });
+    const ref = this.dialog.open<boolean>(ConfirmDialog, {
+      data,
+      role: 'alertdialog',
+      ariaLabelledBy: 'confirm-title',
+    });
     return (await firstValueFrom(ref.closed)) ?? false;
   }
 }

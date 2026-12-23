@@ -12,3 +12,4 @@ package-lock.json
 /.venv
 /.pytest_cache
 *.md
+apps/web/public/mapa/

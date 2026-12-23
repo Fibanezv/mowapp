@@ -14,62 +14,64 @@ import type { PlotShape } from '../core/series';
   `,
   template: `
     <svg:polygon [attr.points]="shape().points" [style.fill]="'var(--soil-' + shape().family + ')'" />
-    <svg:g [attr.transform]="plan().transform" [style.stroke]="color()">
-      @switch (shape().family) {
-        @case ('trufa') {
-          <svg:path
-            [attr.d]="all()"
-            stroke="var(--shade)"
-            stroke-opacity=".28"
-            [attr.stroke-width]="0.95 * scale()"
-            transform="translate(.16 .2)"
-            style="stroke: var(--shade)"
-          />
-          <svg:path [attr.d]="plan().trees[0]" [attr.stroke-width]="0.95 * scale()" />
-          <svg:path [attr.d]="plan().trees[1]" [attr.stroke-width]="0.72 * scale()" />
-        }
-        @case ('almendro') {
-          <svg:path
-            [attr.d]="all()"
-            stroke-opacity=".24"
-            [attr.stroke-width]="1.15 * scale()"
-            transform="translate(.18 .22)"
-            style="stroke: var(--shade)"
-          />
-          <svg:path [attr.d]="plan().trees[0]" [attr.stroke-width]="1.15 * scale()" />
-          <svg:path [attr.d]="plan().trees[1]" [attr.stroke-width]="0.88 * scale()" />
-        }
-        @case ('vina') {
-          <svg:path
-            [attr.d]="plan().rows"
-            [attr.stroke-width]="0.3 * scale()"
-            [attr.stroke-dasharray]="0.28 * scale() + ' ' + 0.36 * scale()"
-          />
-        }
-        @case ('lavanda') {
-          <svg:path [attr.d]="plan().rows" [attr.stroke-width]="0.5 * scale()" />
-        }
-        @case ('cereal') {
-          <svg:path [attr.d]="plan().rows" [attr.stroke-width]="0.14 * scale()" stroke-opacity=".55" />
-          <svg:path [attr.d]="plan().tracks" [attr.stroke-width]="0.34 * scale()" stroke-opacity=".9" />
-        }
-        @default {
-          @for (b of plan().beds; track $index) {
-            <svg:rect
-              [attr.x]="b.x"
-              [attr.y]="b.y"
-              [attr.width]="b.w"
-              [attr.height]="b.h"
-              rx=".15"
-              stroke="none"
-              [style.stroke]="'none'"
-              [style.fill]="color()"
-              [attr.fill-opacity]="[0.95, 0.6, 0.8, 0.4][$index % 4]"
+    @if (shape().plot.crop) {
+      <svg:g [attr.transform]="plan().transform" [style.stroke]="color()">
+        @switch (shape().family) {
+          @case ('trufa') {
+            <svg:path
+              [attr.d]="all()"
+              stroke="var(--shade)"
+              stroke-opacity=".28"
+              [attr.stroke-width]="0.95 * scale()"
+              transform="translate(.16 .2)"
+              style="stroke: var(--shade)"
+            />
+            <svg:path [attr.d]="plan().trees[0]" [attr.stroke-width]="0.95 * scale()" />
+            <svg:path [attr.d]="plan().trees[1]" [attr.stroke-width]="0.72 * scale()" />
+          }
+          @case ('almendro') {
+            <svg:path
+              [attr.d]="all()"
+              stroke-opacity=".24"
+              [attr.stroke-width]="1.15 * scale()"
+              transform="translate(.18 .22)"
+              style="stroke: var(--shade)"
+            />
+            <svg:path [attr.d]="plan().trees[0]" [attr.stroke-width]="1.15 * scale()" />
+            <svg:path [attr.d]="plan().trees[1]" [attr.stroke-width]="0.88 * scale()" />
+          }
+          @case ('vina') {
+            <svg:path
+              [attr.d]="plan().rows"
+              [attr.stroke-width]="0.3 * scale()"
+              [attr.stroke-dasharray]="0.28 * scale() + ' ' + 0.36 * scale()"
             />
           }
+          @case ('lavanda') {
+            <svg:path [attr.d]="plan().rows" [attr.stroke-width]="0.5 * scale()" />
+          }
+          @case ('cereal') {
+            <svg:path [attr.d]="plan().rows" [attr.stroke-width]="0.14 * scale()" stroke-opacity=".55" />
+            <svg:path [attr.d]="plan().tracks" [attr.stroke-width]="0.34 * scale()" stroke-opacity=".9" />
+          }
+          @default {
+            @for (b of plan().beds; track $index) {
+              <svg:rect
+                [attr.x]="b.x"
+                [attr.y]="b.y"
+                [attr.width]="b.w"
+                [attr.height]="b.h"
+                rx=".15"
+                stroke="none"
+                [style.stroke]="'none'"
+                [style.fill]="color()"
+                [attr.fill-opacity]="[0.95, 0.6, 0.8, 0.4][$index % 4]"
+              />
+            }
+          }
         }
-      }
-    </svg:g>
+      </svg:g>
+    }
     <svg:polygon
       [attr.points]="shape().points"
       fill="none"

@@ -1,0 +1,49 @@
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+
+/** Páginas de una misma sección. */
+@Component({
+  selector: 'mw-tabs',
+  imports: [RouterLink, RouterLinkActive],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'border-line mb-5 block border-b' },
+  styles: `
+    .on {
+      color: var(--ink);
+      box-shadow: inset 0 -2px 0 var(--primary);
+    }
+  `,
+  template: `<nav class="-mb-px flex gap-1 overflow-x-auto" [attr.aria-label]="label()">
+    @for (t of tabs(); track t.path) {
+      <a
+        class="text-ink-2 hover:text-ink flex min-h-11 items-center px-3 font-medium whitespace-nowrap"
+        [routerLink]="t.path"
+        routerLinkActive="on"
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="exact"
+        >{{ t.label }}</a
+      >
+    }
+  </nav>`,
+})
+export class Tabs {
+  readonly label = input.required<string>();
+  readonly tabs = input.required<{ path: string; label: string }[]>();
+  protected readonly exact = {
+    paths: 'exact',
+    queryParams: 'ignored',
+    fragment: 'ignored',
+    matrixParams: 'ignored',
+  } as const;
+}
+
+export const FIELD_TABS = [
+  { path: '/campo', label: 'Parcelas' },
+  { path: '/campo/cultivos', label: 'Cultivos' },
+  { path: '/campo/campanas', label: 'Campañas' },
+  { path: '/campo/fincas', label: 'Fincas' },
+];
+export const WORK_TABS = [
+  { path: '/labores', label: 'Todas' },
+  { path: '/labores/cosechas', label: 'Cosechas' },
+];

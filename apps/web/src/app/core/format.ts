@@ -1,4 +1,6 @@
-const number = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 1, useGrouping: 'always' });
+const numbers = [0, 1, 2, 3].map(
+  (maximumFractionDigits) => new Intl.NumberFormat('es-ES', { maximumFractionDigits, useGrouping: 'always' }),
+);
 const euro = new Intl.NumberFormat('es-ES', {
   style: 'currency',
   currency: 'EUR',
@@ -15,11 +17,24 @@ const fullDay = new Intl.DateTimeFormat('es-ES', {
 const weekday = new Intl.DateTimeFormat('es-ES', { weekday: 'short', timeZone: 'UTC' });
 
 export const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-export const num = (n: number) => number.format(n);
+export const num = (n: number, decimals = 1) => numbers[decimals]!.format(n);
 export const eur = (cents: number) => euro.format(cents / 100);
 export const shortDate = (iso: string) => day.format(new Date(iso));
 export const longDate = (iso: string) => fullDay.format(new Date(iso));
 export const weekdayName = (iso: string) => weekday.format(new Date(iso));
+
+const wholeDay = new Intl.DateTimeFormat('es-ES', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  timeZone: 'UTC',
+});
+const month = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const dayName = (iso: string) => capital(wholeDay.format(new Date(iso)));
+export const monthName = (iso: string) => capital(month.format(new Date(iso)));
+/** Número para un campo de formulario: coma decimal y sin puntos de millar. */
+export const fieldNumber = (n: number | null) => (n === null ? '' : String(n).replace('.', ','));
 
 export const todayIso = (now = new Date()) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;

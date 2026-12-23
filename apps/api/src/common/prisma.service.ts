@@ -1,7 +1,7 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { databaseUrl } from '../env.js';
-import { PrismaClient } from '../generated/prisma/client.js';
+import { type Prisma, PrismaClient } from '../generated/prisma/client.js';
 
 const adapter = () => {
   const url = new URL(databaseUrl());
@@ -24,6 +24,21 @@ export class PrismaService extends PrismaClient implements OnModuleDestroy {
   constructor() {
     super({ adapter: adapter() });
   }
+
+  /**
+   * Transacción para guardar. Lee siempre lo último confirmado, también después de esperar un
+   * bloqueo, y si MySQL la cancela por chocar con otra, la repite: `change` solo debe usar `tx`.
+   */
+  async write<T>(change: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt++)
+      try {
+        return await this.$transaction(change, { isolationLevel: 'ReadCommitted', maxWait: 10_000 });
+      } catch (error) {
+        if ((error as { code?: string } | null)?.code !== 'P2034' || attempt === 4) throw error;
+        await new Promise((done) => setTimeout(done, attempt * 20 * (1 + Math.random())));
+      }
+  }
+
   async onModuleDestroy() {
     await this.$disconnect();
   }
