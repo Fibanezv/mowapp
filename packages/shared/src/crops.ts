@@ -1,6 +1,6 @@
 /**
- * Cada familia de cultivo tiene un color y una textura propios en toda la aplicación.
- * El color nunca va solo: la textura y el nombre siempre lo acompañan.
+ * Cada familia de cultivo se dibuja de una forma en los planos. «Almendro» es la de los
+ * árboles en filas, como olivos y frutales. El nombre del cultivo acompaña siempre al dibujo.
  */
 export const CROP_FAMILIES = ['trufa', 'cereal', 'lavanda', 'almendro', 'vina', 'otro'] as const;
 export type CropFamily = (typeof CROP_FAMILIES)[number];
@@ -9,7 +9,10 @@ const MATCHERS: [CropFamily, RegExp][] = [
   ['trufa', /truf|encina|carrasca|roble|quejigo/],
   ['cereal', /trigo|cebada|avena|centeno|cereal|maiz|girasol/],
   ['lavanda', /lavand|espliego|tomillo|romero|aromatic/],
-  ['almendro', /almendr|cerez|melocot|manzan|ciruel|peral|frutal/],
+  [
+    'almendro',
+    /almendr|oliv|cerez|melocot|albaricoq|manzan|ciruel|peral|naranj|limon|mandarin|pistach|nogal|avellan|higuer|granado|aguacate|castan|frutal/,
+  ],
   ['vina', /vina|viñedo|uva|vid|garnacha|tempranillo/],
 ];
 

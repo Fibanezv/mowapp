@@ -6,11 +6,10 @@ import {
   Param,
   ParseUUIDPipe,
   ServiceUnavailableException,
-  UseGuards,
 } from '@nestjs/common';
 import type { Weather } from '@mowapp/shared';
 import { PrismaService } from '../../common/prisma.service.js';
-import { DemoTenantGuard, OrgId } from '../../common/tenant.js';
+import { Anyone, OrgId } from '../../common/access.js';
 
 const TTL = 30 * 60_000;
 
@@ -35,7 +34,7 @@ interface OpenMeteo {
 }
 
 @Controller('weather')
-@UseGuards(DemoTenantGuard)
+@Anyone()
 export class WeatherController {
   private readonly cache = new Map<string, { at: number; value: Weather }>();
   constructor(@Inject(PrismaService) private readonly db: PrismaService) {}

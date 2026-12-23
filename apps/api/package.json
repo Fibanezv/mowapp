@@ -11,7 +11,8 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "org:create": "tsx src/cli/create-organization.ts"
   },
   "dependencies": {
     "@mowapp/shared": "*",
@@ -21,6 +22,7 @@
     "@nestjs/swagger": "^12.2.0",
     "@prisma/adapter-mariadb": "7.10.1",
     "@prisma/client": "7.10.1",
+    "argon2": "^0.45.3",
     "dotenv": "^17.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",

@@ -9,7 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import { Farm } from '../core/farm';
-import { num } from '../core/format';
 import type { PlotShape } from '../core/series';
 import { PlotDrawing } from '../ui/plot-drawing';
 
@@ -94,7 +93,7 @@ import { PlotDrawing } from '../ui/plot-drawing';
           <tspan>{{ s.plot.name }}</tspan>
           @if (fits(s)) {
             <tspan [attr.x]="s.cx" [attr.dy]="px() * 16" [attr.font-size]="px() * 12" font-weight="480">
-              {{ s.plot.crop ?? 'Sin cultivo' }}, {{ num(s.plot.areaHa ?? 0) }} ha
+              {{ detailText(s) }}
             </tspan>
           }
         </text>
@@ -106,7 +105,6 @@ export class FarmPlan {
   protected readonly farm = inject(Farm);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly size = signal({ w: 800, h: 460 });
-  protected readonly num = num;
   protected readonly viewBox = computed(() => `-2 -2 104 ${this.farm.scene().height + 4}`);
   /** Unidades de plano que ocupa un píxel: mantiene el texto al mismo tamaño siempre. */
   protected readonly px = computed(() => {
@@ -130,9 +128,12 @@ export class FarmPlan {
 
   /** El cultivo solo se escribe si cabe dentro de la parcela. */
   protected fits(s: PlotShape) {
-    return s.width / this.px() > ((s.plot.crop?.length ?? 0) + 9) * 6.4;
+    return s.width / this.px() > this.detailText(s).length * 6.4;
+  }
+  protected detailText(s: PlotShape) {
+    return `${s.plot.crop ?? 'Sin cultivo'}, ${this.farm.area(s.plot.areaHa)}`;
   }
   protected label(s: PlotShape) {
-    return `${s.plot.name}, ${s.plot.crop ?? 'sin cultivo'}, ${num(s.plot.areaHa ?? 0)} ha`;
+    return `${s.plot.name}, ${this.detailText(s)}`;
   }
 }

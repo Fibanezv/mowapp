@@ -32,7 +32,7 @@ import { FarmPlan } from '../widgets/farm-plan';
                   ><span class="block font-medium">{{ s.plot.name }}</span
                   ><span class="text-sm opacity-80">{{ s.plot.crop ?? 'Sin cultivo' }}</span></span
                 >
-                <span class="text-sm whitespace-nowrap tabular-nums">{{ num(s.plot.areaHa ?? 0) }} ha</span>
+                <span class="text-sm whitespace-nowrap tabular-nums">{{ farm.area(s.plot.areaHa) }}</span>
               </button>
             </li>
           }
@@ -100,7 +100,6 @@ import { FarmPlan } from '../widgets/farm-plan';
 export class PlotsPage {
   protected readonly farm = inject(Farm);
   protected readonly labels = ACTIVITY_LABELS;
-  protected readonly num = num;
   protected readonly longDate = longDate;
   protected readonly shape = computed(
     () => this.farm.scene().shapes.find((s) => s.plot.id === this.farm.plotId()) ?? null,
@@ -113,7 +112,7 @@ export class PlotsPage {
       ['Cultivo', p.crop ?? 'Sin cultivo'],
       ['Variedad', p.variety ?? 'Sin anotar'],
       ['Plantado el', p.plantedAt ? longDate(p.plantedAt) : 'Sin anotar'],
-      ['Superficie', `${num(p.areaHa ?? 0)} ha`],
+      ['Superficie', this.farm.area(p.areaHa)],
       ['Lugar', p.location ?? 'Sin anotar'],
     ];
   });

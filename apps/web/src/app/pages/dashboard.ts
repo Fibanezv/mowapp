@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Farm } from '../core/farm';
-import { dayDiff, eur, num } from '../core/format';
+import { dayDiff, eur } from '../core/format';
+import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
 import { HoursWidget, IrrigationWidget, SalesWidget } from '../widgets/charts';
@@ -27,7 +28,7 @@ import { WeatherWidget } from '../widgets/weather';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-5 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2">
-      <h1 class="title text-2xl">{{ farm.data()?.organization ?? 'Panel' }}</h1>
+      <h1 class="title text-2xl">{{ session.view()?.organization?.name }}</h1>
       @if (farm.plot(); as p) {
         <button class="btn bg-accent text-on-accent" (click)="farm.plotId.set(null)">
           Solo {{ p.name }}<mw-icon name="close" [size]="16" /><span class="sr-only"
@@ -37,10 +38,13 @@ import { WeatherWidget } from '../widgets/weather';
       }
     </header>
     @if (farm.data()) {
-      <dl class="panel mb-4 grid grid-cols-2 lg:grid-cols-4">
+      <dl
+        class="panel mb-4 grid grid-cols-2"
+        [class]="facts().length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'"
+      >
         @for (f of facts(); track f.label) {
           <div
-            class="border-line px-5 py-4 max-lg:nth-[n+3]:border-t max-lg:even:border-l lg:not-first:border-l"
+            class="border-line px-5 py-4 max-lg:last:odd:col-span-2 max-lg:nth-[n+3]:border-t max-lg:even:border-l lg:not-first:border-l"
           >
             <dt class="text-ink-2 text-sm">{{ f.label }}</dt>
             <dd class="figure mt-0.5 text-2xl" [class]="f.warn ? 'text-danger' : ''">{{ f.value }}</dd>
@@ -56,8 +60,10 @@ import { WeatherWidget } from '../widgets/weather';
         <mw-stock />
         <mw-lots class="md:max-xl:col-span-2" />
         <mw-hours />
-        <mw-irrigation />
-        <mw-sales class="md:max-xl:col-span-2" />
+        <mw-irrigation [class.xl:col-span-2]="!farm.data()?.orders" />
+        @if (farm.data()?.orders) {
+          <mw-sales class="md:max-xl:col-span-2" />
+        }
       </div>
     } @else if (farm.board.status() === 'error') {
       <mw-state
@@ -74,6 +80,7 @@ import { WeatherWidget } from '../widgets/weather';
 })
 export class DashboardPage {
   protected readonly farm = inject(Farm);
+  protected readonly session = inject(Session);
   protected readonly facts = computed(() => {
     const d = this.farm.data();
     if (!d) return [];
@@ -82,17 +89,17 @@ export class DashboardPage {
       .tasks()
       .filter((t) => t.status !== 'done' && t.dueAt && dayDiff(t.dueAt) < 0).length;
     const low = d.stock.filter((s) => s.quantity < s.min).length;
-    const owed = d.orders.reduce((s, o) => s + o.totalCents - o.paidCents, 0);
+    const owed = d.orders?.reduce((s, o) => s + o.totalCents - o.paidCents, 0);
     const area = (plot ? [plot] : d.plots).reduce((s, p) => s + (p.areaHa ?? 0), 0);
     return [
       {
         label: plot ? 'Superficie' : `Superficie en ${d.plots.length} parcelas`,
-        value: `${num(area)} ha`,
+        value: this.farm.area(area),
         warn: false,
       },
       { label: 'Tareas atrasadas', value: String(late), warn: late > 0 },
       { label: 'Productos bajo mínimo', value: String(low), warn: low > 0 },
-      { label: 'Pendiente de cobro', value: eur(owed), warn: false },
+      ...(owed === undefined ? [] : [{ label: 'Pendiente de cobro', value: eur(owed), warn: false }]),
     ];
   });
 }

@@ -94,7 +94,8 @@ export interface LotJourney {
   harvestedAt: string | null;
   entered: number;
   remaining: number;
-  sales: { customer: string; quantity: number; date: string }[];
+  /** Vacío del todo (`null`) si quien consulta no puede ver las ventas. */
+  sales: { customer: string; quantity: number; date: string }[] | null;
 }
 
 export interface OrderView {
@@ -106,14 +107,14 @@ export interface OrderView {
 }
 
 export interface Dashboard {
-  organization: string;
   plots: PlotView[];
   tasks: TaskView[];
   /** Actividad de los últimos doce meses. */
   activities: ActivityView[];
   stock: StockView[];
   lots: LotJourney[];
-  orders: OrderView[];
+  /** `null` si quien consulta no puede ver las ventas. */
+  orders: OrderView[] | null;
 }
 
 export interface Weather {

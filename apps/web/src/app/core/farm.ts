@@ -2,7 +2,9 @@ import { HttpClient, httpResource } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import type { Dashboard, TaskView, Weather } from '@mowapp/shared';
 import { firstValueFrom } from 'rxjs';
+import { num } from './format';
 import { aerial } from './series';
+import { Session } from './session';
 import { Toasts } from '../ui/toasts';
 
 /** Datos de la explotación y parcela seleccionada, compartidos por todos los widgets. */
@@ -10,8 +12,9 @@ import { Toasts } from '../ui/toasts';
 export class Farm {
   private readonly http = inject(HttpClient);
   private readonly toasts = inject(Toasts);
+  private readonly session = inject(Session);
 
-  readonly board = httpResource<Dashboard>(() => '/api/v1/dashboard');
+  readonly board = httpResource<Dashboard>(() => (this.session.ready() ? '/api/v1/dashboard' : undefined));
   readonly data = computed(() => (this.board.hasValue() ? this.board.value() : null));
   readonly plotId = signal<string | null>(null);
 
@@ -28,6 +31,15 @@ export class Farm {
   });
   readonly weather = computed(() => (this.weatherRes.hasValue() ? this.weatherRes.value() : null));
   readonly weatherFailed = computed(() => this.weatherRes.status() === 'error');
+
+  readonly canComplete = computed(() => this.session.can('tasks.complete'));
+
+  /** Superficie en la unidad elegida por la empresa. */
+  area(ha: number | null) {
+    return this.session.view()?.organization.areaUnit === 'm2'
+      ? `${num((ha ?? 0) * 10_000)} m²`
+      : `${num(ha ?? 0)} ha`;
+  }
 
   toggle(id: string) {
     this.plotId.update((current) => (current === id ? null : id));

@@ -21,7 +21,8 @@
     "db:down": "docker compose stop",
     "db:generate": "npm run db:generate -w @mowapp/api",
     "db:deploy": "npm run db:deploy -w @mowapp/api",
-    "db:seed": "npm run db:seed -w @mowapp/api"
+    "db:seed": "npm run db:seed -w @mowapp/api",
+    "org:create": "npm run org:create -w @mowapp/api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

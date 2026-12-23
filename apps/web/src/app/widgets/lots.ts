@@ -45,9 +45,11 @@ export class LotsWidget {
       .slice(0, 4)
       .map((l) => ({
         ...l,
-        buyers: l.sales.length
-          ? `Vendido a ${l.sales.map((s) => `${s.customer} (${num(s.quantity)} ${l.unit})`).join(', ')}`
-          : 'Sin ventas',
+        buyers: !l.sales
+          ? ''
+          : l.sales.length
+            ? `Vendido a ${l.sales.map((s) => `${s.customer} (${num(s.quantity)} ${l.unit})`).join(', ')}`
+            : 'Sin ventas',
       })),
   );
 }

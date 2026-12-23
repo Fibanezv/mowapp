@@ -17,8 +17,9 @@ import { Tile } from '../ui/tile';
             <li>
               <button
                 role="checkbox"
-                class="hover:bg-sunken rounded-plot flex min-h-13 w-full items-start gap-3 px-2 py-2 text-left"
+                class="enabled:hover:bg-sunken rounded-plot flex min-h-13 w-full items-start gap-3 px-2 py-2 text-left"
                 [attr.aria-checked]="t.done"
+                [disabled]="!farm.canComplete()"
                 (click)="farm.setTask(t.task, t.done ? 'pending' : 'done')"
               >
                 <span

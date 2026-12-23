@@ -81,7 +81,7 @@ test('el buscador rápido lleva a una parcela con el teclado', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Viña Vieja' })).toBeVisible();
 });
 
-for (const path of ['/', '/parcelas', '/labores', '/sistema'])
+for (const path of ['/', '/parcelas', '/labores', '/equipo', '/empresa', '/cuenta', '/sistema'])
   for (const width of [360, 768, 1100])
     test(`sin desbordes ni errores en ${path} a ${width} px`, async ({ page }) => {
       const errors: string[] = [];

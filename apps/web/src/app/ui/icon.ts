@@ -22,6 +22,10 @@ const ICONS = {
   up: 'M5 15l7-7 7 7',
   down: 'M5 9l7 7 7-7',
   wind: 'M3 9h11a3 3 0 10-3-3M3 14h15a3 3 0 11-3 3M3 19h7',
+  team: 'M9 5a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5.5a3.2 3.2 0 010 6M18 14.5c2.3.8 3.5 2.7 3.5 5.5',
+  company: 'M4 21V9l8-5 8 5v12M2 21h20M9 21v-6h6v6',
+  person: 'M12 4a4 4 0 110 8 4 4 0 010-8zM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7',
+  exit: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
 } as const;
 export type IconName = keyof typeof ICONS;

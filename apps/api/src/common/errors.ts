@@ -1,4 +1,11 @@
-import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger } from '@nestjs/common';
+import {
+  type ArgumentsHost,
+  Catch,
+  ConflictException,
+  type ExceptionFilter,
+  HttpException,
+  Logger,
+} from '@nestjs/common';
 import type { ApiError } from '@mowapp/shared';
 import type { Response } from 'express';
 
@@ -9,6 +16,7 @@ const CODES: Record<number, string> = {
   404: 'no_encontrado',
   409: 'conflicto',
   422: 'datos_invalidos',
+  429: 'demasiados_intentos',
   503: 'no_disponible',
 };
 const MESSAGES: Record<number, string> = { 404: 'No hemos encontrado lo que buscas' };
@@ -35,4 +43,11 @@ export class ApiErrorFilter implements ExceptionFilter {
       .status(500)
       .json({ code: 'error_interno', message: 'Algo ha fallado. Inténtalo de nuevo.' } satisfies ApiError);
   }
+}
+
+/** Para `.catch()`: convierte el choque de correo único en un error que entiende el formulario. */
+export function emailTaken(error: unknown): never {
+  if ((error as { code?: string } | null)?.code !== 'P2002') throw error;
+  const message = 'Ese correo ya tiene cuenta';
+  throw new ConflictException({ code: 'correo_en_uso', message, fields: { email: message } });
 }

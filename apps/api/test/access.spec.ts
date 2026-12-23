@@ -1,0 +1,260 @@
+import type { INestApplication } from '@nestjs/common';
+import { ROLES } from '@mowapp/shared';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describeApi } from '../src/app.js';
+import type { PrismaService } from '../src/common/prisma.service.js';
+import { address, login, PASSWORD, start, tenant, unique } from './helpers.js';
+
+type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
+type Tenant = Awaited<ReturnType<typeof tenant>>;
+
+let app: INestApplication;
+let db: PrismaService;
+let mine: Tenant;
+let other: Tenant;
+
+beforeAll(async () => {
+  ({ app, db } = await start());
+  [mine, other] = await Promise.all([tenant(db, [...ROLES]), tenant(db)]);
+});
+afterAll(async () => {
+  await mine.remove();
+  await other.remove();
+  await app.close();
+});
+
+const person = (role: string) => mine.people.find((p) => p.role === role)!;
+const anonymous = () => request(app.getHttpServer());
+const routes = () =>
+  Object.entries(describeApi(app).paths).flatMap(([path, methods]) =>
+    Object.keys(methods).map((method) => ({ method: method as Method, path: path.replace('/api/v1', '') })),
+  );
+const PUBLIC = ['get /health', 'post /auth/login'];
+const NO_ID = '00000000-0000-4000-8000-000000000000';
+const fill = (path: string, id = NO_ID) => path.replace(/\{\w+\}/g, id);
+
+/** Se aplica sola a cada ruta nueva: si le falta una regla o un caso, falla. */
+describe('todas las rutas', () => {
+  it('piden sesión, salvo las públicas', async () => {
+    const all = routes();
+    expect(all.length).toBeGreaterThan(15);
+    for (const { method, path } of all) {
+      const client = anonymous();
+      const res = await client[method](`/api/v1${fill(path)}`).send({});
+      const open = PUBLIC.includes(`${method} ${path}`);
+      expect([method, path, res.status === 401 || res.status === 403]).toEqual([method, path, !open]);
+    }
+  });
+
+  it('rechazan los cambios sin el código de seguridad', async () => {
+    const owner = await login(app, person('owner').email);
+    const writes = routes().filter((r) => r.method !== 'get' && !PUBLIC.includes(`${r.method} ${r.path}`));
+    for (const { method, path } of writes)
+      for (const token of ['', 'falso', 'x'.repeat(owner.csrf.length)]) {
+        const res = await owner.call(method, fill(path), token).send({});
+        expect([method, path, res.status, res.body.code]).toEqual([method, path, 403, 'csrf']);
+      }
+  });
+
+  it('con identificador, no llegan a los datos de otra empresa', async () => {
+    const task = await db.task.create({ data: { organizationId: other.id, title: 'Secreta' } });
+    const plot = await db.plot.findFirstOrThrow({ where: { organizationId: { not: mine.id } } });
+    const foreign = await login(app, other.people[0]!.email);
+    const device = (await foreign.call('get', '/profile/sessions')).body[0].id as string;
+    const member = other.people[0]!.memberId;
+    const cases: Record<string, { id: string; body?: object }> = {
+      'patch /tasks/{id}': { id: task.id, body: { status: 'done' } },
+      'get /weather/{id}': { id: plot.id },
+      'delete /profile/sessions/{id}': { id: device },
+      'patch /team/{id}': { id: member, body: { role: 'viewer' } },
+      'post /team/{id}/deactivate': { id: member },
+      'post /team/{id}/reactivate': { id: member },
+      'post /team/{id}/reset-password': { id: member },
+    };
+    const owner = await login(app, person('owner').email);
+    for (const { method, path } of routes().filter((r) => r.path.includes('{'))) {
+      const name = `${method} ${path.replace(/\{\w+\}/, '{id}')}`;
+      expect(Object.keys(cases)).toContain(name);
+      const { id, body } = cases[name]!;
+      const res = await owner.call(method, fill(path, id)).send(body);
+      expect([name, res.status]).toEqual([name, 404]);
+    }
+    expect((await db.task.findUniqueOrThrow({ where: { id: task.id } })).status).toBe('pending');
+    await foreign.call('get', '/auth/session').expect(200);
+  });
+});
+
+describe('sesión', () => {
+  const attempt = (email: string, password: string, from = address()) =>
+    anonymous().post('/api/v1/auth/login').set('X-Forwarded-For', from).send({ email, password });
+
+  it('guarda solo la huella y protege la cookie', async () => {
+    const res = await attempt(person('owner').email.toUpperCase(), PASSWORD).expect(200);
+    const cookie = res.headers['set-cookie']![0]!;
+    expect(cookie).toMatch(/HttpOnly/);
+    expect(cookie).toMatch(/SameSite=Lax/);
+    const token = /mowapp_session=([^;]+)/.exec(cookie)![1]!;
+    expect(await db.loginSession.count({ where: { tokenHash: token } })).toBe(0);
+    expect(JSON.stringify(res.body)).not.toContain('argon2');
+  });
+
+  it('responde igual si falla el correo o la contraseña', async () => {
+    const [a, b] = await Promise.all([
+      attempt(person('owner').email, 'otra').expect(401),
+      attempt(`nadie-${unique()}@ejemplo.test`, 'otra').expect(401),
+    ]);
+    expect(a.body).toEqual(b.body);
+  });
+
+  it('acepta contraseñas creadas por el piloto', async () => {
+    const { userId, email } = person('viewer');
+    const { passwordHash } = await db.user.findUniqueOrThrow({ where: { id: userId } });
+    const pilot =
+      '$argon2id$v=19$m=65536,t=3,p=4$WyQe65qVybHKk74XpaIeNQ$E6Cjw1Rc6FA6LBUaHTV0+PqVeKQQ7/J9I9WUoP1SH9M';
+    await db.user.update({ where: { id: userId }, data: { passwordHash: pilot } });
+    await attempt(email, 'prueba-de-compatibilidad').expect(200);
+    await db.user.update({ where: { id: userId }, data: { passwordHash } });
+  });
+
+  it('bloquea tras cinco fallos, también si llegan a la vez', async () => {
+    const team = await tenant(db);
+    const { email } = team.people[0]!;
+    const all = await Promise.all(Array.from({ length: 12 }, () => attempt(email, 'mala')));
+    expect(all.filter((r) => r.status === 401)).toHaveLength(5);
+    expect(all.filter((r) => r.status === 429)).toHaveLength(7);
+    await attempt(email, PASSWORD).expect(429);
+    await team.remove();
+  });
+
+  it('caduca y se cierra', async () => {
+    const a = await login(app, person('sales').email);
+    await a.call('post', '/auth/logout').expect(204);
+    await a.call('get', '/auth/session').expect(401);
+    const b = await login(app, person('sales').email);
+    await db.loginSession.updateMany({
+      where: { userId: person('sales').userId },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await b.call('get', '/auth/session').expect(401);
+  });
+
+  it('cambiar la contraseña cierra los demás dispositivos', async () => {
+    const team = await tenant(db);
+    const { email } = team.people[0]!;
+    const [here, there] = [await login(app, email), await login(app, email)];
+    const wrong = await here
+      .call('post', '/auth/password')
+      .send({ current: 'mala', next: 'una nueva bien larga' });
+    expect(wrong.status).toBe(422);
+    expect(Object.keys(wrong.body.fields)).toEqual(['current']);
+    const next = 'una nueva bien larga';
+    const res = await here.call('post', '/auth/password').send({ current: PASSWORD, next }).expect(200);
+    await there.call('get', '/auth/session').expect(401);
+    await here.call('get', '/auth/session').expect(401);
+    const cookie = res.headers['set-cookie']![0]!.split(';')[0]!;
+    await anonymous().get('/api/v1/auth/session').set('Cookie', cookie).expect(200);
+    await attempt(email, PASSWORD).expect(401);
+    await team.remove();
+  });
+});
+
+describe('permisos por rol', () => {
+  it('solo quien puede ve ventas, completa tareas y gestiona la empresa', async () => {
+    const task = await db.task.create({ data: { organizationId: mine.id, title: 'Podar' } });
+    const expected = {
+      owner: { sales: true, task: 200, org: 200, team: 200 },
+      manager: { sales: true, task: 200, org: 403, team: 403 },
+      worker: { sales: false, task: 200, org: 403, team: 403 },
+      sales: { sales: true, task: 403, org: 403, team: 403 },
+      viewer: { sales: false, task: 403, org: 403, team: 403 },
+    };
+    const org = { name: 'Prueba', taxId: '', address: '', phone: '', areaUnit: 'm2' };
+    for (const role of ROLES) {
+      const who = await login(app, person(role).email);
+      const board = await who.call('get', '/dashboard').expect(200);
+      const got = {
+        sales: board.body.orders !== null,
+        task: (await who.call('patch', `/tasks/${task.id}`).send({ status: 'done' })).status,
+        org: (await who.call('patch', '/organization').send(org)).status,
+        team: (await who.call('get', '/team')).status,
+      };
+      expect([role, got]).toEqual([role, expected[role]]);
+    }
+    expect(await db.auditEvent.count({ where: { resourceId: task.id, action: 'task.status' } })).toBe(3);
+  });
+});
+
+describe('equipo', () => {
+  it('da de alta, obliga a cambiar la contraseña y corta el acceso al dar de baja', async () => {
+    const team = await tenant(db);
+    const owner = await login(app, team.people[0]!.email);
+    const email = `t-${unique()}@ejemplo.test`;
+    const created = await owner
+      .call('post', '/team')
+      .send({ name: 'Nueva', email, role: 'worker' })
+      .expect(201);
+    const { member, temporaryPassword } = created.body;
+    const again = await owner
+      .call('post', '/team')
+      .send({ name: 'Nueva', email, role: 'worker' })
+      .expect(409);
+    expect(again.body.fields.email).toBeTruthy();
+
+    const fresh = await login(app, email, temporaryPassword);
+    expect(fresh.body.mustChangePassword).toBe(true);
+    expect((await fresh.call('get', '/dashboard').expect(403)).body.code).toBe('cambio_pendiente');
+    const next = 'una contraseña mía';
+    await fresh.call('post', '/auth/password').send({ current: temporaryPassword, next }).expect(200);
+
+    const active = await login(app, email, next);
+    await active.call('get', '/dashboard').expect(200);
+    await owner.call('patch', `/team/${member.id}`).send({ role: 'manager' }).expect(200);
+    expect((await active.call('get', '/auth/session')).body.role).toBe('manager');
+    await owner.call('post', `/team/${member.id}/deactivate`).expect(200);
+    await active.call('get', '/dashboard').expect(401);
+    await owner.call('post', `/team/${member.id}/reactivate`).expect(200);
+    await login(app, email, next);
+
+    const reset = await owner.call('post', `/team/${member.id}/reset-password`).expect(200);
+    await login(app, email, reset.body.temporaryPassword);
+    await team.remove();
+  });
+
+  it('siempre queda un propietario, aunque dos se den de baja a la vez', async () => {
+    for (let i = 0; i < 4; i++) {
+      const team = await tenant(db, ['owner', 'owner']);
+      const [a, b] = team.people as [Tenant['people'][0], Tenant['people'][0]];
+      const [sa, sb] = [await login(app, a.email), await login(app, b.email)];
+      await sa.call('post', `/team/${a.memberId}/deactivate`).expect(409);
+      await Promise.all([
+        sa.call('post', `/team/${b.memberId}/deactivate`),
+        sb.call('patch', `/team/${a.memberId}`).send({ role: 'viewer' }),
+      ]);
+      const owners = await db.membership.count({
+        where: { organizationId: team.id, role: 'owner', active: true },
+      });
+      expect(owners).toBe(1);
+      await team.remove();
+    }
+  });
+});
+
+describe('perfil', () => {
+  it('pide la contraseña para cambiar el correo', async () => {
+    const team = await tenant(db, ['worker']);
+    const me = await login(app, team.people[0]!.email);
+    await me
+      .call('patch', '/profile')
+      .send({ name: 'Otro nombre', email: team.people[0]!.email })
+      .expect(200);
+    const email = `t-${unique()}@ejemplo.test`;
+    await me.call('patch', '/profile').send({ name: 'Otro nombre', email }).expect(422);
+    await me.call('patch', '/profile').send({ name: 'Otro nombre', email, password: PASSWORD }).expect(200);
+    await login(app, email);
+    expect((await me.call('get', '/profile/sessions')).body).toHaveLength(2);
+    await me.call('delete', '/profile/sessions').expect(204);
+    expect((await me.call('get', '/profile/sessions')).body).toHaveLength(1);
+    await team.remove();
+  });
+});

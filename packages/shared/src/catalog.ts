@@ -16,3 +16,25 @@ export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   incidencia: 'Incidencia',
   cosecha: 'Cosecha',
 };
+
+export const ROLE_LABELS: Record<Role, string> = {
+  owner: 'Propietario',
+  manager: 'Gestión',
+  worker: 'Campo',
+  sales: 'Ventas',
+  viewer: 'Consulta',
+};
+export const ROLE_HELP: Record<Role, string> = {
+  owner: 'Puede hacer todo, también gestionar el equipo y los datos de la empresa.',
+  manager: 'Planifica el trabajo y lleva el almacén y las ventas.',
+  worker: 'Ve la finca y completa tareas. No ve las ventas.',
+  sales: 'Lleva clientes, pedidos y cobros.',
+  viewer: 'Consulta la finca sin cambiar nada. No ve las ventas.',
+};
+
+export const AREA_UNITS = ['ha', 'm2'] as const;
+export type AreaUnit = (typeof AREA_UNITS)[number];
+export const AREA_UNIT_LABELS: Record<AreaUnit, string> = {
+  ha: 'Hectáreas (ha)',
+  m2: 'Metros cuadrados (m²)',
+};

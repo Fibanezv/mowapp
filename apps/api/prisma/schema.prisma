@@ -9,22 +9,26 @@ datasource db {
 }
 
 model Organization {
-  id           String          @id @default(uuid()) @db.Char(36)
-  name         String          @db.VarChar(120)
-  createdAt    DateTime        @default(now()) @map("created_at")
-  memberships  Membership[]
-  sessions     LoginSession[]
-  plots        Plot[]
-  campaigns    Campaign[]
-  plantings    Planting[]
-  tasks        Task[]
-  activities   Activity[]
-  items        InventoryItem[]
-  movements    StockMovement[]
-  customers    Customer[]
-  orders       SalesOrder[]
-  payments     PaymentRecord[]
-  auditEvents  AuditEvent[]
+  id          String          @id @default(uuid()) @db.Char(36)
+  name        String          @db.VarChar(120)
+  taxId       String?         @map("tax_id") @db.VarChar(20)
+  address     String?         @db.VarChar(200)
+  phone       String?         @db.VarChar(40)
+  areaUnit    String          @default("ha") @map("area_unit") @db.VarChar(4)
+  createdAt   DateTime        @default(now()) @map("created_at")
+  memberships Membership[]
+  sessions    LoginSession[]
+  plots       Plot[]
+  campaigns   Campaign[]
+  plantings   Planting[]
+  tasks       Task[]
+  activities  Activity[]
+  items       InventoryItem[]
+  movements   StockMovement[]
+  customers   Customer[]
+  orders      SalesOrder[]
+  payments    PaymentRecord[]
+  auditEvents AuditEvent[]
 
   @@map("organizations")
 }
@@ -47,6 +51,9 @@ model Membership {
   organizationId String       @map("organization_id") @db.Char(36)
   userId         String       @map("user_id") @db.Char(36)
   role           String       @db.VarChar(20)
+  /// Dar de baja conserva a la persona y su historial, pero le corta el acceso.
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now()) @map("created_at")
   organization   Organization @relation(fields: [organizationId], references: [id])
   user           User         @relation(fields: [userId], references: [id])
 
@@ -56,6 +63,11 @@ model Membership {
 
 model LoginSession {
   tokenHash      String       @id @map("token_hash") @db.Char(64)
+  /// Referencia pública: permite cerrar una sesión sin mostrar su huella.
+  publicId       String       @unique @default(uuid()) @map("public_id") @db.Char(36)
+  device         String       @default("") @db.VarChar(80)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  lastSeenAt     DateTime     @default(now()) @map("last_seen_at")
   userId         String       @map("user_id") @db.Char(36)
   organizationId String       @map("organization_id") @db.Char(36)
   csrfToken      String       @map("csrf_token") @db.VarChar(64)
@@ -67,10 +79,9 @@ model LoginSession {
 }
 
 model LoginAttempt {
-  key          String    @id @db.Char(64)
-  failures     Int       @default(0)
-  blockedUntil DateTime? @map("blocked_until")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
+  key       String   @id @db.Char(64)
+  failures  Int      @default(0)
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("login_attempts")
 }

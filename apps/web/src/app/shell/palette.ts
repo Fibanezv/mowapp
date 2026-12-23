@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { Farm } from '../core/farm';
+import { Session } from '../core/session';
 import { ThemeService } from '../core/theme';
 import { Icon, type IconName } from '../ui/icon';
 
@@ -75,6 +76,7 @@ export class Palette {
   private readonly router = inject(Router);
   protected readonly farm = inject(Farm);
   private readonly theme = inject(ThemeService);
+  private readonly session = inject(Session);
   protected readonly query = signal('');
   protected readonly active = signal(0);
   /** Intro pulsado antes de que lleguen las parcelas: se ejecuta en cuanto haya resultado. */
@@ -84,6 +86,18 @@ export class Palette {
     { label: 'Panel', hint: 'Página', icon: 'panel', run: () => this.router.navigate(['/']) },
     { label: 'Parcelas', hint: 'Página', icon: 'plots', run: () => this.router.navigate(['/parcelas']) },
     { label: 'Labores', hint: 'Página', icon: 'work', run: () => this.router.navigate(['/labores']) },
+    { label: 'Empresa', hint: 'Página', icon: 'company', run: () => this.router.navigate(['/empresa']) },
+    ...(this.session.can('team.manage')
+      ? [
+          {
+            label: 'Equipo',
+            hint: 'Página',
+            icon: 'team' as const,
+            run: () => this.router.navigate(['/equipo']),
+          },
+        ]
+      : []),
+    { label: 'Mi cuenta', hint: 'Página', icon: 'person', run: () => this.router.navigate(['/cuenta']) },
     ...this.farm.plots().map((p) => ({
       label: p.name,
       hint: p.crop ?? 'Sin cultivo',
@@ -139,8 +153,9 @@ export class Palette {
 @Injectable({ providedIn: 'root' })
 export class PaletteLauncher {
   private readonly dialog = inject(Dialog);
+  private readonly session = inject(Session);
   open() {
-    if (this.dialog.openDialogs.length) return;
+    if (!this.session.ready() || this.dialog.openDialogs.length) return;
     this.dialog.open(Palette, { ariaLabel: 'Buscar en Mowapp', autoFocus: 'input' });
   }
 }

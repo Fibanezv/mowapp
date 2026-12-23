@@ -35,7 +35,7 @@ npm run dev
 
 La aplicación se abre en `http://localhost:4200` y la documentación de la API en `http://localhost:3000/api/docs`.
 
-`npm run setup` prepara la base de datos local y **sustituye su contenido** por una finca de ejemplo.
+`npm run setup` prepara la base de datos local y **sustituye su contenido** por una finca de ejemplo. Para entrar en ella: `propietaria@ejemplo.test`, contraseña `finca-de-ejemplo`. Hay otra cuenta por cada función: `gestion@`, `campo@`, `ventas@` y `consulta@ejemplo.test`.
 
 ## Comandos
 
@@ -45,6 +45,7 @@ La aplicación se abre en `http://localhost:4200` y la documentación de la API 
 | `npm run build` | Compila el proyecto |
 | `npm test` | Pruebas de la lógica y la API |
 | `npm run e2e` | Pruebas en el navegador |
+| `npm run org:create` | Crea una empresa y su propietario |
 | `npm run lint` | Revisa el código y el formato |
 
 ## Carpetas

@@ -1,0 +1,62 @@
+import type { INestApplication } from '@nestjs/common';
+import type { Role } from '@mowapp/shared';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import { hashPassword } from '../src/common/passwords.js';
+import { PrismaService } from '../src/common/prisma.service.js';
+
+export const PASSWORD = 'contraseña de prueba';
+const passwordHash = hashPassword(PASSWORD);
+let count = 0;
+export const unique = () => `${process.pid}-${Date.now()}-${++count}`;
+/** Una dirección distinta en cada llamada, para no compartir el límite de intentos. */
+export const address = () => `10.${++count % 250}.${Math.floor(Math.random() * 250)}.${process.pid % 250}`;
+
+export async function start() {
+  const app = await createApp();
+  await app.init();
+  return { app, db: app.get(PrismaService) };
+}
+
+export async function login(app: INestApplication, email: string, password = PASSWORD) {
+  const res = await request(app.getHttpServer())
+    .post('/api/v1/auth/login')
+    .set('X-Forwarded-For', address())
+    .send({ email, password })
+    .expect(200);
+  const cookie = res.headers['set-cookie']![0]!.split(';')[0]!;
+  const csrf = res.body.csrfToken as string;
+  const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, token = csrf) =>
+    request(app.getHttpServer())[method](`/api/v1${path}`).set('Cookie', cookie).set('X-CSRF-Token', token);
+  return { call, cookie, csrf, body: res.body };
+}
+
+/** Empresa con una persona por rol, separada de los datos de ejemplo. */
+export async function tenant(db: PrismaService, roles: Role[] = ['owner']) {
+  const org = await db.organization.create({ data: { name: `Prueba ${unique()}` } });
+  const people = await Promise.all(
+    roles.map(async (role) => {
+      const user = await db.user.create({
+        data: {
+          name: `Prueba ${role}`,
+          email: `t-${unique()}@ejemplo.test`,
+          passwordHash: await passwordHash,
+        },
+      });
+      const member = await db.membership.create({ data: { role, userId: user.id, organizationId: org.id } });
+      return { role, email: user.email, userId: user.id, memberId: member.id };
+    }),
+  );
+  const remove = async () => {
+    const where = { organizationId: org.id };
+    const users = (await db.membership.findMany({ where })).map((m) => m.userId);
+    await db.auditEvent.deleteMany({ where });
+    await db.loginSession.deleteMany({ where });
+    await db.task.deleteMany({ where });
+    await db.plot.deleteMany({ where });
+    await db.membership.deleteMany({ where });
+    await db.user.deleteMany({ where: { id: { in: users } } });
+    await db.organization.delete({ where: { id: org.id } });
+  };
+  return { id: org.id, people, remove };
+}

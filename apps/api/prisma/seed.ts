@@ -2,6 +2,7 @@
  * Explotación ficticia para desarrollo. Es determinista: siempre genera los mismos datos
  * con fechas relativas a hoy. Solo se ejecuta contra la base local.
  */
+import { hashPassword } from '../src/common/passwords.js';
 import { databaseUrl, isProduction } from '../src/env.js';
 import { createPrisma } from '../src/common/prisma.service.js';
 
@@ -9,6 +10,16 @@ const host = new URL(databaseUrl()).hostname;
 if (isProduction() || !['127.0.0.1', 'localhost', 'mysql'].includes(host)) {
   throw new Error('Los datos de ejemplo solo se cargan en una base local');
 }
+
+/** Personas de ejemplo, solo para desarrollo. Todas entran con la misma contraseña. */
+const DEMO_PASSWORD = 'finca-de-ejemplo';
+const PEOPLE = [
+  ['Elena Soler', 'propietaria@ejemplo.test', 'owner'],
+  ['Marcos Vidal', 'gestion@ejemplo.test', 'manager'],
+  ['Nuria Pons', 'campo@ejemplo.test', 'worker'],
+  ['Iván Roca', 'ventas@ejemplo.test', 'sales'],
+  ['Carla Mas', 'consulta@ejemplo.test', 'viewer'],
+] as const;
 
 const db = createPrisma();
 const DAY = 86_400_000;
@@ -158,6 +169,7 @@ async function reset() {
   await db.campaign.deleteMany();
   await db.plot.deleteMany();
   await db.auditEvent.deleteMany();
+  await db.loginAttempt.deleteMany();
   await db.loginSession.deleteMany();
   await db.membership.deleteMany();
   await db.user.deleteMany();
@@ -168,6 +180,15 @@ async function main() {
   await reset();
   const org = await db.organization.create({ data: { name: 'Finca Los Quejigos' } });
   const organizationId = org.id;
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  for (const [name, email, role] of PEOPLE)
+    await db.membership.create({
+      data: {
+        role,
+        organization: { connect: { id: organizationId } },
+        user: { create: { name, email, passwordHash } },
+      },
+    });
   const campaign = await db.campaign.create({
     data: { organizationId, name: 'Campaña 2026/27', startDate: daysAgo(100), endDate: daysAgo(-265) },
   });

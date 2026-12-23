@@ -16,6 +16,16 @@ export default defineConfig({
     ...(process.platform === 'win32' && { channel: 'msedge' }),
     trace: 'retain-on-failure',
   },
+  projects: [
+    { name: 'sesion', testMatch: /session\.setup\.ts/, teardown: 'limpieza' },
+    { name: 'limpieza', testMatch: /session\.teardown\.ts/ },
+    {
+      name: 'app',
+      testMatch: /\.spec\.ts/,
+      dependencies: ['sesion'],
+      use: { storageState: 'test-results/.sesion.json' },
+    },
+  ],
   webServer: {
     command: 'npm run dev',
     cwd: '../..',

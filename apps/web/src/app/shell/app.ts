@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Session } from '../core/session';
 import { ThemeService } from '../core/theme';
 import { Icon, type IconName } from '../ui/icon';
 import { TipOutlet } from '../ui/tip';
@@ -27,58 +28,78 @@ import { PaletteLauncher } from './palette';
       (click)="skip($event)"
       >Saltar al contenido</a
     >
-    <div class="md:pl-56">
-      <aside
-        class="bg-surface border-line fixed inset-x-0 bottom-0 z-50 border-t pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:flex md:w-56 md:flex-col md:border-t-0 md:border-r md:p-3"
-      >
-        <a routerLink="/" class="title mb-4 hidden min-h-11 items-center gap-2.5 px-2 text-lg md:flex">
-          <img src="icon.svg" alt="" width="28" height="28" />Mowapp
-        </a>
-        <nav class="flex gap-1 p-1 md:flex-col md:p-0" aria-label="Principal">
-          @for (l of links; track l.path) {
+    <div [class.md:pl-56]="session.ready()">
+      @if (session.ready()) {
+        <aside
+          class="bg-surface border-line fixed inset-x-0 bottom-0 z-50 border-t pb-[env(safe-area-inset-bottom)] md:inset-y-0 md:right-auto md:flex md:w-56 md:flex-col md:border-t-0 md:border-r md:p-3"
+        >
+          <a routerLink="/" class="title mb-4 hidden min-h-11 items-center gap-2.5 px-2 text-lg md:flex">
+            <img src="icon.svg" alt="" width="28" height="28" />Mowapp
+          </a>
+          <nav class="flex gap-1 p-1 md:flex-col md:p-0" aria-label="Principal">
+            @for (l of links(); track l.path) {
+              <a
+                [routerLink]="l.path"
+                routerLinkActive="on"
+                ariaCurrentWhenActive="page"
+                [routerLinkActiveOptions]="{ exact: l.path === '/' }"
+                [class]="l.wide ? 'hidden md:flex' : 'flex'"
+                class="rounded-plot text-ink-2 hover:bg-sunken min-h-13 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base"
+              >
+                <mw-icon [name]="l.icon" />{{ l.label }}
+              </a>
+            }
+          </nav>
+          <div class="mt-auto hidden flex-col gap-1 md:flex">
+            <button
+              class="rounded-plot text-ink-2 hover:bg-sunken flex min-h-11 items-center gap-3 px-3 font-medium"
+              (click)="palette.open()"
+            >
+              <mw-icon name="search" />Buscar<kbd class="ml-auto text-xs">Ctrl K</kbd>
+            </button>
+            <button
+              class="rounded-plot text-ink-2 hover:bg-sunken flex min-h-11 items-center gap-3 px-3 font-medium"
+              (click)="theme.toggle()"
+            >
+              <mw-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />{{
+                theme.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro'
+              }}
+            </button>
+            <hr class="border-line my-1" />
             <a
-              [routerLink]="l.path"
+              routerLink="/cuenta"
               routerLinkActive="on"
               ariaCurrentWhenActive="page"
-              [routerLinkActiveOptions]="{ exact: l.path === '/' }"
-              class="rounded-plot text-ink-2 hover:bg-sunken flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base"
+              class="rounded-plot hover:bg-sunken flex min-h-13 items-center gap-3 px-3 leading-tight"
             >
-              <mw-icon [name]="l.icon" />{{ l.label }}
+              <mw-icon name="person" />
+              <span class="min-w-0"
+                ><span class="block truncate font-medium">{{ session.view()?.user?.name }}</span
+                ><span class="block text-xs opacity-75">Mi cuenta</span></span
+              >
             </a>
-          }
-        </nav>
-        <div class="mt-auto hidden flex-col gap-1 md:flex">
-          <button
-            class="rounded-plot text-ink-2 hover:bg-sunken flex min-h-11 items-center gap-3 px-3 font-medium"
-            (click)="palette.open()"
+          </div>
+        </aside>
+        <div class="flex items-center justify-end gap-1 px-2 pt-2 md:hidden">
+          <span class="title mr-auto flex items-center gap-2 px-2"
+            ><img src="icon.svg" alt="" width="24" height="24" />Mowapp</span
           >
-            <mw-icon name="search" />Buscar<kbd class="ml-auto text-xs">Ctrl K</kbd>
+          <button class="btn btn-icon" aria-label="Buscar" (click)="palette.open()">
+            <mw-icon name="search" />
           </button>
-          <button
-            class="rounded-plot text-ink-2 hover:bg-sunken flex min-h-11 items-center gap-3 px-3 font-medium"
-            (click)="theme.toggle()"
-          >
-            <mw-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />{{
-              theme.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro'
-            }}
+          <button class="btn btn-icon" [attr.aria-label]="themeLabel()" (click)="theme.toggle()">
+            <mw-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
           </button>
+          <a class="btn btn-icon" routerLink="/cuenta" aria-label="Mi cuenta"><mw-icon name="person" /></a>
         </div>
-      </aside>
-      <div class="flex items-center justify-end gap-1 px-2 pt-2 md:hidden">
-        <span class="title mr-auto flex items-center gap-2 px-2"
-          ><img src="icon.svg" alt="" width="24" height="24" />Mowapp</span
-        >
-        <button class="btn btn-icon" aria-label="Buscar" (click)="palette.open()">
-          <mw-icon name="search" />
-        </button>
-        <button class="btn btn-icon" [attr.aria-label]="themeLabel()" (click)="theme.toggle()">
-          <mw-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
-        </button>
-      </div>
+      }
       <main
         id="contenido"
         tabindex="-1"
-        class="mx-auto min-h-dvh max-w-[100rem] px-4 pt-2 pb-28 outline-none md:px-8 md:pt-6 md:pb-10"
+        class="outline-none"
+        [class]="
+          session.ready() ? 'mx-auto min-h-dvh max-w-[100rem] px-4 pt-2 pb-28 md:px-8 md:pt-6 md:pb-10' : ''
+        "
       >
         <router-outlet />
       </main>
@@ -90,11 +111,19 @@ import { PaletteLauncher } from './palette';
 export class App {
   protected readonly theme = inject(ThemeService);
   protected readonly palette = inject(PaletteLauncher);
-  protected readonly links: { path: string; label: string; icon: IconName }[] = [
-    { path: '/', label: 'Panel', icon: 'panel' },
-    { path: '/parcelas', label: 'Parcelas', icon: 'plots' },
-    { path: '/labores', label: 'Labores', icon: 'work' },
-  ];
+  protected readonly session = inject(Session);
+  /** `wide`: solo en el menú lateral. En el móvil se llega desde «Mi cuenta». */
+  protected readonly links = computed(() => {
+    const links: { path: string; label: string; icon: IconName; wide?: boolean }[] = [
+      { path: '/', label: 'Panel', icon: 'panel' },
+      { path: '/parcelas', label: 'Parcelas', icon: 'plots' },
+      { path: '/labores', label: 'Labores', icon: 'work' },
+    ];
+    if (this.session.can('team.manage'))
+      links.push({ path: '/equipo', label: 'Equipo', icon: 'team', wide: true });
+    links.push({ path: '/empresa', label: 'Empresa', icon: 'company', wide: true });
+    return links;
+  });
 
   protected themeLabel() {
     return this.theme.theme() === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';

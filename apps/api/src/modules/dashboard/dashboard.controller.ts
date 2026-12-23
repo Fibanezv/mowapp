@@ -1,5 +1,5 @@
-import { Controller, Get, Inject, UseGuards } from '@nestjs/common';
-import type { Dashboard, LotJourney } from '@mowapp/shared';
+import { Controller, Get, Inject } from '@nestjs/common';
+import { can, type Dashboard, type LotJourney } from '@mowapp/shared';
 import {
   activityInclude,
   activityView,
@@ -9,20 +9,21 @@ import {
   taskView,
 } from '../../common/mappers.js';
 import { PrismaService } from '../../common/prisma.service.js';
-import { DemoTenantGuard, OrgId } from '../../common/tenant.js';
+import { Anyone, type Identity, Who } from '../../common/access.js';
 
 const YEAR = 365 * 86_400_000;
 
 @Controller('dashboard')
-@UseGuards(DemoTenantGuard)
+@Anyone()
 export class DashboardController {
   constructor(@Inject(PrismaService) private readonly db: PrismaService) {}
 
   @Get()
-  async read(@OrgId() organizationId: string): Promise<Dashboard> {
+  async read(@Who() who: Identity): Promise<Dashboard> {
+    const { organizationId } = who;
+    const sales = can(who.role, 'sales.view');
     const since = new Date(Date.now() - YEAR);
-    const [org, plots, tasks, activities, items, orders, lots] = await Promise.all([
-      this.db.organization.findUniqueOrThrow({ where: { id: organizationId } }),
+    const [plots, tasks, activities, items, orders, lots] = await Promise.all([
       this.db.plot.findMany({ where: { organizationId }, include: plotInclude, orderBy: { name: 'asc' } }),
       this.db.task.findMany({
         where: { organizationId },
@@ -43,7 +44,6 @@ export class DashboardController {
       this.journeys(organizationId),
     ]);
     return {
-      organization: org.name,
       plots: plots.map(plotView),
       tasks: tasks.map(taskView),
       activities: activities.map(activityView),
@@ -54,14 +54,16 @@ export class DashboardController {
         quantity: i.quantity.toNumber(),
         min: i.minQuantity.toNumber(),
       })),
-      lots,
-      orders: orders.map((o) => ({
-        id: o.id,
-        customer: o.customer.name,
-        date: isoDate(o.createdAt) as string,
-        totalCents: o.totalCents,
-        paidCents: o.paidCents,
-      })),
+      lots: sales ? lots : lots.map((l) => ({ ...l, sales: null })),
+      orders: !sales
+        ? null
+        : orders.map((o) => ({
+            id: o.id,
+            customer: o.customer.name,
+            date: isoDate(o.createdAt) as string,
+            totalCents: o.totalCents,
+            paidCents: o.paidCents,
+          })),
     };
   }
 
@@ -98,7 +100,7 @@ export class DashboardController {
         lot.harvestedAt = isoDate(m.sourceActivity.performedAt);
       }
       if (m.orderLine)
-        lot.sales.push({
+        lot.sales?.push({
           customer: m.orderLine.order.customer.name,
           quantity: -delta,
           date: isoDate(m.createdAt) as string,

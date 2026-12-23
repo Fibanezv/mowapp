@@ -1,13 +1,13 @@
-import { Controller, Get, Inject, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Inject, Query } from '@nestjs/common';
 import { type ActivityQuery, activityQuery, type ActivityView, type Page } from '@mowapp/shared';
 import { activityInclude, activityView } from '../../common/mappers.js';
 import { PrismaService } from '../../common/prisma.service.js';
-import { DemoTenantGuard, OrgId } from '../../common/tenant.js';
+import { Anyone, OrgId } from '../../common/access.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 
 @Controller('activities')
-@UseGuards(DemoTenantGuard)
+@Anyone()
 export class ActivitiesController {
   constructor(@Inject(PrismaService) private readonly db: PrismaService) {}
 
