@@ -1,25 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from '@mowapp/shared';
 import { DateRange } from '../ui/date-range';
 import { Icon } from '../ui/icon';
-import { COSTS_TABS, Tabs } from '../ui/tabs';
 import { CropPicker } from '../widgets/crop';
 import { PlacePicker } from '../widgets/place';
 import { CostsEditors } from './costs-editors';
 import { ExpenseList } from './expense-list';
+import { PageTitle } from '../shell/page-title';
 
 /** Los filtros viven en la dirección, como en los pedidos. */
 @Component({
   selector: 'mw-expenses-page',
-  imports: [CropPicker, DateRange, ExpenseList, Icon, PlacePicker, Tabs],
+  imports: [CropPicker, DateRange, ExpenseList, Icon, PageTitle, PlacePicker, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <a class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium" routerLink="/costes"
+      ><mw-icon name="left" [size]="18" />Costes</a
+    >
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Gastos</h1>
+      <h1 mwTitle>Gastos</h1>
       <button class="btn btn-primary" (click)="editors.expense()"><mw-icon name="plus" />Anotar gasto</button>
     </header>
-    <mw-tabs label="Costes" [tabs]="tabs" />
     <div class="mb-4 flex flex-wrap items-end gap-3">
       <label class="basis-64 max-sm:w-full max-sm:basis-full"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
@@ -66,7 +68,6 @@ export class ExpensesPage {
   readonly to = input<string>();
   protected readonly editors = inject(CostsEditors);
   private readonly router = inject(Router);
-  protected readonly tabs = COSTS_TABS;
   protected readonly selects = computed(() => [
     {
       key: 'category',

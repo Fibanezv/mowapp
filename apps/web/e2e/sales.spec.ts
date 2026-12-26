@@ -112,14 +112,14 @@ test('de la parcela al cobro', async ({ page }) => {
   await save();
 
   // Cliente y pedido confirmado.
-  await page.goto('/ventas/clientes');
+  await page.goto('/clientes/detalle');
   await page.getByRole('button', { name: 'Nuevo cliente' }).click();
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialog.getByLabel('Nombre')).toBeFocused();
   await dialog.getByLabel('Nombre').fill(buyer);
   await save();
   await page.getByRole('link', { name: new RegExp(buyer) }).click();
-  await page.getByRole('button', { name: 'Nuevo pedido' }).click();
+  await page.getByRole('button', { name: 'Nuevo pedido', exact: true }).click();
   await expect(dialog.getByLabel('Cliente').locator('option:checked')).toHaveText(buyer);
   await dialog.getByLabel('Producto', { exact: true }).selectOption({ label: item });
   await expect(dialog.getByLabel('Lote').locator('option:checked')).toContainText('E2E-ROSA');
@@ -178,11 +178,11 @@ test('de la parcela al cobro', async ({ page }) => {
 
   // Y la venta sale en el resumen al elegir la campaña.
   await page.goto('/ventas');
-  await page.getByLabel('Periodo').selectOption({ label: campaign });
+  await page.getByLabel('Fechas').selectOption({ label: campaign });
   await expect(page).toHaveURL(new RegExp(`from=${year - 1}-10-01&to=${year}-12-31`));
-  const sales = page.locator('mw-tile').filter({ hasText: 'Cobrado' });
+  const sales = page.getByRole('region', { name: 'Pedidos y ventas' });
   await expect(sales).toContainText(`1 oct ${year - 1}`);
-  await expect(sales.locator('li')).toHaveCount(15);
+  await expect(sales.locator('mw-metric-cards > ul > li').first().locator('mw-bars li')).toHaveCount(15);
   await page.reload();
   await expect(sales).toContainText(`1 oct ${year - 1}`);
   await sales.getByRole('link', { name: 'Ventas' }).click();
@@ -275,7 +275,7 @@ test('lo pendiente de cobro lleva a sus pedidos', async ({ page }) => {
   const item = await addItem(page, unique('Queso'), '5');
   const customer = await addCustomer(page, unique('Mercado'));
   await addOrder(page, customer.id, item.id, { date: '2026-01-05', dueAt: '2026-01-20' });
-  await page.goto('/ventas/resumen');
+  await page.goto('/ventas');
   await page.getByRole('link', { name: /^Vencido/ }).click();
   await expect(page).toHaveURL(/ventas\/pedidos\?payment=overdue/);
   await page.getByRole('searchbox').fill(customer.name);
@@ -291,7 +291,48 @@ test('quien trabaja en el campo no ve las ventas', async ({ browser }) => {
   await expect(farm).toContainText('Trabajo');
   await expect(farm).not.toContainText('Ventas');
   await expect(page.getByRole('link', { name: 'Ventas' })).toHaveCount(0);
-  await page.goto('/ventas');
-  await expect(page).not.toHaveURL(/ventas/);
+  for (const path of ['ventas', 'clientes', 'empresa/detalle']) {
+    await page.goto(`/${path}`);
+    await expect(page).not.toHaveURL(new RegExp(path));
+  }
   await context.close();
+});
+
+test('Clientes tiene su resumen, su detalle y una ficha con pestañas', async ({ page }) => {
+  const item = await addItem(page, unique('Requesón'), '5');
+  const customer = await addCustomer(page, unique('Colmado'));
+  await addOrder(page, customer.id, item.id, { date: '2026-01-05', dueAt: '2026-01-20' });
+  // La dirección de antes sigue llevando a la página.
+  await page.goto('/ventas/clientes');
+  await expect(page).toHaveURL(/:4200\/clientes$/);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('navigation', { name: 'Clientes' }).getByRole('link')).toHaveText([
+    'Resumen',
+    'Detalle',
+  ]);
+  const metrics = main.getByRole('region', { name: 'Pedidos y ventas' });
+  await metrics.getByRole('combobox', { name: 'Cliente' }).selectOption({ label: customer.name });
+  await expect(page).toHaveURL(new RegExp(`customerId=${customer.id}`));
+  await expect(metrics).toContainText(`${customer.name}, del`);
+
+  await page.goto('/clientes/detalle?mostrar=pendiente');
+  await main.getByRole('searchbox').fill(customer.name);
+  const card = main.getByRole('listitem').filter({ hasText: customer.name });
+  await expect(card).toContainText('20,00 €');
+  await card.getByRole('link', { name: customer.name }).click();
+  await expect(page).toHaveURL(new RegExp(`/clientes/${customer.id}$`));
+  await expect(main.getByRole('region', { name: 'Saldo' })).toContainText('Vencido');
+  await main
+    .getByRole('navigation', { name: 'Ficha del cliente' })
+    .getByRole('link', { name: 'Pedidos' })
+    .click();
+  await expect(page).toHaveURL(/pedidos$/);
+  await expect(main.locator('tbody tr')).toHaveCount(1);
+
+  // Se archiva desde su ficha y se recupera desde los archivados.
+  await main.getByRole('button', { name: 'Archivar' }).click();
+  await expect(page).toHaveURL(/clientes$/);
+  await main.getByRole('link', { name: /^Archivados/ }).click();
+  await main.getByRole('button', { name: `Recuperar ${customer.name}` }).click();
+  await expect(page.getByRole('status')).toContainText('Recuperado');
 });

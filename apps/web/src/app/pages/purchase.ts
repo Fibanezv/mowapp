@@ -13,7 +13,7 @@ import { CostsEditors } from './costs-editors';
   selector: 'mw-purchase',
   imports: [Icon, RouterLink, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block max-w-6xl' },
+  host: { class: 'block' },
   template: `
     <a
       class="text-ink-2 mb-1 inline-flex min-h-11 items-center gap-1 font-medium"
@@ -24,20 +24,26 @@ import { CostsEditors } from './costs-editors';
       <header class="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
           <h1 class="title text-2xl break-words">{{ title(p) }}</h1>
-          <a
-            class="break-words underline underline-offset-4"
-            [routerLink]="['/costes/proveedores', p.supplierId]"
-            >{{ p.supplier }}</a
-          >
+          <a class="break-words underline underline-offset-4" [routerLink]="['/proveedores', p.supplierId]">{{
+            p.supplier
+          }}</a>
         </div>
         <div class="flex flex-wrap gap-2">
           @if (p.status === 'pending') {
-            <button class="btn text-danger" (click)="remove(p)">Eliminar</button>
-            <button class="btn btn-quiet" (click)="editors.purchase(p)">Editar</button>
+            <button class="btn btn-danger" (click)="remove(p)">
+              <mw-icon name="trash" [size]="18" />Eliminar
+            </button>
+            <button class="btn btn-edit" (click)="editors.purchase(p)">
+              <mw-icon name="edit" [size]="18" />Editar
+            </button>
             <button class="btn btn-primary" (click)="editors.receive(p)">Recibir</button>
           } @else {
-            <button class="btn btn-quiet" (click)="undo(p)">Deshacer recepción</button>
-            <button class="btn btn-quiet" (click)="editors.correct(p)">Editar</button>
+            <button class="btn btn-quiet" (click)="undo(p)">
+              <mw-icon name="undo" [size]="18" />Deshacer recepción
+            </button>
+            <button class="btn btn-edit" (click)="editors.correct(p)">
+              <mw-icon name="edit" [size]="18" />Editar
+            </button>
           }
         </div>
       </header>

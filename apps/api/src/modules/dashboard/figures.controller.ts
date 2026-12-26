@@ -124,6 +124,11 @@ export class FiguresController {
         plotId: e.plot?.id ?? null,
         farmId: e.plot?.farm?.id ?? null,
         cropId: (e.plot && e.crop?.id) ?? null,
+        kind: (e.kind === 'labourCents'
+          ? 'labour'
+          : e.kind === 'inputsCents'
+            ? 'inputs'
+            : 'expenses') as CostFigure['kind'],
         cents: e.cents,
       })),
       (sum, row) => {

@@ -1,11 +1,11 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
-import { ACTIVITY_KINDS, ACTIVITY_LABELS, type SalesFigure, type WorkFigure } from '@mowapp/shared';
+import { ACTIVITY_KINDS, ACTIVITY_LABELS, type WorkFigure } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
-import { duration, eur, longDate, num, todayIso } from '../core/format';
-import { cents, type Place, within } from '../core/place';
+import { duration, longDate, num, todayIso } from '../core/format';
+import { type Place, within } from '../core/place';
 import { lastYear, type Month, monthly, readPeriod } from '../core/series';
 import { Bars } from '../ui/bars';
 import { State } from '../ui/state';
@@ -18,11 +18,9 @@ interface Chart {
   link: string;
   query: Params;
   months: Month[];
-  /** Lo que falta por cobrar, encima de lo cobrado. */
-  extra: Month[];
   color: string;
   none: string;
-  describe: (value: number, extra: number) => string;
+  describe: (value: number) => string;
 }
 interface Row {
   name: string;
@@ -35,8 +33,6 @@ interface List {
   title: string;
   rows: Row[];
   none: string;
-  text?: string;
-  wide?: boolean;
 }
 type Amount = 'count' | 'minutes';
 
@@ -45,7 +41,7 @@ const TOP = 8;
 const add = (rows: WorkFigure[], key: Amount) => rows.reduce((s, r) => s + r[key], 0);
 const sum = (rows: { value: number }[]) => rows.reduce((s, m) => s + m.value, 0);
 
-/** Horas, riego y ventas por mes, de la empresa, de una finca o de una parcela, con sus fechas. */
+/** Horas y riego por mes, por tipo de labor y por parcela, con sus fechas. */
 @Component({
   selector: 'mw-figures',
   imports: [Bars, NgTemplateOutlet, PeriodPicker, RouterLink, State, Tile],
@@ -63,57 +59,21 @@ const sum = (rows: { value: number }[]) => rows.reduce((s, m) => s + m.value, 0)
       />
     </div>
     @if (data.shown()) {
-      <div class="grid gap-4 md:grid-cols-2" [class.xl:grid-cols-3]="charts().length === 3">
+      <div class="grid gap-4 md:grid-cols-2">
         @for (c of charts(); track c.title) {
           <mw-tile [title]="c.title" [note]="span()" [link]="c.link" [query]="c.query">
-            <p class="figure text-3xl" [class.mb-4]="!c.extra.length">{{ c.total }}</p>
-            @if (c.extra.length) {
-              <p class="text-ink-2 mt-1 mb-4 flex flex-wrap gap-x-4 text-sm">
-                <span class="flex items-center gap-1.5"
-                  ><i class="size-2.5 rounded-[2px]" style="background: var(--mark)"></i>Cobrado
-                  {{ eur(total(c.months)) }}</span
-                >
-                <span class="flex items-center gap-1.5"
-                  ><i
-                    class="size-2.5 rounded-[2px] border"
-                    style="background: var(--mark-soft); border-color: var(--mark)"
-                  ></i
-                  >Pendiente {{ eur(total(c.extra)) }}</span
-                >
-              </p>
-            }
+            <p class="figure mb-4 text-3xl">{{ c.total }}</p>
             <mw-bars
               class="mt-auto"
               [color]="c.color"
               [none]="c.none"
               [months]="c.months"
-              [extra]="c.extra"
               [describe]="c.describe"
             />
           </mw-tile>
         }
-        @if (whole() && show() === 'sales') {
-          <mw-tile title="Pendiente de cobro" note="De todos los pedidos">
-            <p class="figure mb-3 text-3xl">{{ eur(data.shown()!.owed?.pendingCents ?? 0) }}</p>
-            <ul class="mt-auto">
-              @for (o of owed(); track o.label) {
-                <li class="border-line border-t">
-                  <a
-                    class="flex min-h-11 items-center justify-between gap-3 underline-offset-4 hover:underline"
-                    routerLink="/ventas/pedidos"
-                    [queryParams]="{ payment: o.payment }"
-                    ><span>{{ o.label }}</span
-                    ><span class="font-medium tabular-nums" [class.text-danger]="o.warn">{{
-                      eur(o.cents)
-                    }}</span></a
-                  >
-                </li>
-              }
-            </ul>
-          </mw-tile>
-        }
         @for (l of lists(); track l.title) {
-          <mw-tile [class.md:col-span-2]="l.wide" [title]="l.title" [note]="span()">
+          <mw-tile [title]="l.title" [note]="span()">
             <ul>
               @for (r of l.rows; track r.name) {
                 <li class="border-line border-t">
@@ -134,9 +94,6 @@ const sum = (rows: { value: number }[]) => rows.reduce((s, m) => s + m.value, 0)
                 <li class="text-ink-2">{{ l.none }}</li>
               }
             </ul>
-            @if (l.text) {
-              <p class="text-ink-2 mt-2 text-sm">{{ l.text }}</p>
-            }
           </mw-tile>
         }
       </div>
@@ -164,16 +121,12 @@ const sum = (rows: { value: number }[]) => rows.reduce((s, m) => s + m.value, 0)
 })
 export class FiguresPanel {
   readonly place = input<Place>({});
-  readonly show = input<'all' | 'work' | 'sales'>('all');
   readonly label = input('Periodo');
   readonly from = input('');
   readonly to = input('');
-  protected readonly farm = inject(Farm);
-  protected readonly eur = eur;
-  protected readonly total = sum;
+  private readonly farm = inject(Farm);
   private readonly chosen = computed(() => readPeriod(this.from(), this.to()));
   protected readonly data = figures(() => this.chosen() ?? lastYear(todayIso()));
-  protected readonly whole = computed(() => !Object.keys(this.place()).length);
   protected readonly span = computed(() => {
     const range = this.data.shown()?.range;
     if (!range || !this.chosen()) return 'Últimos 12 meses';
@@ -185,111 +138,67 @@ export class FiguresPanel {
     if (!shown) return [];
     const { range } = shown;
     const work = within(shown.work, this.place());
-    const sales = shown.sales && within(shown.sales, this.place());
-    const charts: Chart[] = [];
     const query = { ...range, ...this.place() };
-    if (this.show() === 'all' || this.show() === 'work') {
-      const hours = monthly(work, range, (w) => w.minutes);
-      const water = monthly(work, range, (w) => w.liters / 1000);
-      charts.push(
-        {
-          title: 'Horas de trabajo',
-          total: `${num(sum(hours) / 60, 0)} h`,
-          link: '/labores/todas',
-          query,
-          months: hours,
-          extra: [],
-          color: 'var(--mark)',
-          none: 'No hay horas anotadas.',
-          describe: (minutes) => duration(minutes),
-        },
-        {
-          title: 'Agua de riego',
-          total: `${num(sum(water), 0)} m³`,
-          link: '/labores/todas',
-          query: { ...query, kind: 'riego' },
-          months: water,
-          extra: [],
-          color: 'var(--water)',
-          none: 'No hay riegos registrados.',
-          describe: (m3) => `${num(m3)} m³`,
-        },
-      );
-    }
-    if (sales && (this.show() === 'all' || this.show() === 'sales'))
-      charts.push({
-        title: 'Ventas',
-        total: eur(cents(sales)),
-        // Los pedidos no son de una finca: desde ella se va al resumen, que explica el reparto.
-        link: this.whole() ? '/ventas/pedidos' : '/ventas',
-        query: range,
-        months: monthly(sales, range, (s) => s.paidCents),
-        extra: monthly(sales, range, (s) => s.pendingCents),
-        color: 'var(--mark)',
-        none: this.whole() ? 'No hay ventas en estas fechas.' : 'No hay ventas de lotes cosechados aquí.',
-        describe: (paid, pending) => `Cobrado ${eur(paid)}\nPendiente ${eur(pending)}`,
-      });
-    return charts;
-  });
-  protected readonly owed = computed(() => {
-    const { pendingCents = 0, overdueCents = 0 } = this.data.shown()?.owed ?? {};
+    const hours = monthly(work, range, (w) => w.minutes);
+    const water = monthly(work, range, (w) => w.liters / 1000);
     return [
-      { label: 'Vencido', cents: overdueCents, payment: 'overdue', warn: overdueCents > 0 },
-      { label: 'Todavía en plazo', cents: pendingCents - overdueCents, payment: 'pending', warn: false },
+      {
+        title: 'Horas de trabajo',
+        total: `${num(sum(hours) / 60, 0)} h`,
+        link: '/labores/todas',
+        query,
+        months: hours,
+        color: 'var(--mark)',
+        none: 'No hay horas anotadas.',
+        describe: (minutes) => duration(minutes),
+      },
+      {
+        title: 'Agua de riego',
+        total: `${num(sum(water), 0)} m³`,
+        link: '/labores/todas',
+        query: { ...query, kind: 'riego' },
+        months: water,
+        color: 'var(--water)',
+        none: 'No hay riegos registrados.',
+        describe: (m3) => `${num(m3)} m³`,
+      },
     ];
   });
-  /** Lo mismo que los gráficos, repartido. Solo en los resúmenes: una ficha ya es de una parcela o una finca. */
+  /** Lo mismo que los gráficos, repartido. */
   protected readonly lists = computed<List[]>(() => {
     const shown = this.data.shown();
     if (!shown) return [];
     const query = { ...shown.range, ...this.place() };
     const work = within(shown.work, this.place());
-    switch (this.show()) {
-      case 'work':
-        return [
-          {
-            title: 'Por tipo',
-            none: 'No hay labores en estas fechas.',
-            rows: ACTIVITY_KINDS.flatMap((kind) => {
-              const rows = work.filter((w) => w.kind === kind);
-              const count = add(rows, 'count');
-              const minutes = add(rows, 'minutes');
-              return count
-                ? [
-                    {
-                      name: ACTIVITY_LABELS[kind],
-                      detail: count === 1 ? '1 vez' : `${num(count)} veces`,
-                      value: minutes ? `${num(minutes / 60, 0)} h` : '–',
-                      link: '/labores/todas',
-                      query: { ...query, kind },
-                    },
-                  ]
-                : [];
-            }),
-          },
-          {
-            title: 'Por parcela',
-            none: 'No hay horas anotadas.',
-            rows: this.byPlot(work, 'minutes', '/labores/todas', query, (minutes) => ({
-              value: `${num(minutes / 60, 0)} h`,
-            })),
-          },
-        ];
-      case 'sales':
-        return this.whole() && this.farm.many()
-          ? [
-              {
-                title: 'Por finca',
-                wide: true,
-                none: '',
-                rows: this.salesByFarm(shown.sales ?? []),
-                text: 'Una venta es de la finca donde se cosechó el lote vendido. Lo que se vende sin lote va en «Otras ventas».',
-              },
-            ]
-          : [];
-      default:
-        return [];
-    }
+    return [
+      {
+        title: 'Por tipo',
+        none: 'No hay labores en estas fechas.',
+        rows: ACTIVITY_KINDS.flatMap((kind) => {
+          const rows = work.filter((w) => w.kind === kind);
+          const count = add(rows, 'count');
+          const minutes = add(rows, 'minutes');
+          return count
+            ? [
+                {
+                  name: ACTIVITY_LABELS[kind],
+                  detail: count === 1 ? '1 vez' : `${num(count)} veces`,
+                  value: minutes ? `${num(minutes / 60, 0)} h` : '–',
+                  link: '/labores/todas',
+                  query: { ...query, kind },
+                },
+              ]
+            : [];
+        }),
+      },
+      {
+        title: 'Por parcela',
+        none: 'No hay horas anotadas.',
+        rows: this.byPlot(work, 'minutes', '/labores/todas', query, (minutes) => ({
+          value: `${num(minutes / 60, 0)} h`,
+        })),
+      },
+    ];
   });
 
   /** Las parcelas con más cantidad, y el resto junto. */
@@ -324,15 +233,5 @@ export class FiguresPanel {
           ]
         : []),
     ];
-  }
-  private salesByFarm(sales: SalesFigure[]): Row[] {
-    const farms = this.farm
-      .sites()
-      .map((s) => ({ name: s.name, cents: cents(within(sales, { farmId: s.id })) }));
-    const rest = cents(sales) - farms.reduce((s, f) => s + f.cents, 0);
-    return [...farms, ...(rest ? [{ name: 'Otras ventas', cents: rest }] : [])].map((f) => ({
-      name: f.name,
-      value: eur(f.cents),
-    }));
   }
 }

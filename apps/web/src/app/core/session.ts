@@ -106,3 +106,6 @@ export const allowed =
   (permission: Permission): CanActivateFn =>
   () =>
     inject(Session).can(permission) || inject(Router).createUrlTree(['/']);
+/** Quien no ve las ventas solo tiene los datos de la empresa. */
+export const companyFigures: CanActivateFn = () =>
+  inject(Session).can('sales.view') || inject(Router).createUrlTree(['/empresa/datos']);

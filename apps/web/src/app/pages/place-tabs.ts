@@ -26,6 +26,17 @@ export const ITEM_PAGES = [
 ] as const;
 export const LOT_PAGES = ITEM_PAGES.filter((p) => p.id === 'movimientos');
 
+/** Las de un cliente, un proveedor y una persona del equipo. */
+export const CUSTOMER_PAGES = [{ id: 'pedidos', label: 'Pedidos' }] as const;
+export const SUPPLIER_PAGES = [
+  { id: 'compras', label: 'Compras' },
+  { id: 'gastos', label: 'Gastos' },
+] as const;
+export const PERSON_PAGES = [
+  { id: 'tareas', label: 'Tareas' },
+  { id: 'labores', label: 'Labores' },
+] as const;
+
 /** `/<parte>/<sección>/:id` y, detrás, una de sus pestañas. */
 const file =
   (section: string, pages: readonly { id: string }[], part = 'campo') =>
@@ -41,3 +52,15 @@ export const cropFile = file('cultivos', CROP_PAGES);
 export const plotFile = file('parcelas', PLOT_PAGES);
 export const itemFile = file('articulos', ITEM_PAGES, 'almacen');
 export const lotFile = file('lotes', LOT_PAGES, 'almacen');
+
+/** Lo mismo cuando la sección cuelga de la raíz: `/<sección>/:id`. */
+const rootFile = (section: string, pages: readonly { id: string }[]) => {
+  const inner = file(section, pages);
+  return (url: UrlSegment[]) => {
+    const found = inner([{ path: 'campo' } as UrlSegment, ...url]);
+    return found && { ...found, consumed: url };
+  };
+};
+export const customerFile = rootFile('clientes', CUSTOMER_PAGES);
+export const supplierFile = rootFile('proveedores', SUPPLIER_PAGES);
+export const personFile = rootFile('equipo', PERSON_PAGES);

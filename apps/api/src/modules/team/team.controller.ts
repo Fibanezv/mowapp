@@ -11,6 +11,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   type MemberInput,
@@ -18,11 +19,15 @@ import {
   type MemberPatch,
   memberPatch,
   type MemberView,
+  type RangeQuery,
+  rangeQuery,
   type Role,
+  type TeamFigure,
   type TemporaryPassword,
 } from '@mowapp/shared';
 import { Allow, type Identity, Who } from '../../common/access.js';
 import { Audit } from '../../common/audit.js';
+import { isoDate } from '../../common/mappers.js';
 import { emailTaken } from '../../common/errors.js';
 import { hashPassword, temporaryPassword } from '../../common/passwords.js';
 import { PrismaService } from '../../common/prisma.service.js';
@@ -33,6 +38,7 @@ type Member = Prisma.MembershipGetPayload<{ include: { user: true } }>;
 
 const view = (m: Member, who: Identity): MemberView => ({
   id: m.id,
+  userId: m.userId,
   name: m.user.name,
   email: m.user.email,
   role: m.role as Role,
@@ -57,6 +63,49 @@ export class TeamController {
       orderBy: [{ active: 'desc' }, { user: { name: 'asc' } }],
     });
     return rows.map((m) => view(m, who));
+  }
+
+  /** Labores anotadas y tareas hechas por mes y persona. */
+  @Get('figures')
+  async figures(
+    @Who() { organizationId }: Identity,
+    @Query(new ZodPipe(rangeQuery)) { from, to }: RangeQuery,
+  ): Promise<TeamFigure[]> {
+    const end = new Date(Date.parse(to) + 86_400_000);
+    const [activities, tasks] = await Promise.all([
+      this.db.activity.findMany({
+        where: {
+          organizationId,
+          createdById: { not: null },
+          performedAt: { gte: new Date(from), lte: new Date(to) },
+        },
+        select: { createdById: true, performedAt: true, durationMinutes: true, people: true },
+      }),
+      this.db.task.findMany({
+        where: {
+          organizationId,
+          status: 'done',
+          assigneeId: { not: null },
+          completedAt: { gte: new Date(from), lt: end },
+        },
+        select: { assigneeId: true, completedAt: true },
+      }),
+    ]);
+    const sums = new Map<string, TeamFigure>();
+    const sum = (userId: string, date: Date) => {
+      const month = isoDate(date)!.slice(0, 7);
+      const key = `${month} ${userId}`;
+      const row = sums.get(key) ?? { month, userId, activities: 0, minutes: 0, tasks: 0 };
+      sums.set(key, row);
+      return row;
+    };
+    for (const a of activities) {
+      const row = sum(a.createdById!, a.performedAt);
+      row.activities++;
+      row.minutes += (a.durationMinutes ?? 0) * (a.people ?? 1);
+    }
+    for (const t of tasks) sum(t.assigneeId!, t.completedAt!).tasks++;
+    return [...sums.values()];
   }
 
   @Post()

@@ -32,6 +32,8 @@ test.describe('sin sesión', () => {
     await page.goto('/equipo');
     await expect(page).toHaveURL(/:4200\/$/);
     await page.goto('/empresa');
+    await expect(page).toHaveURL(/empresa\/datos$/);
+    await expect(page.getByRole('main').getByRole('navigation')).toHaveCount(0);
     await expect(page.getByText('Solo un propietario puede cambiar estos datos.')).toBeVisible();
   });
 
@@ -58,7 +60,7 @@ test.describe('sin sesión', () => {
 
 test('alta, primer acceso y baja de una persona', async ({ page, browser }) => {
   const email = `e2e-${Date.now()}@ejemplo.test`;
-  await page.goto('/equipo');
+  await page.goto('/equipo/detalle');
   await page.getByRole('button', { name: 'Añadir persona' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nombre').fill('Persona de prueba');
@@ -95,7 +97,7 @@ test('la unidad de superficie de la empresa cambia los planos', async ({ page })
     expect(r.request().headers()['x-csrf-token']).toBeTruthy();
     await r.fulfill({ json: r.request().postDataJSON() });
   });
-  await page.goto('/empresa');
+  await page.goto('/empresa/datos');
   await page.getByLabel('Unidad de superficie').selectOption('m2');
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByRole('status')).toContainText('Datos guardados');
@@ -127,6 +129,61 @@ test('en el móvil los diálogos dejan margen y se puede volver', async ({ page 
   ]);
   const pages = page.getByRole('navigation', { name: 'Páginas de Empresa' });
   await expect(pages.getByRole('link', { name: 'Equipo' })).toHaveAttribute('aria-current', 'page');
+  await expect(pages.getByRole('link', { name: 'Equipo' })).toBeInViewport({ ratio: 0.95 });
   await pages.getByRole('link', { name: 'Ventas' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ventas');
+});
+
+test('Equipo tiene su resumen y una ficha para cada persona', async ({ page }) => {
+  await page.goto('/equipo');
+  const main = page.getByRole('main');
+  const people = main.getByRole('list', { name: 'Personas' });
+  await expect(people.getByRole('link')).not.toHaveCount(0);
+  const metrics = main.getByRole('region', { name: 'Trabajo anotado' });
+  await expect(metrics.getByRole('heading', { level: 3 })).toHaveText([
+    'Horas anotadas',
+    'Labores anotadas',
+    'Tareas hechas',
+  ]);
+  await people.getByRole('link', { name: /Nuria Pons/ }).click();
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Nuria Pons');
+  await expect(main.getByLabel('Función').locator('option:checked')).toHaveText('Campo');
+  const tabs = main.getByRole('navigation', { name: 'Ficha de la persona' });
+  await tabs.getByRole('link', { name: 'Labores' }).click();
+  await expect(page).toHaveURL(/labores$/);
+  await expect(main.locator('tbody tr').first()).toBeVisible();
+  await tabs.getByRole('link', { name: 'Tareas' }).click();
+  await expect(main.getByRole('region', { name: 'Tareas' })).toContainText('Nuria Pons');
+});
+
+test('Empresa reúne sus páginas y quien vende solo ve las suyas', async ({ page, browser }) => {
+  await page.goto('/empresa');
+  const main = page.getByRole('main');
+  const accesses = main.getByRole('navigation', { name: 'Páginas de Empresa' }).getByRole('link');
+  await expect(accesses).toHaveCount(5);
+  const metrics = main.getByRole('region', { name: 'Ventas, costes y resultado' });
+  await expect(metrics.getByRole('heading', { level: 3 })).toHaveText(['Ventas', 'Costes', 'Resultado']);
+  await metrics.getByRole('link', { name: 'Resultado' }).click();
+  await expect(page).toHaveURL(/empresa\/detalle/);
+  await expect(main.getByRole('heading', { level: 2 })).toHaveText([
+    'Costes por finca',
+    'Proveedores',
+    'Ventas por producto',
+    'Clientes',
+    'Equipo',
+  ]);
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const other = await context.newPage();
+  await signIn(other, 'ventas');
+  await other.goto('/empresa');
+  await expect(
+    other.getByRole('main').getByRole('navigation', { name: 'Páginas de Empresa' }).getByRole('link'),
+  ).toHaveCount(2);
+  await expect(other.getByRole('region', { name: 'Pedidos y ventas' })).toBeVisible();
+  await other.goto('/empresa/detalle');
+  await expect(other.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
+    'Ventas por producto',
+    'Clientes',
+  ]);
+  await context.close();
 });

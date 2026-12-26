@@ -1,12 +1,13 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { type Params, Router } from '@angular/router';
-import type { CampaignView, WorkFigure } from '@mowapp/shared';
+import type { CampaignView, CostFigure, WorkFigure } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { eur, longDate, num, todayIso } from '../core/format';
 import { Crops } from '../core/crops';
 import { type Place, within } from '../core/place';
-import { lastYear, type Month, monthly, readPeriod } from '../core/series';
+import { simpleCard } from '../core/metric';
+import { lastYear, type Month, monthly, type Period, readPeriod } from '../core/series';
 import { Session } from '../core/session';
 import { type MetricCard as Card, MetricCards } from '../ui/metric-cards';
 import { State } from '../ui/state';
@@ -21,6 +22,12 @@ interface Part {
 
 /** Partes que se nombran en cada tarjeta; las demás van juntas. */
 const TOP = 4;
+const TITLES = {
+  all: 'Actividad y resultados',
+  harvest: 'Lo cosechado',
+  accounts: 'Ventas, costes y resultado',
+  costs: 'Costes por mes',
+};
 const sum = (months: Month[]) => months.reduce((s, m) => s + m.value, 0);
 
 /**
@@ -91,11 +98,9 @@ export class Metrics {
   readonly cropId = input('');
   /** Por qué se reparte cada tarjeta. Con una finca o un cultivo elegido, por parcelas. */
   readonly by = input<'farm' | 'plot' | 'crop'>('farm');
-  /** Todo lo de un sitio o solo lo que se recoge en él. */
-  readonly show = input<'all' | 'harvest'>('all');
-  protected readonly title = computed(() =>
-    this.show() === 'harvest' ? 'Lo cosechado' : 'Actividad y resultados',
-  );
+  /** Todo lo de un sitio, solo lo que se recoge en él, sus ventas y costes o los costes por tipo. */
+  readonly show = input<keyof typeof TITLES>('all');
+  protected readonly title = computed(() => TITLES[this.show()]);
   /** La finca o la parcela no se puede cambiar: es la de la página. */
   readonly fixed = input(false, { transform: booleanAttribute });
   /** Con ella, las fechas son las suyas y no se pueden cambiar. */
@@ -152,6 +157,7 @@ export class Metrics {
     const { range } = shown;
     const place = this.place();
     const query = { ...range, ...place };
+    if (this.show() === 'costs') return this.costs(within(shown.costs ?? [], place), range, query);
     const only = this.show() === 'harvest';
     const work = within(shown.work, place).filter((w) => !only || w.kind === 'cosecha');
     const simple = (
@@ -236,8 +242,30 @@ export class Metrics {
         ? [{ label: 'Costes', text: eur(sum(spent)), fill: 'var(--ink-2)', edge: 'var(--ink-2)' }]
         : []),
     ];
+    const accounts = this.show() === 'accounts';
+    const sold = (p: Place) => within(sales, p).reduce((s, r) => s + r.paidCents + r.pendingCents, 0);
     return [
-      ...cards,
+      ...(accounts
+        ? [
+            {
+              title: 'Ventas',
+              icon: 'sales',
+              total: eur(sold({})),
+              note: '',
+              legend: legend.slice(0, 2),
+              months: paid,
+              extra: pending,
+              beside: [],
+              color: mark,
+              none: 'Sin ventas.',
+              describe: (cashed, due) => `Cobrado ${eur(cashed)}\nPendiente ${eur(due)}`,
+              parts: this.share(sold, sold({}), eur),
+              link: '/ventas',
+              query: range,
+            } satisfies Card,
+            this.costs(costs, range, query)[0]!,
+          ]
+        : cards),
       {
         title: !shown.costs || only ? 'Ventas' : shown.sales ? 'Resultado' : 'Costes',
         icon: 'payments',
@@ -255,7 +283,7 @@ export class Metrics {
             ...(shown.costs && !only ? [`Costes ${eur(out)}`] : []),
           ].join('\n'),
         parts: this.share(balance, balance({}), eur),
-        // Una campaña, una finca, una parcela o un cultivo tiene su cuenta en su ficha; la de la empresa está en Costes.
+        // Una campaña, una finca, una parcela o un cultivo tiene su cuenta en su ficha; la de todas está en Empresa.
         link: only
           ? '/ventas'
           : this.campaign()
@@ -266,13 +294,65 @@ export class Metrics {
                 ? `/campo/parcelas/${place.plotId}/resultado`
                 : place.farmId
                   ? `/campo/fincas/${place.farmId}/resultado`
-                  : this.session.can('costs.manage')
-                    ? '/costes'
-                    : '/ventas',
+                  : accounts
+                    ? '/empresa/detalle'
+                    : this.session.can('costs.manage')
+                      ? '/empresa'
+                      : '/ventas',
         query: only ? range : this.campaign() ? place : place.cropId ? { ...query, cropId: null } : range,
       },
     ];
   });
+
+  /** Los costes en total y por tipo. */
+  private costs(rows: CostFigure[], range: Period, query: Params): Card[] {
+    const kinds = [
+      {
+        kind: 'labour',
+        title: 'Mano de obra',
+        icon: 'team',
+        link: '/labores/todas',
+        none: 'Sin horas con precio.',
+      },
+      {
+        kind: 'inputs',
+        title: 'Material usado',
+        icon: 'stock',
+        link: '/costes/detalle',
+        none: 'Sin material con precio.',
+      },
+      { kind: 'expenses', title: 'Gastos', icon: 'orders', link: '/costes/gastos', none: 'Sin gastos.' },
+    ] as const;
+    const card = (
+      own: CostFigure[],
+      more: Pick<Card, 'title' | 'icon' | 'link' | 'color' | 'none'>,
+    ): Card => ({
+      ...simpleCard(own, range, (c) => c.cents, eur, {
+        ...more,
+        query: more.link === '/costes/detalle' ? range : query,
+        parts: this.share(
+          (p) => within(own, p).reduce((s, c) => s + c.cents, 0),
+          own.reduce((s, c) => s + c.cents, 0),
+          eur,
+        ),
+      }),
+    });
+    return [
+      card(rows, {
+        title: 'Costes',
+        icon: 'payments',
+        color: 'var(--ink-2)',
+        none: 'Sin costes.',
+        link: this.show() === 'costs' ? '/costes/detalle' : '/costes',
+      }),
+      ...kinds.map(({ kind, ...more }) =>
+        card(
+          rows.filter((c) => c.kind === kind),
+          { ...more, color: 'var(--mark)' },
+        ),
+      ),
+    ];
+  }
 
   /** Reparte un total entre las partes. Al final va lo que no es de ninguna: ventas sin lote y gastos generales. */
   private share(amount: (place: Place) => number, total: number, write: (n: number) => string) {

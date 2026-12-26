@@ -12,18 +12,22 @@ import { fieldNumber } from '../core/format';
 import { Session } from '../core/session';
 import { Field, Form } from '../ui/form';
 import { State } from '../ui/state';
+import { COMPANY_TABS, Tabs } from '../ui/tabs';
 import { Toasts } from '../ui/toasts';
+import { PageTitle } from '../shell/page-title';
 
 const EMPTY = { name: '', taxId: '', address: '', phone: '', areaUnit: 'ha', hourCost: '' };
 
 @Component({
   selector: 'mw-organization',
-  imports: [Field, State],
+  imports: [Field, PageTitle, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block max-w-2xl' },
   template: `
-    <h1 class="title mb-5 text-2xl">Empresa</h1>
-    <section class="panel p-5" aria-label="Datos de la empresa">
+    <header class="mb-3 flex min-h-11 items-center"><h1 mwTitle>Empresa</h1></header>
+    @if (session.can('sales.view')) {
+      <mw-tabs label="Empresa" [tabs]="tabs" />
+    }
+    <section class="panel max-w-3xl p-5" aria-label="Datos de la empresa">
       @if (data.status() === 'error') {
         <mw-state
           kind="error"
@@ -107,6 +111,7 @@ export class OrganizationPage {
   private readonly http = inject(HttpClient);
   private readonly toasts = inject(Toasts);
   protected readonly data = httpResource<OrganizationView>(() => '/api/v1/organization');
+  protected readonly tabs = COMPANY_TABS;
   protected readonly values = signal(EMPTY);
   protected readonly form = new Form(organizationInput);
   protected readonly units = AREA_UNITS.map((value) => ({ value, label: AREA_UNIT_LABELS[value] }));

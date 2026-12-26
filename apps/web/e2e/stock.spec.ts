@@ -190,7 +190,7 @@ test('desde el móvil, lo que gasta una labor baja las existencias y vuelve al b
   const phone = await context.newPage();
   await signIn(phone, 'campo');
   await phone.goto('/agenda');
-  await phone.getByRole('button', { name: 'Tratamiento' }).click();
+  await phone.getByRole('button', { name: 'Tratamiento', exact: true }).click();
   const dialog = phone.getByRole('dialog');
   await dialog.getByLabel('Parcela').selectOption(plots.find((p) => p.name === 'Los Almendros')!.id);
   await dialog.getByLabel('Material del almacén').selectOption({ label: compost });

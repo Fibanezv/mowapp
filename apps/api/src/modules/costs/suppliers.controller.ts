@@ -11,9 +11,20 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { archivedQuery, type SupplierInput, supplierInput, type SupplierView } from '@mowapp/shared';
+import {
+  archivedQuery,
+  EXPENSE_CATEGORY_LABELS,
+  type ExpenseCategory,
+  type RangeQuery,
+  rangeQuery,
+  type SupplierFigures,
+  type SupplierInput,
+  supplierInput,
+  type SupplierView,
+} from '@mowapp/shared';
 import { Allow, type Identity, OrgId, Who } from '../../common/access.js';
 import { Audit } from '../../common/audit.js';
+import { isoDate } from '../../common/mappers.js';
 import { inUse, mustExist } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
@@ -37,6 +48,91 @@ export class SuppliersController {
       orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
     return this.views(rows);
+  }
+
+  /** Compras recibidas y gastos de cada proveedor por mes, y qué se le ha comprado. */
+  @Allow('costs.manage')
+  @Get('figures')
+  async figures(
+    @OrgId() organizationId: string,
+    @Query(new ZodPipe(rangeQuery)) { from, to }: RangeQuery,
+  ): Promise<SupplierFigures> {
+    const date = { gte: new Date(from), lte: new Date(to) };
+    const supplier = { select: { name: true } } as const;
+    const [purchases, expenses] = await Promise.all([
+      this.db.purchase.findMany({
+        where: { organizationId, date, status: 'received' },
+        include: {
+          supplier,
+          lines: {
+            include: { item: { select: { name: true } } },
+            orderBy: [{ position: 'asc' }, { id: 'asc' }],
+          },
+        },
+        orderBy: [{ date: 'asc' }, { id: 'asc' }],
+      }),
+      this.db.expense.findMany({
+        where: { organizationId, date, supplierId: { not: null } },
+        include: { supplier },
+        orderBy: [{ date: 'asc' }, { id: 'asc' }],
+      }),
+    ]);
+    const months = new Map<string, SupplierFigures['months'][number]>();
+    const things = new Map<string, SupplierFigures['things'][number]>();
+    const sum = (day: Date, supplierId: string, name: string) => {
+      const month = isoDate(day)!.slice(0, 7);
+      const key = `${month} ${supplierId}`;
+      const row = months.get(key) ?? {
+        month,
+        supplierId,
+        supplier: name,
+        purchases: 0,
+        boughtCents: 0,
+        expenses: 0,
+        spentCents: 0,
+      };
+      months.set(key, row);
+      return row;
+    };
+    const add = (thing: SupplierFigures['things'][number]) => {
+      const key = [thing.month, thing.supplierId, thing.kind, thing.itemId, thing.name, thing.unit].join('|');
+      const own = things.get(key);
+      if (!own) return void things.set(key, thing);
+      own.quantity = +(own.quantity + thing.quantity).toFixed(3);
+      own.cents += thing.cents;
+    };
+    for (const p of purchases) {
+      const row = sum(p.date, p.supplierId, p.supplier.name);
+      row.purchases++;
+      row.boughtCents += p.totalCents;
+      for (const l of p.lines)
+        add({
+          month: row.month,
+          supplierId: p.supplierId,
+          kind: 'compra',
+          itemId: l.inventoryItemId,
+          name: l.item?.name ?? l.description,
+          unit: l.unit,
+          quantity: l.quantity.toNumber(),
+          cents: l.totalCents,
+        });
+    }
+    for (const e of expenses) {
+      const row = sum(e.date, e.supplierId!, e.supplier!.name);
+      row.expenses++;
+      row.spentCents += e.amountCents;
+      add({
+        month: row.month,
+        supplierId: e.supplierId!,
+        kind: 'gasto',
+        itemId: null,
+        name: EXPENSE_CATEGORY_LABELS[e.category as ExpenseCategory],
+        unit: null,
+        quantity: 1,
+        cents: e.amountCents,
+      });
+    }
+    return { months: [...months.values()], things: [...things.values()] };
   }
 
   @Allow('costs.manage')

@@ -1,6 +1,14 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
+/** Mueve una fila que no cabe para que se vea entero uno de sus enlaces. */
+export const reveal = (nav: HTMLElement, tab: HTMLElement) =>
+  requestAnimationFrame(() => {
+    const [box, own] = [nav.getBoundingClientRect(), tab.getBoundingClientRect()];
+    if (own.left < box.left || own.right > box.right)
+      nav.scrollLeft += own.left - box.left - (box.width - own.width) / 2;
+  });
+
 /** Páginas de una misma sección. */
 @Component({
   selector: 'mw-tabs',
@@ -32,13 +40,7 @@ export class Tabs {
   readonly label = input.required<string>();
   readonly tabs = input.required<{ path: string; label: string }[]>();
   /** En el móvil no caben todas: la que se está viendo no puede quedar fuera. */
-  protected reveal(nav: HTMLElement, tab: HTMLElement) {
-    requestAnimationFrame(() => {
-      const [box, own] = [nav.getBoundingClientRect(), tab.getBoundingClientRect()];
-      if (own.left < box.left || own.right > box.right)
-        nav.scrollLeft += own.left - box.left - (box.width - own.width) / 2;
-    });
-  }
+  protected readonly reveal = reveal;
   protected readonly exact = {
     paths: 'exact',
     queryParams: 'ignored',
@@ -78,13 +80,27 @@ export const HARVEST_TABS = [
 export const SALES_TABS = [
   { path: '/ventas', label: 'Resumen' },
   { path: '/ventas/pedidos', label: 'Pedidos' },
-  { path: '/ventas/clientes', label: 'Clientes' },
 ];
 export const COSTS_TABS = [
   { path: '/costes', label: 'Resumen' },
-  { path: '/costes/gastos', label: 'Gastos' },
-  { path: '/costes/compras', label: 'Compras' },
-  { path: '/costes/proveedores', label: 'Proveedores' },
+  { path: '/costes/detalle', label: 'Detalle' },
+];
+export const CUSTOMER_TABS = [
+  { path: '/clientes', label: 'Resumen' },
+  { path: '/clientes/detalle', label: 'Detalle' },
+];
+export const SUPPLIER_TABS = [
+  { path: '/proveedores', label: 'Resumen' },
+  { path: '/proveedores/detalle', label: 'Detalle' },
+];
+export const TEAM_TABS = [
+  { path: '/equipo', label: 'Resumen' },
+  { path: '/equipo/detalle', label: 'Detalle' },
+];
+export const COMPANY_TABS = [
+  { path: '/empresa', label: 'Resumen' },
+  { path: '/empresa/detalle', label: 'Detalle' },
+  { path: '/empresa/datos', label: 'Datos' },
 ];
 export const STOCK_TABS = [
   { path: '/almacen', label: 'Resumen' },

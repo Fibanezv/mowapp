@@ -1,7 +1,17 @@
 import { inject } from '@angular/core';
 import type { CanDeactivateFn, Routes } from '@angular/router';
-import { campaignFile, cropFile, farmFile, plotFile, itemFile, lotFile } from './pages/place-tabs';
-import { allowed, passwordPending, signedIn, signedOut } from './core/session';
+import {
+  campaignFile,
+  cropFile,
+  customerFile,
+  farmFile,
+  itemFile,
+  lotFile,
+  personFile,
+  plotFile,
+  supplierFile,
+} from './pages/place-tabs';
+import { allowed, companyFigures, passwordPending, signedIn, signedOut } from './core/session';
 import { Confirm } from './ui/confirm';
 
 /** Avisa antes de salir de un formulario con cambios sin guardar. */
@@ -254,16 +264,8 @@ export const routes: Routes = [
             title: 'Pedido · Mowapp',
             loadComponent: () => import('./pages/order').then((m) => m.OrderPage),
           },
-          {
-            path: 'clientes',
-            title: 'Clientes · Mowapp',
-            loadComponent: () => import('./pages/customers').then((m) => m.CustomersPage),
-          },
-          {
-            path: 'clientes/:id',
-            title: 'Cliente · Mowapp',
-            loadComponent: () => import('./pages/customer').then((m) => m.CustomerPage),
-          },
+          { path: 'clientes', redirectTo: '/clientes' },
+          { path: 'clientes/:id', redirectTo: '/clientes/:id' },
         ],
       },
       {
@@ -273,7 +275,12 @@ export const routes: Routes = [
           {
             path: '',
             title: 'Costes · Mowapp',
-            loadComponent: () => import('./pages/costs').then((m) => m.CostsPage),
+            loadComponent: () => import('./pages/costs-summary').then((m) => m.CostsSummaryPage),
+          },
+          {
+            path: 'detalle',
+            title: 'Detalle de Costes · Mowapp',
+            loadComponent: () => import('./pages/costs-detail').then((m) => m.CostsDetailPage),
           },
           {
             path: 'gastos',
@@ -290,27 +297,82 @@ export const routes: Routes = [
             title: 'Compra · Mowapp',
             loadComponent: () => import('./pages/purchase').then((m) => m.PurchasePage),
           },
-          {
-            path: 'proveedores',
-            title: 'Proveedores · Mowapp',
-            loadComponent: () => import('./pages/suppliers').then((m) => m.SuppliersPage),
-          },
-          {
-            path: 'proveedores/:id',
-            title: 'Proveedor · Mowapp',
-            loadComponent: () => import('./pages/supplier').then((m) => m.SupplierPage),
-          },
+          { path: 'proveedores', redirectTo: '/proveedores' },
+          { path: 'proveedores/:id', redirectTo: '/proveedores/:id' },
         ],
+      },
+      {
+        path: 'clientes',
+        title: 'Clientes · Mowapp',
+        canActivate: [allowed('sales.view')],
+        loadComponent: () => import('./pages/customers-summary').then((m) => m.CustomersSummaryPage),
+      },
+      {
+        path: 'clientes/detalle',
+        title: 'Detalle de Clientes · Mowapp',
+        data: { group: 'customers' },
+        canActivate: [allowed('sales.view')],
+        loadComponent: () => import('./pages/parties').then((m) => m.PartiesPage),
+      },
+      {
+        matcher: customerFile,
+        title: 'Cliente · Mowapp',
+        canActivate: [allowed('sales.view')],
+        loadComponent: () => import('./pages/customer').then((m) => m.CustomerPage),
+      },
+      {
+        path: 'proveedores',
+        title: 'Proveedores · Mowapp',
+        canActivate: [allowed('costs.manage')],
+        loadComponent: () => import('./pages/suppliers-summary').then((m) => m.SuppliersSummaryPage),
+      },
+      {
+        path: 'proveedores/detalle',
+        title: 'Detalle de Proveedores · Mowapp',
+        data: { group: 'suppliers' },
+        canActivate: [allowed('costs.manage')],
+        loadComponent: () => import('./pages/parties').then((m) => m.PartiesPage),
+      },
+      {
+        matcher: supplierFile,
+        title: 'Proveedor · Mowapp',
+        canActivate: [allowed('costs.manage')],
+        loadComponent: () => import('./pages/supplier').then((m) => m.SupplierPage),
       },
       {
         path: 'equipo',
         title: 'Equipo · Mowapp',
         canActivate: [allowed('team.manage')],
+        loadComponent: () => import('./pages/team-summary').then((m) => m.TeamSummaryPage),
+      },
+      {
+        path: 'equipo/detalle',
+        title: 'Detalle de Equipo · Mowapp',
+        canActivate: [allowed('team.manage')],
         loadComponent: () => import('./pages/team').then((m) => m.TeamPage),
       },
       {
+        matcher: personFile,
+        title: 'Persona del equipo · Mowapp',
+        canActivate: [allowed('team.manage')],
+        loadComponent: () => import('./pages/person').then((m) => m.PersonPage),
+      },
+      {
         path: 'empresa',
+        pathMatch: 'full',
         title: 'Empresa · Mowapp',
+        canActivate: [companyFigures],
+        loadComponent: () => import('./pages/company-summary').then((m) => m.CompanySummaryPage),
+      },
+      {
+        path: 'empresa/detalle',
+        title: 'Detalle de Empresa · Mowapp',
+        canActivate: [companyFigures],
+        loadComponent: () => import('./pages/company-detail').then((m) => m.CompanyDetailPage),
+      },
+      {
+        path: 'empresa/datos',
+        title: 'Datos de la empresa · Mowapp',
         loadComponent: () => import('./pages/organization').then((m) => m.OrganizationPage),
       },
       {

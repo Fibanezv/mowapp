@@ -104,7 +104,9 @@ test('el menú agrupa las páginas por secciones', async ({ page }) => {
     'Materiales',
     'Empresa',
     'Costes',
+    'Proveedores',
     'Ventas',
+    'Clientes',
     'Equipo',
   ]);
   const current = menu.locator('[aria-current=page]');
@@ -145,7 +147,7 @@ test('Campo tiene su resumen y una pestaña con todo el detalle', async ({ page 
   const all = await money.textContent();
   await metrics.getByLabel('Finca').selectOption({ label: 'Las Vegas' });
   await expect(page).toHaveURL(/farmId=/);
-  await expect(money.locator('dl')).toContainText('El Llano');
+  await expect(money.locator('dl')).toContainText(/El Llano|Huerto de Casa|La Hoya|Lavandar/);
   await expect(money).not.toHaveText(all!);
   await metrics.getByLabel('Parcela').selectOption({ label: 'El Llano' });
   await expect(money.locator('dl')).toHaveCount(0);
@@ -703,12 +705,15 @@ for (const path of [
   '/almacen/lotes',
   '/ventas',
   '/ventas/pedidos?payment=pending&from=2026-01-01',
-  '/ventas/clientes',
+  '/clientes',
+  '/clientes/detalle',
   '/costes',
-  '/costes?por=cultivo&from=2026-01-01&to=2026-12-31',
+  '/costes/detalle',
+  '/costes/detalle?from=2026-01-01&to=2026-12-31',
   '/costes/gastos',
   '/costes/compras',
-  '/costes/proveedores',
+  '/proveedores',
+  '/proveedores/detalle',
   '/?from=2025-01-01&to=2026-12-31',
   '/almacen/detalle',
   '/almacen/material',
@@ -717,7 +722,10 @@ for (const path of [
   '/almacen/productos',
   '/almacen/productos/detalle',
   '/equipo',
+  '/equipo/detalle',
   '/empresa',
+  '/empresa/detalle',
+  '/empresa/datos',
   '/cuenta',
   '/sistema',
 ])

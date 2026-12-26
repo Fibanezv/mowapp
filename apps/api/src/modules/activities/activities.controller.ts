@@ -65,11 +65,12 @@ export class ActivitiesController {
     @Who() who: Identity,
     @Query(new ZodPipe(activityQuery)) query: ActivityQuery,
   ): Promise<Page<ActivityView>> {
-    const { page, pageSize, q, kind, sort } = query;
+    const { page, pageSize, q, kind, sort, authorId } = query;
     const where: Prisma.ActivityWhereInput = {
       organizationId: who.organizationId,
       ...between(query),
       ...(kind && { kind }),
+      ...(authorId && { createdById: authorId }),
       ...inPlace(query),
       ...(q && {
         OR: [

@@ -7,15 +7,16 @@ import { SALES_TABS, Tabs } from '../ui/tabs';
 import { Session } from '../core/session';
 import { OrderList } from './order-list';
 import { SalesEditors } from './sales-editors';
+import { PageTitle } from '../shell/page-title';
 
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
   selector: 'mw-orders-page',
-  imports: [DateRange, Icon, OrderList, Tabs],
+  imports: [DateRange, Icon, OrderList, PageTitle, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Ventas</h1>
+      <h1 mwTitle>Ventas</h1>
       @if (session.can('sales.manage')) {
         <button class="btn btn-primary" (click)="editors.order()"><mw-icon name="plus" />Nuevo pedido</button>
       }

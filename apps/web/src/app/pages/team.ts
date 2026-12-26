@@ -1,109 +1,138 @@
-import { Dialog } from '@angular/cdk/dialog';
-import { HttpClient, httpResource } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import {
-  type MemberView,
-  type Role,
-  ROLE_HELP,
-  ROLE_LABELS,
-  ROLES,
-  type TemporaryPassword,
-} from '@mowapp/shared';
-import { firstValueFrom } from 'rxjs';
-import { Confirm } from '../ui/confirm';
-import { apiMessage } from '../ui/form';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { type MemberView, ROLE_HELP, ROLE_LABELS, ROLES, type TeamFigure } from '@mowapp/shared';
+import { Farm } from '../core/farm';
+import { dayDiff, num, todayIso } from '../core/format';
+import { ranged } from '../core/ranged';
+import { live } from '../core/records';
+import { lastYear } from '../core/series';
 import { Icon } from '../ui/icon';
+import { Initials } from '../ui/initials';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
-import { Toasts } from '../ui/toasts';
-import { MemberDialog, ROLE_OPTIONS } from './member-dialog';
+import { TEAM_TABS, Tabs } from '../ui/tabs';
+import { ROLE_OPTIONS } from './member-dialog';
+import { TeamActions } from './team-actions';
+import { PageTitle } from '../shell/page-title';
 
+/** Cada persona con su función, su acceso y lo que ha hecho. Aquí se cambia la función y se da de baja. */
 @Component({
   selector: 'mw-team',
-  imports: [Icon, Scene, State],
+  imports: [Icon, Initials, PageTitle, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block max-w-5xl has-[mw-scene]:max-w-none' },
   template: `
-    <header class="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Equipo</h1>
-      <button class="btn btn-primary" (click)="add()"><mw-icon name="plus" />Añadir persona</button>
+    <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
+      <h1 mwTitle>Equipo</h1>
+      <button class="btn btn-primary" (click)="actions.add()"><mw-icon name="plus" />Añadir persona</button>
     </header>
-    <section class="panel" aria-label="Personas">
+    <mw-tabs label="Equipo" [tabs]="tabs" />
+    <section aria-label="Personas">
       @if (members.status() === 'error') {
         <mw-state
-          class="p-5"
+          class="panel p-5"
           kind="error"
           title="No se ha podido cargar el equipo"
           action="Reintentar"
           (act)="members.reload()"
         />
       } @else if (!members.hasValue()) {
-        <mw-state class="p-5" kind="loading" />
+        <mw-state class="panel p-5" kind="loading" />
       } @else {
-        <ul>
-          @for (m of members.value(); track m.id) {
-            <li
-              class="border-line grid gap-3 border-b p-4 last:border-0 lg:grid-cols-[1fr_11rem_19rem] lg:items-center"
-            >
-              <div class="min-w-0" [class.opacity-65]="!m.active">
-                <p class="font-medium">
-                  {{ m.name }}
-                  @if (m.self) {
-                    <span class="text-ink-2 font-normal">(tú)</span>
+        <ul class="grid gap-4 xl:grid-cols-2">
+          @for (r of rows(); track r.member.id) {
+            <li class="panel flex min-w-0 flex-col p-4 sm:p-5">
+              <div class="flex items-start gap-3">
+                <mw-initials
+                  class="size-11 rounded-full"
+                  [class.opacity-65]="!r.member.active"
+                  [name]="r.member.name"
+                />
+                <div class="min-w-0 flex-1">
+                  <h2 class="title min-w-0 text-lg">
+                    <a
+                      class="-my-2 inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
+                      [routerLink]="['/equipo', r.member.id]"
+                      ><span class="min-w-0 break-words"
+                        >{{ r.member.name }}{{ r.member.self ? ' (tú)' : '' }}</span
+                      ><mw-icon class="shrink-0" name="right" [size]="18"
+                    /></a>
+                  </h2>
+                  <p class="text-ink-2 text-sm break-all">{{ r.member.email }}</p>
+                  @if (!r.member.active) {
+                    <p class="text-sm font-medium">De baja, sin acceso</p>
+                  } @else if (r.member.pending) {
+                    <p class="text-sm">Todavía usa la contraseña temporal</p>
                   }
-                </p>
-                <p class="text-ink-2 text-sm break-all">{{ m.email }}</p>
-                @if (!m.active) {
-                  <p class="text-sm font-medium">De baja, sin acceso</p>
-                } @else if (m.pending) {
-                  <p class="text-ink-2 text-sm">Todavía usa la contraseña temporal</p>
-                }
+                </div>
               </div>
-              @if (m.self) {
-                <p class="lg:pl-3">{{ labels[m.role] }}</p>
-              } @else {
-                <div class="flex flex-wrap gap-2 lg:contents">
+              <dl class="my-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+                @for (f of r.facts; track f.label) {
+                  <div>
+                    <dt class="text-ink-2 text-sm">{{ f.label }}</dt>
+                    <dd class="font-medium tabular-nums">{{ f.text }}</dd>
+                  </div>
+                }
+              </dl>
+              @if (!r.member.self) {
+                <div class="mt-auto flex flex-wrap gap-2">
                   <select
-                    class="field sm:max-lg:w-48"
-                    [attr.aria-label]="'Función de ' + m.name"
-                    [disabled]="!m.active || busy()"
-                    (change)="changeRole(m, $event)"
+                    class="field w-40! max-sm:w-full!"
+                    [attr.aria-label]="'Función de ' + r.member.name"
+                    [disabled]="!r.member.active || actions.busy()"
+                    (change)="actions.changeRole(r.member, $event)"
                   >
-                    @for (r of roles; track r.value) {
-                      <option [value]="r.value" [selected]="r.value === m.role">{{ r.label }}</option>
+                    @for (o of roles; track o.value) {
+                      <option [value]="o.value" [selected]="o.value === r.member.role">{{ o.label }}</option>
                     }
                   </select>
-                  <div class="flex flex-wrap gap-2 lg:justify-end">
-                    @if (m.active) {
-                      <button class="btn btn-quiet" [disabled]="busy()" (click)="reset(m)">
-                        Nueva contraseña
-                      </button>
-                      <button class="btn btn-quiet" [disabled]="busy()" (click)="deactivate(m)">
-                        Dar de baja
-                      </button>
-                    } @else {
-                      <button class="btn btn-quiet" [disabled]="busy()" (click)="reactivate(m)">
-                        Reactivar
-                      </button>
-                    }
-                  </div>
+                  @if (r.member.active) {
+                    <button
+                      class="btn btn-quiet"
+                      [disabled]="actions.busy()"
+                      (click)="actions.reset(r.member)"
+                    >
+                      Nueva contraseña
+                    </button>
+                    <button
+                      class="btn btn-danger"
+                      [disabled]="actions.busy()"
+                      (click)="actions.deactivate(r.member)"
+                    >
+                      Dar de baja
+                    </button>
+                  } @else {
+                    <button
+                      class="btn btn-quiet"
+                      [disabled]="actions.busy()"
+                      (click)="actions.reactivate(r.member)"
+                    >
+                      Reactivar
+                    </button>
+                  }
                 </div>
               }
             </li>
           }
           @if (members.value().length === 1) {
-            <li class="p-5">
+            <li class="panel p-5 xl:col-span-2">
               <mw-state title="Solo estás tú" text="Añade a las personas que trabajan en la finca.">
                 <mw-scene name="team" />
               </mw-state>
             </li>
           }
         </ul>
+        <p class="text-ink-2 mt-3 text-sm">
+          {{
+            year.failed()
+              ? 'No se ha podido cargar el trabajo de los últimos 12 meses.'
+              : 'Horas, labores y tareas hechas de los últimos 12 meses.'
+          }}
+        </p>
       }
     </section>
     <section class="mt-6" aria-labelledby="funciones">
-      <h2 id="funciones" class="title mb-2">Qué puede hacer cada función</h2>
-      <dl class="grid gap-x-8 gap-y-3 md:grid-cols-2">
+      <h2 id="funciones" class="title mb-3 text-lg">Qué puede hacer cada función</h2>
+      <dl class="panel grid gap-x-10 gap-y-4 p-5 md:grid-cols-2">
         @for (r of all; track r) {
           <div>
             <dt class="font-medium">{{ labels[r] }}</dt>
@@ -115,88 +144,36 @@ import { MemberDialog, ROLE_OPTIONS } from './member-dialog';
   `,
 })
 export class TeamPage {
-  private readonly http = inject(HttpClient);
-  private readonly dialog = inject(Dialog);
-  private readonly confirm = inject(Confirm);
-  private readonly toasts = inject(Toasts);
-  protected readonly members = httpResource<MemberView[]>(() => '/api/v1/team');
-  protected readonly busy = signal(false);
+  protected readonly actions = inject(TeamActions);
+  private readonly farm = inject(Farm);
+  protected readonly tabs = TEAM_TABS;
   protected readonly roles = ROLE_OPTIONS;
   protected readonly all = ROLES;
   protected readonly labels = ROLE_LABELS;
   protected readonly help = ROLE_HELP;
+  protected readonly members = live<MemberView[]>(() => '/api/v1/team');
+  protected readonly year = ranged<TeamFigure[]>('/api/v1/team/figures', () => lastYear(todayIso()));
+  protected readonly rows = computed(() => this.members.value()!.map((m) => this.row(m)));
 
-  protected async add() {
-    await firstValueFrom(this.open(null).closed);
-    this.members.reload();
-  }
-
-  protected async changeRole(m: MemberView, event: Event) {
-    const select = event.target as HTMLSelectElement;
-    const role = select.value as Role;
-    const ok =
-      (await this.confirm.ask({
-        title: `¿Cambiar la función de ${m.name}?`,
-        text: `Pasará a ${ROLE_LABELS[role]}. ${ROLE_HELP[role]}`,
-        action: 'Cambiar función',
-      })) && (await this.run(this.http.patch(`/api/v1/team/${m.id}`, { role }), 'Función cambiada'));
-    if (!ok) select.value = m.role;
-  }
-
-  protected async deactivate(m: MemberView) {
-    const ok = await this.confirm.ask({
-      title: `¿Dar de baja a ${m.name}?`,
-      text: 'Dejará de poder entrar ahora mismo. Su trabajo registrado se conserva y puedes reactivar su acceso cuando quieras.',
-      action: 'Dar de baja',
-    });
-    if (ok)
-      await this.run(this.http.post(`/api/v1/team/${m.id}/deactivate`, {}), `${m.name} ya no tiene acceso`);
-  }
-
-  protected reactivate(m: MemberView) {
-    return this.run(this.http.post(`/api/v1/team/${m.id}/reactivate`, {}), `${m.name} vuelve a tener acceso`);
-  }
-
-  protected async reset(m: MemberView) {
-    const ok = await this.confirm.ask({
-      title: `¿Crear otra contraseña para ${m.name}?`,
-      text: 'La actual dejará de servir y se cerrarán sus sesiones. Te daremos una temporal para que se la pases.',
-      action: 'Crear contraseña',
-    });
-    if (!ok) return;
-    this.busy.set(true);
-    try {
-      const url = `/api/v1/team/${m.id}/reset-password`;
-      const issued = await firstValueFrom(this.http.post<TemporaryPassword>(url, {}));
-      this.open(issued);
-    } catch (error) {
-      this.toasts.show(apiMessage(error), 'error');
-    } finally {
-      this.busy.set(false);
-      this.members.reload();
-    }
-  }
-
-  private open(data: TemporaryPassword | null) {
-    return this.dialog.open<boolean>(MemberDialog, {
-      data,
-      ariaLabelledBy: 'member-title',
-      disableClose: !!data,
-    });
-  }
-
-  private async run(request: ReturnType<HttpClient['post']>, done: string): Promise<boolean> {
-    this.busy.set(true);
-    try {
-      await firstValueFrom(request);
-      this.toasts.show(done);
-      return true;
-    } catch (error) {
-      this.toasts.show(apiMessage(error), 'error');
-      return false;
-    } finally {
-      this.busy.set(false);
-      this.members.reload();
-    }
+  private row(member: MemberView) {
+    const work = this.year.shown()?.data.filter((f) => f.userId === member.userId);
+    const sum = (key: 'minutes' | 'activities' | 'tasks') =>
+      work ? work.reduce((s, f) => s + f[key], 0) : null;
+    const write = (n: number | null) => (n === null ? (this.year.failed() ? '–' : '…') : num(n, 0));
+    const open = (this.farm.data()?.tasks ?? []).filter(
+      (t) => t.assigneeId === member.userId && t.status !== 'done',
+    );
+    const late = open.filter((t) => t.dueAt && dayDiff(t.dueAt) < 0).length;
+    const minutes = sum('minutes');
+    return {
+      member,
+      facts: [
+        ...(member.self ? [{ label: 'Función', text: ROLE_LABELS[member.role] }] : []),
+        { label: 'Tareas pendientes', text: this.farm.tasksText(open.length, late) },
+        ...(member.self ? [] : [{ label: 'Tareas hechas', text: write(sum('tasks')) }]),
+        { label: 'Labores', text: write(sum('activities')) },
+        { label: 'Horas', text: write(minutes && minutes / 60) },
+      ],
+    };
   }
 }

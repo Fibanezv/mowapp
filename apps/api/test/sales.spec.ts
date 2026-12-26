@@ -7,6 +7,7 @@ import {
   type LotView,
   type MovementView,
   type OrderDetail,
+  type OrderFigures,
   type OrderView,
   type Page,
   ROLES,
@@ -625,5 +626,28 @@ describe('cifras', () => {
   it('no enseña las ventas a quien no puede verlas', async () => {
     const { body } = await as.worker('get', '/figures?from=2026-01-01&to=2026-12-31').expect(200);
     expect([body.sales, body.costs, body.owed]).toEqual([null, null, null]);
+  });
+});
+
+describe('cifras de ventas', () => {
+  it('suman por mes, cliente y producto, sin lo devuelto ni los borradores', async () => {
+    const itemId = await stocked('20');
+    const buyer = await newCustomer();
+    const more = { customerId: buyer, date: '2026-01-10', dueAt: '' };
+    const order = await sell([line(itemId, '4', { unitPrice: '10' })], more);
+    await sell([line(itemId, '1', { unitPrice: '10' })], more);
+    await send([line(itemId, '9', { unitPrice: '10' })], more).expect(201);
+    await deliver(order.id).expect(200);
+    await pay(order.id, '15').expect(201);
+    await giveBack(order.id, [[order.lines[0]!.id, '1']]).expect(201);
+    const url = '/orders/figures?from=2026-01-01&to=2026-01-31';
+    const { orders, products } = (await as.sales('get', url).expect(200)).body as OrderFigures;
+    expect(orders.filter((o) => o.customerId === buyer)).toMatchObject([
+      { month: '2026-01', orders: 2, paidCents: 1500, pendingCents: 2500 },
+    ]);
+    expect(products.filter((p) => p.customerId === buyer)).toMatchObject([
+      { itemId, quantity: 4, cents: 4000 },
+    ]);
+    await as.worker('get', url).expect(403);
   });
 });

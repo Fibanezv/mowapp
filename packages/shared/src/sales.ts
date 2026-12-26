@@ -135,6 +135,31 @@ export interface CustomerView {
   paidCents: number;
 }
 
+/** Pedidos confirmados y entregados de un mes, sin lo devuelto. */
+export interface OrderFigure {
+  /** AAAA-MM */
+  month: string;
+  customerId: string;
+  customer: string;
+  orders: number;
+  paidCents: number;
+  pendingCents: number;
+}
+export interface ProductFigure {
+  month: string;
+  customerId: string;
+  /** `null`: un concepto suelto, como el reparto. */
+  itemId: string | null;
+  name: string;
+  unit: string | null;
+  quantity: number;
+  cents: number;
+}
+export interface OrderFigures {
+  orders: OrderFigure[];
+  products: ProductFigure[];
+}
+
 export interface OrderView {
   id: string;
   number: number;

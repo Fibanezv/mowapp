@@ -69,6 +69,8 @@ export interface OrganizationView {
 
 export interface MemberView {
   id: string;
+  /** Con el que se le asignan tareas y se firman labores. */
+  userId: string;
   name: string;
   email: string;
   role: Role;
@@ -76,6 +78,17 @@ export interface MemberView {
   /** Todavía no ha cambiado su contraseña temporal. */
   pending: boolean;
   self: boolean;
+}
+
+/** Lo que ha hecho una persona en un mes. */
+export interface TeamFigure {
+  /** AAAA-MM */
+  month: string;
+  userId: string;
+  /** Labores que ha anotado y las horas de todos los que trabajaron en ellas. */
+  activities: number;
+  minutes: number;
+  tasks: number;
 }
 
 /** La contraseña temporal solo se devuelve una vez; no se puede volver a consultar. */

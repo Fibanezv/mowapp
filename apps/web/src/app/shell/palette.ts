@@ -114,16 +114,20 @@ export class Palette {
         ...(this.session.can('sales.view')
           ? ([
               ['Pedidos', '/ventas/pedidos'],
-              ['Clientes', '/ventas/clientes'],
+              ['Detalle de Clientes', '/clientes/detalle'],
             ] as const)
           : []),
         ...(this.session.can('costs.manage')
           ? ([
+              ['Detalle de Costes', '/costes/detalle'],
               ['Gastos', '/costes/gastos'],
               ['Compras', '/costes/compras'],
-              ['Proveedores', '/costes/proveedores'],
+              ['Detalle de Proveedores', '/proveedores/detalle'],
             ] as const)
           : []),
+        ...(this.session.can('team.manage') ? ([['Detalle de Equipo', '/equipo/detalle']] as const) : []),
+        ...(this.session.can('sales.view') ? ([['Detalle de Empresa', '/empresa/detalle']] as const) : []),
+        ['Datos de la empresa', '/empresa/datos'],
       ] as const
     ).map(([label, path]) => ({
       label,

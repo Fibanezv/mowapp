@@ -1,7 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
-import { isLow, type ItemView, type LotView } from '@mowapp/shared';
-import { expiry, quantity } from '../core/format';
+import {
+  type CostSummary,
+  isLow,
+  type ItemView,
+  type LotView,
+  type OrderView,
+  type PurchaseView,
+} from '@mowapp/shared';
+import { expiry, longDate, money, quantity } from '../core/format';
 import { Icon } from '../ui/icon';
 import { Tile } from '../ui/tile';
 
@@ -35,6 +42,73 @@ export const expiryChecks = (lots: LotView[]): Check[] =>
       link: ['/almacen/lotes', l.id],
       warn: true,
     }));
+
+/** Pedidos con el cobro vencido. */
+export const overdueChecks = (orders: OrderView[]): Check[] =>
+  orders.map((o) => ({
+    id: o.id,
+    name: `Pedido ${o.number}, ${o.customer}`,
+    text: `${money(o.totalCents - o.paidCents)} sin cobrar, venció el ${longDate(o.dueAt!)}`,
+    link: ['/ventas/pedidos', o.id],
+    warn: true,
+  }));
+/** Pedidos confirmados que todavía no se han entregado. */
+export const deliveryChecks = (orders: OrderView[]): Check[] =>
+  orders.map((o) => ({
+    id: o.id,
+    name: `Pedido ${o.number}, ${o.customer}`,
+    text: `Por entregar, del ${longDate(o.date)}`,
+    link: ['/ventas/pedidos', o.id],
+    warn: false,
+  }));
+/** Labores y artículos sin precio: el coste real es mayor. */
+export function costChecks({ activities, items }: CostSummary['missing'], canPrice: boolean): Check[] {
+  return [
+    ...(activities
+      ? [
+          {
+            id: 'horas',
+            name: 'Horas sin precio',
+            text: `En ${activities === 1 ? 'una labor' : `${activities} labores`}`,
+            link: canPrice ? '/empresa/datos' : '/labores/todas',
+            warn: false,
+          },
+        ]
+      : []),
+    ...items.map((i) => ({
+      id: i.id,
+      name: i.name,
+      text: 'Sin coste: lo que se gasta no se suma',
+      link: ['/almacen/articulos', i.id],
+      warn: false,
+    })),
+  ];
+}
+/** Clientes o proveedores a los que no se puede llamar ni escribir, en un solo aviso si son varios. */
+export function contactChecks(
+  parties: { id: string; name: string; phone: string | null; email: string | null }[],
+  path: string,
+  many: string,
+): Check[] {
+  const none = parties.filter((p) => !p.phone && !p.email);
+  if (!none.length) return [];
+  const [first] = none;
+  const text = 'Sin teléfono ni correo';
+  return [
+    none.length === 1
+      ? { id: 'contacto', name: first!.name, text, link: [path, first!.id], warn: false }
+      : { id: 'contacto', name: `${none.length} ${many}`, text, link: `${path}/detalle`, warn: false },
+  ];
+}
+/** Compras que todavía no han llegado. */
+export const purchaseChecks = (purchases: PurchaseView[]): Check[] =>
+  purchases.map((p) => ({
+    id: p.id,
+    name: `Compra a ${p.supplier}`,
+    text: `Por recibir desde el ${longDate(p.date)}, ${money(p.totalCents)}`,
+    link: ['/costes/compras', p.id],
+    warn: false,
+  }));
 
 /** Lo que conviene mirar, con su enlace. Si no hay nada, no ocupa sitio. */
 @Component({

@@ -97,6 +97,8 @@ export interface SalesFigure extends Figure {
 }
 /** Lo gastado, con el mismo cálculo que la sección de costes. Sin parcela, los costes generales. */
 export interface CostFigure extends Figure {
+  /** Mano de obra, material usado o gastos; los costes generales van con los gastos. */
+  kind: 'labour' | 'inputs' | 'expenses';
   cents: number;
 }
 /** Horas, riego, cosecha, ventas y costes entre dos fechas. Lo que no se tiene permiso para ver es `null`. */

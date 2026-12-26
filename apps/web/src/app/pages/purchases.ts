@@ -1,25 +1,27 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { PURCHASE_STATUS_LABELS, PURCHASE_STATUSES } from '@mowapp/shared';
 import { DateRange } from '../ui/date-range';
 import { Icon } from '../ui/icon';
-import { COSTS_TABS, Tabs } from '../ui/tabs';
 import { CostsEditors } from './costs-editors';
 import { PurchaseList } from './purchase-list';
+import { PageTitle } from '../shell/page-title';
 
 /** Los filtros viven en la dirección, como en los pedidos. */
 @Component({
   selector: 'mw-purchases-page',
-  imports: [DateRange, Icon, PurchaseList, Tabs],
+  imports: [DateRange, Icon, PageTitle, PurchaseList, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <a class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium" routerLink="/costes"
+      ><mw-icon name="left" [size]="18" />Costes</a
+    >
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Compras</h1>
+      <h1 mwTitle>Compras</h1>
       <button class="btn btn-primary" (click)="editors.purchase()">
         <mw-icon name="plus" />Nueva compra
       </button>
     </header>
-    <mw-tabs label="Costes" [tabs]="tabs" />
     <div class="mb-4 flex flex-wrap items-end gap-3">
       <label class="basis-64 max-sm:w-full max-sm:basis-full"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
@@ -55,7 +57,6 @@ export class PurchasesPage {
   readonly to = input<string>();
   protected readonly editors = inject(CostsEditors);
   private readonly router = inject(Router);
-  protected readonly tabs = COSTS_TABS;
   protected readonly statuses = PURCHASE_STATUSES;
   protected readonly labels = PURCHASE_STATUS_LABELS;
   protected readonly filters = computed(() => {

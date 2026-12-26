@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 import { ORDER_STATUS_LABELS, type OrderView, type Page } from '@mowapp/shared';
 import { longDate, money } from '../core/format';
@@ -33,6 +41,7 @@ import { paymentState } from './sales-editors';
         [busy]="list.isLoading()"
         [failed]="list.status() === 'error'"
         [editable]="always"
+        [paged]="!brief()"
         (edit)="open($event)"
         (sortChange)="order($event)"
         (go)="page.set($event)"
@@ -44,6 +53,8 @@ import { paymentState } from './sales-editors';
 export class OrderList {
   /** Los que admite la API: búsqueda, estado, cobro, cliente y fechas. */
   readonly filters = input.required<Record<string, string>>();
+  /** Solo las últimas, sin páginas. */
+  readonly brief = input(false, { transform: booleanAttribute });
   private readonly router = inject(Router);
   protected readonly always = () => true;
   protected readonly sort = linkedSignal<string>(() => (this.filters()['payment'] ? 'due' : '-date'));
@@ -62,7 +73,12 @@ export class OrderList {
   });
   protected readonly list = live<Page<OrderView>>(() => ({
     url: '/api/v1/orders',
-    params: { ...this.filters(), sort: this.sort(), page: this.page() },
+    params: {
+      ...this.filters(),
+      sort: this.sort(),
+      page: this.page(),
+      ...(this.brief() && { pageSize: 5 }),
+    },
   }));
   /** Mantiene la página anterior a la vista mientras llega la siguiente. */
   protected readonly data = linkedSignal<Page<OrderView> | null, Page<OrderView> | null>({

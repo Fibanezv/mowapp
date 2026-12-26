@@ -136,6 +136,34 @@ export interface SupplierView {
   spentCents: number;
 }
 
+/** Compras recibidas y gastos de un proveedor en un mes. */
+export interface SupplyFigure {
+  /** AAAA-MM */
+  month: string;
+  supplierId: string;
+  supplier: string;
+  purchases: number;
+  boughtCents: number;
+  expenses: number;
+  spentCents: number;
+}
+/** Un artículo comprado o un tipo de gasto. */
+export interface SuppliedFigure {
+  month: string;
+  supplierId: string;
+  kind: 'compra' | 'gasto';
+  itemId: string | null;
+  name: string;
+  /** `null` en los gastos y en los conceptos sueltos. */
+  unit: string | null;
+  quantity: number;
+  cents: number;
+}
+export interface SupplierFigures {
+  months: SupplyFigure[];
+  things: SuppliedFigure[];
+}
+
 export interface PurchaseView {
   id: string;
   supplierId: string;

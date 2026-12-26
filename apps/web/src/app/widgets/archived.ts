@@ -3,19 +3,20 @@ import { RouterLink } from '@angular/router';
 import type { ItemCategory } from '@mowapp/shared';
 import { live } from '../core/records';
 import { inGroup, type StockGroup } from '../core/stock';
+import { Icon } from '../ui/icon';
 
 /** Lleva a lo archivado de una sección y vuelve. Si no hay nada archivado, no sale. */
 @Component({
   selector: 'mw-archived',
-  imports: [RouterLink],
+  imports: [Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
   template: `
     @if (open()) {
-      <a class="btn btn-quiet" [routerLink]="to()">{{ back() }}</a>
+      <a class="btn btn-quiet" [routerLink]="to()"><mw-icon name="left" [size]="18" />{{ back() }}</a>
     } @else if (count()) {
-      <a class="btn btn-quiet" [routerLink]="to()" [queryParams]="{ archivados: 1 }"
-        >{{ label() }} ({{ count() }})</a
+      <a class="btn btn-archive" [routerLink]="to()" [queryParams]="{ archivados: 1 }"
+        ><mw-icon name="archive" [size]="18" />{{ label() }} ({{ count() }})</a
       >
     }
   `,

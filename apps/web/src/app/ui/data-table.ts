@@ -9,7 +9,31 @@ export interface Column<T> {
   /** Si se indica, la columna se puede ordenar por esta clave. */
   sort?: string;
   numeric?: boolean;
+  /** Sin partir en dos líneas, como una fecha. */
+  whole?: boolean;
 }
+
+/** Desde qué ancho es una tabla: con todas sus columnas o, si lleva pocas, en medio hueco. */
+const WIDE = {
+  table: '@3xl:table',
+  head: '@3xl:table-header-group',
+  body: '@3xl:table-row-group',
+  row: '@3xl:table-row @3xl:p-0',
+  cell: '@3xl:px-3 @5xl:px-4 @3xl:py-3 ',
+  right: '@3xl:text-right',
+  label: '@3xl:hidden',
+  open: '@3xl:-my-2.5',
+};
+const COMPACT: typeof WIDE = {
+  table: '@md:table',
+  head: '@md:table-header-group',
+  body: '@md:table-row-group',
+  row: '@md:table-row @md:p-0',
+  cell: '@md:px-3 @md:py-3 @md:first:pl-5 @md:last:pr-5 ',
+  right: '@md:text-right',
+  label: '@md:hidden',
+  open: '@md:-my-2.5',
+};
 
 /** Tabla con orden y paginación en servidor. En móvil cada fila pasa a ser una ficha. */
 @Component({
@@ -37,18 +61,24 @@ export interface Column<T> {
         [text]="empty() ? '' : 'Prueba con otra palabra o quita algún filtro.'"
       />
     } @else {
-      <table class="block w-full text-left @3xl:table" [class.opacity-60]="busy()" [attr.aria-busy]="busy()">
+      <table
+        class="block w-full text-left"
+        [class]="at().table"
+        [class.opacity-60]="busy()"
+        [attr.aria-busy]="busy()"
+      >
         <caption class="sr-only">
           {{
             caption()
           }}
         </caption>
-        <thead class="hidden @3xl:table-header-group">
+        <thead class="hidden" [class]="at().head">
           <tr class="border-line border-b">
             @for (c of columns(); track c.label) {
               <th
                 scope="col"
-                class="px-3 py-1 text-sm @5xl:px-4"
+                class="px-3 text-sm"
+                [class]="compact() ? 'py-2.5 first:pl-5 last:pr-5' : 'py-1 @5xl:px-4'"
                 [class.text-right]="c.numeric"
                 [attr.aria-sort]="ariaSort(c)"
               >
@@ -69,26 +99,27 @@ export interface Column<T> {
             }
           </tr>
         </thead>
-        <tbody class="block @3xl:table-row-group">
+        <tbody class="block" [class]="at().body">
           @for (row of rows(); track $index) {
             <tr
-              class="border-line hover:bg-sunken grid grid-cols-2 gap-x-4 gap-y-1 border-b p-4 @3xl:table-row @3xl:p-0"
+              class="border-line hover:bg-sunken grid grid-cols-2 gap-x-4 gap-y-1 border-b p-4"
+              [class]="at().row"
             >
               @for (c of columns(); track c.label; let first = $first) {
                 <td
-                  class="@3xl:px-3 @5xl:px-4 @3xl:py-3"
+                  [class]="at().cell + (c.numeric ? at().right : '')"
                   [class.col-span-2]="first"
                   [class.font-medium]="first"
-                  [class]="c.numeric ? '@3xl:text-right' : ''"
                   [class.tabular-nums]="c.numeric"
-                  [class.whitespace-nowrap]="c.numeric || c.sort === 'date'"
+                  [class.whitespace-nowrap]="c.numeric || c.whole || c.sort === 'date'"
                 >
                   @if (!first) {
-                    <span class="text-ink-2 block text-sm @3xl:hidden">{{ c.label }}</span>
+                    <span class="text-ink-2 block text-sm" [class]="at().label">{{ c.label }}</span>
                   }
                   @if (first && editable()?.(row)) {
                     <button
-                      class="min-h-11 text-left underline decoration-[var(--line)] decoration-2 underline-offset-4 hover:decoration-current @3xl:-my-2.5"
+                      class="min-h-11 text-left underline decoration-[var(--line)] decoration-2 underline-offset-4 hover:decoration-current"
+                      [class]="at().open"
                       (click)="edit.emit(row)"
                     >
                       {{ c.text(row) }}<span class="sr-only">. {{ openLabel() }}</span>
@@ -136,6 +167,9 @@ export class DataTable<T> {
   readonly busy = input(false);
   /** Sin páginas, cuando la lista ya viene entera. */
   readonly paged = input(true);
+  /** Con pocas columnas, para medio ancho. */
+  readonly compact = input(false);
+  protected readonly at = computed(() => (this.compact() ? COMPACT : WIDE));
   readonly failed = input(false);
   /** Qué decir si no hay nada; vacío, que se quiten filtros. */
   readonly empty = input('');

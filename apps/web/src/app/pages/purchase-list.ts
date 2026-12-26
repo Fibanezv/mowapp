@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -40,6 +41,8 @@ import { State } from '../ui/state';
         [busy]="list.isLoading()"
         [failed]="list.status() === 'error'"
         [editable]="always"
+        [paged]="!brief()"
+        [compact]="brief()"
         (edit)="open($event)"
         (sortChange)="order($event)"
         (go)="page.set($event)"
@@ -51,6 +54,8 @@ import { State } from '../ui/state';
 export class PurchaseList {
   /** Los que admite la API: búsqueda, estado, proveedor y fechas. */
   readonly filters = input.required<Record<string, string>>();
+  /** Solo las últimas, en pocas columnas y sin páginas. */
+  readonly brief = input(false, { transform: booleanAttribute });
   private readonly router = inject(Router);
   protected readonly always = () => true;
   protected readonly sort = signal('-date');
@@ -63,6 +68,13 @@ export class PurchaseList {
           { label: 'Proveedor', text: (p) => p.supplier },
           { label: 'Factura o albarán', text: (p) => p.reference ?? '–' },
         ];
+    if (this.brief())
+      return [
+        list[0]!,
+        { label: 'Fecha', whole: true, text: (p) => longDate(p.date) },
+        { label: 'Estado', whole: true, text: (p) => PURCHASE_STATUS_LABELS[p.status] },
+        { label: 'Total', numeric: true, text: (p) => money(p.totalCents) },
+      ] satisfies Column<PurchaseView>[];
     return [
       ...list,
       { label: 'Fecha', sort: 'date', text: (p) => longDate(p.date) },
@@ -72,7 +84,12 @@ export class PurchaseList {
   });
   protected readonly list = live<Page<PurchaseView>>(() => ({
     url: '/api/v1/purchases',
-    params: { ...this.filters(), sort: this.sort(), page: this.page() },
+    params: {
+      ...this.filters(),
+      sort: this.sort(),
+      page: this.page(),
+      ...(this.brief() && { pageSize: 5 }),
+    },
   }));
   /** Mantiene la página anterior a la vista mientras llega la siguiente. */
   protected readonly data = linkedSignal<Page<PurchaseView> | null, Page<PurchaseView> | null>({
@@ -80,7 +97,7 @@ export class PurchaseList {
     computation: (now, before) => now ?? before?.value ?? null,
   });
   /** Ni una compra, sin contar filtros. */
-  protected readonly first = computed(() => this.data()?.total === 0 && !Object.keys(this.filters()).length);
+  readonly first = computed(() => this.data()?.total === 0 && !Object.keys(this.filters()).length);
 
   protected order(sort: string) {
     this.sort.set(sort);

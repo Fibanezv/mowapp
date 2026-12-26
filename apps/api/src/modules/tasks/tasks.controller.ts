@@ -51,6 +51,7 @@ export class TasksController {
       ...((from || to) && {
         dueAt: { ...(from && { gte: new Date(from) }), ...(to && { lte: new Date(to) }) },
       }),
+      ...(query.assigneeId && { assigneeId: query.assigneeId }),
       ...(mine === 'true' && { assigneeId: who.userId }),
       ...inPlace(query),
       ...(q && {

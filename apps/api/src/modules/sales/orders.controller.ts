@@ -20,6 +20,7 @@ import {
   type OrderInput,
   orderInput,
   orderCents,
+  type OrderFigures,
   type OrderPatch,
   orderPatch,
   type OrderQuery,
@@ -28,6 +29,8 @@ import {
   type Page,
   type PaymentInput,
   paymentInput,
+  type RangeQuery,
+  rangeQuery,
   type ReturnInput,
   returnInput,
 } from '@mowapp/shared';
@@ -129,6 +132,79 @@ export class OrdersController {
       this.db.salesOrder.count({ where }),
     ]);
     return { items: rows.map(orderView), total, page, pageSize };
+  }
+
+  /** Lo vendido por mes, a quién y qué. Cada pantalla suma lo que enseña. */
+  @Allow('sales.view')
+  @Get('figures')
+  async figures(
+    @OrgId() organizationId: string,
+    @Query(new ZodPipe(rangeQuery)) { from, to }: RangeQuery,
+  ): Promise<OrderFigures> {
+    const rows = await this.db.salesOrder.findMany({
+      where: { organizationId, status: { in: SOLD }, date: { gte: new Date(from), lte: new Date(to) } },
+      select: {
+        date: true,
+        customerId: true,
+        customer: { select: { name: true } },
+        totalCents: true,
+        paidCents: true,
+        lines: {
+          select: {
+            description: true,
+            unit: true,
+            quantity: true,
+            totalCents: true,
+            inventoryItemId: true,
+            item: { select: { name: true } },
+            returns: {
+              where: { return: { cancelledAt: null } },
+              select: { quantity: true, amountCents: true },
+            },
+          },
+        },
+      },
+      orderBy: [{ date: 'asc' }, { number: 'asc' }],
+    });
+    const orders = new Map<string, OrderFigures['orders'][number]>();
+    const products = new Map<string, OrderFigures['products'][number]>();
+    for (const o of rows) {
+      const month = isoDate(o.date)!.slice(0, 7);
+      const { customerId } = o;
+      const key = `${month} ${customerId}`;
+      const sum = orders.get(key) ?? {
+        month,
+        customerId,
+        customer: o.customer.name,
+        orders: 0,
+        paidCents: 0,
+        pendingCents: 0,
+      };
+      // Si se ha cobrado de más, lo que sobra no es venta.
+      const paid = Math.min(o.paidCents, o.totalCents);
+      sum.orders++;
+      sum.paidCents += paid;
+      sum.pendingCents += o.totalCents - paid;
+      orders.set(key, sum);
+      for (const l of o.lines) {
+        const name = l.item?.name ?? l.description;
+        const own = `${key} ${l.inventoryItemId ?? name} ${l.unit}`;
+        const product = products.get(own) ?? {
+          month,
+          customerId,
+          itemId: l.inventoryItemId,
+          name,
+          unit: l.unit,
+          quantity: 0,
+          cents: 0,
+        };
+        const back = l.returns.reduce((s, r) => s + r.quantity.toNumber(), 0);
+        product.quantity = +(product.quantity + l.quantity.toNumber() - back).toFixed(3);
+        product.cents += l.totalCents - l.returns.reduce((s, r) => s + r.amountCents, 0);
+        products.set(own, product);
+      }
+    }
+    return { orders: [...orders.values()], products: [...products.values()] };
   }
 
   @Allow('sales.view')

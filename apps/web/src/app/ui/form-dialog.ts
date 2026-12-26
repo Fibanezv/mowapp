@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { Field, Form, type Option } from './form';
+import { Icon } from './icon';
 
 export type Values = Record<string, string | boolean>;
 
@@ -38,7 +39,7 @@ export interface FormSpec<T> {
 /** Formulario en un diálogo, descrito por sus campos. */
 @Component({
   selector: 'mw-form-dialog',
-  imports: [Field],
+  imports: [Field, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'bg-surface rounded-plot block max-h-[90dvh] w-xl max-w-[calc(100vw-2rem)] overflow-auto',
@@ -86,7 +87,9 @@ export interface FormSpec<T> {
         class="bg-surface border-line sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t px-6 py-4"
       >
         @if (spec.remove) {
-          <button type="button" class="btn text-danger mr-auto -ml-4" (click)="remove()">Eliminar</button>
+          <button type="button" class="btn btn-danger mr-auto" (click)="remove()">
+            <mw-icon name="trash" [size]="18" />Eliminar
+          </button>
         }
         <button type="button" class="btn btn-quiet" (click)="ref.close(false)">Cancelar</button>
         <button class="btn btn-primary" [disabled]="form.busy()">{{ spec.action ?? 'Guardar' }}</button>

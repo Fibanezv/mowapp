@@ -21,7 +21,7 @@ import { paymentState, SalesEditors } from './sales-editors';
   selector: 'mw-order',
   imports: [Icon, RouterLink, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block max-w-6xl' },
+  host: { class: 'block' },
   template: `
     <a
       class="text-ink-2 mb-1 inline-flex min-h-11 items-center gap-1 font-medium"
@@ -32,34 +32,44 @@ import { paymentState, SalesEditors } from './sales-editors';
       <header class="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
         <div class="min-w-0">
           <h1 class="title text-2xl">Pedido {{ o.number }}</h1>
-          <a
-            class="break-words underline underline-offset-4"
-            [routerLink]="['/ventas/clientes', o.customerId]"
-            >{{ o.customer }}</a
-          >
+          <a class="break-words underline underline-offset-4" [routerLink]="['/clientes', o.customerId]">{{
+            o.customer
+          }}</a>
         </div>
         @if (canEdit()) {
           <div class="flex flex-wrap gap-2">
             @switch (o.status) {
               @case ('draft') {
-                <button class="btn text-danger" (click)="remove(o)">Eliminar</button>
-                <button class="btn btn-quiet" (click)="editors.order(o)">Editar</button>
+                <button class="btn btn-danger" (click)="remove(o)">
+                  <mw-icon name="trash" [size]="18" />Eliminar
+                </button>
+                <button class="btn btn-edit" (click)="editors.order(o)">
+                  <mw-icon name="edit" [size]="18" />Editar
+                </button>
                 <button class="btn btn-primary" (click)="act(o, 'confirm', 'Pedido confirmado')">
                   Confirmar
                 </button>
               }
               @case ('confirmed') {
-                <button class="btn text-danger" (click)="cancel(o)">Anular</button>
-                <button class="btn btn-quiet" (click)="editors.order(o)">Editar</button>
+                <button class="btn btn-danger" (click)="cancel(o)">Anular</button>
+                <button class="btn btn-edit" (click)="editors.order(o)">
+                  <mw-icon name="edit" [size]="18" />Editar
+                </button>
                 <button class="btn btn-primary" (click)="editors.deliver(o)">Entregar</button>
               }
               @case ('delivered') {
                 @if (!returned()) {
-                  <button class="btn btn-quiet" (click)="undo(o)">Deshacer entrega</button>
+                  <button class="btn btn-quiet" (click)="undo(o)">
+                    <mw-icon name="undo" [size]="18" />Deshacer entrega
+                  </button>
                 }
-                <button class="btn btn-quiet" (click)="editors.terms(o)">Editar</button>
+                <button class="btn btn-edit" (click)="editors.terms(o)">
+                  <mw-icon name="edit" [size]="18" />Editar
+                </button>
                 @if (returnable()) {
-                  <button class="btn btn-quiet" (click)="editors.giveBack(o)">Anotar devolución</button>
+                  <button class="btn btn-primary" (click)="editors.giveBack(o)">
+                    <mw-icon name="plus" [size]="18" />Anotar devolución
+                  </button>
                 }
               }
             }
@@ -153,7 +163,7 @@ import { paymentState, SalesEditors } from './sales-editors';
                     </p>
                     @if (canEdit() && !r.cancelled) {
                       <button
-                        class="btn btn-quiet px-3"
+                        class="btn btn-danger px-3"
                         [attr.aria-label]="'Anular la devolución de ' + contents(r)"
                         (click)="cancelReturn(r)"
                       >
@@ -189,7 +199,7 @@ import { paymentState, SalesEditors } from './sales-editors';
                     </p>
                     @if (canEdit() && !p.cancelled) {
                       <button
-                        class="btn btn-quiet px-3"
+                        class="btn btn-danger px-3"
                         [attr.aria-label]="'Anular el cobro de ' + signed(p.amountCents)"
                         (click)="cancelPayment(p)"
                       >

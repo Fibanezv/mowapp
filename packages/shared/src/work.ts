@@ -55,6 +55,7 @@ export const taskQuery = listQuery.extend({
   to: z.iso.date().optional(),
   mine: z.enum(['true', 'false']).default('false'),
   ...placeQuery.shape,
+  assigneeId: z.uuid().optional(),
 });
 export type TaskQuery = z.infer<typeof taskQuery>;
 
@@ -155,6 +156,8 @@ export type ActivityInput = z.infer<typeof activityInput>;
 export const activityQuery = listQuery.extend({
   kind: z.enum(ACTIVITY_KINDS).optional(),
   ...placeQuery.shape,
+  /** Quién la anotó. */
+  authorId: z.uuid().optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
   sort: z.enum(['date', '-date', 'plot', '-plot', 'minutes', '-minutes']).default('-date'),

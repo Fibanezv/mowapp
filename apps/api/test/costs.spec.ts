@@ -11,6 +11,7 @@ import {
   type PurchaseDetail,
   type PurchaseView,
   ROLES,
+  type SupplierFigures,
   type SupplierView,
 } from '@mowapp/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -454,10 +455,37 @@ describe('horas y resumen', () => {
     // Las cifras por meses salen del mismo cálculo.
     const { body } = await as.manager('get', `/figures${period}`).expect(200);
     const byMonth = (body as Figures).costs!.filter((c) => c.plotId === plotId || !c.plotId);
-    expect(byMonth.map((c) => [c.month, c.cents, !!c.cropId]).sort()).toEqual([
-      ['2025-03', 11_400, false],
-      ['2025-03', 5500, true],
-      ['2025-03', 725, false],
+    expect(byMonth.map((c) => [c.month, c.kind, c.cents, !!c.cropId]).sort()).toEqual([
+      ['2025-03', 'expenses', 11_400, false],
+      ['2025-03', 'expenses', 725, false],
+      ['2025-03', 'inputs', 1500, true],
+      ['2025-03', 'labour', 4000, true],
     ]);
+  });
+});
+
+describe('cifras de proveedores', () => {
+  it('suman compras recibidas y gastos, y dicen qué se compró', async () => {
+    const [own, itemId] = [await newSupplier(), await newItem()];
+    const more = { supplierId: own, date: '2026-01-10' };
+    await buy([line(itemId, '10', '2'), purchaseLine({ description: 'Portes', unitPrice: '5' })], more);
+    await send(form([line(itemId, '3', '2')], { ...more, receive: false })).expect(201);
+    await as
+      .manager('post', '/expenses')
+      .send({ ...forms.expense, supplierId: own, date: '2026-01-20', amount: '30', category: 'agua' })
+      .expect(201);
+    const url = '/suppliers/figures?from=2026-01-01&to=2026-01-31';
+    const { months, things } = (await as.manager('get', url).expect(200)).body as SupplierFigures;
+    expect(months.filter((m) => m.supplierId === own)).toMatchObject([
+      { month: '2026-01', purchases: 1, boughtCents: 2500, expenses: 1, spentCents: 3000 },
+    ]);
+    expect(
+      things.filter((t) => t.supplierId === own).map((t) => [t.kind, t.itemId, t.quantity, t.cents]),
+    ).toEqual([
+      ['compra', itemId, 10, 2000],
+      ['compra', null, 1, 500],
+      ['gasto', null, 1, 3000],
+    ]);
+    await as.sales('get', url).expect(403);
   });
 });

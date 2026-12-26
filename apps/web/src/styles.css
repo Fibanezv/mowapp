@@ -18,6 +18,8 @@
   --focus: #1d63c4;
   --danger: #a5302a;
   --warning: #8a5200;
+  --sand: #f3e6cb;
+  --on-sand: #6b4300;
   --mark: #4a7d5f;
   --mark-soft: #cfdfd4;
   --water: #3d7b99;
@@ -41,6 +43,8 @@
   --focus: #8fc1ff;
   --danger: #ff9a8f;
   --warning: #e6b566;
+  --sand: #3d3320;
+  --on-sand: #f0d199;
   --mark: #6fa686;
   --mark-soft: #33483c;
   --water: #69a9c7;
@@ -133,6 +137,11 @@
     cursor: not-allowed;
   }
 }
+/*
+ * Un color por cada clase de botón:
+ * btn-primary, añadir o guardar; btn-edit, editar; btn-archive, archivar y ver lo archivado;
+ * btn-danger, eliminar o anular; btn-quiet, lo demás.
+ */
 @utility btn-primary {
   background: var(--primary);
   color: var(--on-primary);
@@ -145,6 +154,28 @@
   box-shadow: inset 0 0 0 1px var(--line);
   &:hover:not(:disabled) {
     background: var(--sunken);
+  }
+}
+@utility btn-edit {
+  background: var(--accent);
+  color: var(--on-accent);
+  &:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--accent) 88%, var(--ink));
+  }
+}
+@utility btn-archive {
+  background: var(--sand);
+  color: var(--on-sand);
+  &:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--sand) 88%, var(--ink));
+  }
+}
+@utility btn-danger {
+  background: var(--surface);
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 45%, var(--surface));
+  &:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--danger) 9%, var(--surface));
   }
 }
 /* Botón dentro del pie de un bloque: comparte su borde. */

@@ -1,9 +1,17 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  type ElementRef,
+  inject,
+  viewChild,
+} from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { Session } from '../core/session';
 import { ThemeService } from '../core/theme';
 import { Icon } from '../ui/icon';
 import { Mark } from '../ui/mark';
+import { reveal } from '../ui/tabs';
 import { TipOutlet } from '../ui/tip';
 import { ToastOutlet } from '../ui/toasts';
 import { Menu } from './menu';
@@ -118,12 +126,13 @@ import { UserMenu } from './user-menu';
         class="outline-none"
         [class]="
           session.ready()
-            ? 'mx-auto min-h-[calc(100dvh-4rem)] max-w-[110rem] px-4 pt-4 pb-28 md:px-8 md:pt-6 md:pb-10'
+            ? 'mx-auto min-h-[calc(100dvh-11.5rem)] max-w-[110rem] px-4 pt-4 pb-10 md:min-h-[calc(100dvh-7.5rem)] md:px-8 md:pt-6'
             : ''
         "
       >
         @if (session.ready() && menu.siblings().length) {
           <nav
+            #pages
             class="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 md:hidden"
             [attr.aria-label]="'Páginas de ' + menu.section()!.label"
           >
@@ -139,12 +148,32 @@ import { UserMenu } from './user-menu';
         }
         <router-outlet />
       </main>
+      @if (session.ready()) {
+        <!-- En el móvil la barra de abajo está fija: el pie le deja sitio. -->
+        <footer
+          class="bg-surface border-line text-ink-2 mb-[calc(4rem+env(safe-area-inset-bottom))] flex min-h-14 flex-wrap items-center justify-between gap-x-6 border-t px-4 py-2 text-sm md:mb-0 md:px-8"
+        >
+          <p>Copyright {{ year }}</p>
+          <p>Desarrollado por fibanezv</p>
+        </footer>
+      }
     </div>
     <mw-toasts />
     <mw-tip-outlet />
   `,
 })
 export class App {
+  private readonly pages = viewChild<ElementRef<HTMLElement>>('pages');
+  constructor() {
+    // En el móvil no caben todas las páginas: la que se está viendo no puede quedar fuera.
+    afterRenderEffect(() => {
+      const nav = this.pages()?.nativeElement;
+      this.menu.current();
+      const own = nav?.querySelector<HTMLElement>('[aria-current]');
+      if (nav && own) reveal(nav, own);
+    });
+  }
+  protected readonly year = new Date().getFullYear();
   protected readonly theme = inject(ThemeService);
   protected readonly palette = inject(PaletteLauncher);
   protected readonly session = inject(Session);

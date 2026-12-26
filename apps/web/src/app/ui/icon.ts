@@ -19,6 +19,9 @@ const ICONS = {
   minus: 'M5 12h14',
   edit: 'M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4',
   grip: 'M8 5v.01M16 5v.01M8 12v.01M16 12v.01M8 19v.01M16 19v.01',
+  cards: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  list: 'M9 6h12M9 12h12M9 18h12M4 6v.01M4 12v.01M4 18v.01',
+  archive: 'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
   table: 'M3 5h18v14H3zM3 10h18M9 10v9',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   alert: 'M12 3l10 18H2zM12 10v4M12 17.5v.01',
@@ -50,6 +53,8 @@ const ICONS = {
   orders: 'M8 5H5v16h14V5h-3M9 3h6v4H9zM9 12h6M9 16h4',
   customers:
     'M3 5h18v14H3zM8.5 8.500a2 2 0 110 4 2 2 0 010-4zM5.5 16c.5-1 1.5-1.5 3-1.500s2.5.5 3 1.500M15 10h3M15 14h3',
+  truck:
+    'M2 6h12v11H2zM14 10h4.500l3.500 3.500V17h-8zM6.500 15.500a2 2 0 110 4 2 2 0 010-4zM17.500 15.500a2 2 0 110 4 2 2 0 010-4z',
   payments: 'M3 6h18v12H3zM12 9.500a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM6.5 12v.01M17.5 12v.01',
 } as const;
 export type IconName = keyof typeof ICONS;

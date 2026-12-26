@@ -22,7 +22,7 @@ import { Editors } from './editors';
       }
     </header>
     <mw-tabs label="Labores" [tabs]="tabs" />
-    <mw-figures show="work" [place]="place()" [from]="from() ?? ''" [to]="to() ?? ''">
+    <mw-figures [place]="place()" [from]="from() ?? ''" [to]="to() ?? ''">
       <mw-place [farmId]="farmId() ?? ''" [plotId]="plotId() ?? ''" (changed)="filter($event)" />
     </mw-figures>
   `,

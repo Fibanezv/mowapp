@@ -59,11 +59,13 @@ test('de la compra al coste de la parcela', async ({ page }) => {
 
   // Proveedor y compra, que queda por recibir.
   await page.goto('/costes/proveedores');
+  await expect(page).toHaveURL(/:4200\/proveedores$/);
+  await page.goto('/proveedores/detalle');
   await page.getByRole('button', { name: 'Nuevo proveedor' }).click();
   await dialog.getByLabel('Nombre').fill(supplier);
   await save();
   await page.getByRole('link', { name: new RegExp(supplier) }).click();
-  await page.getByRole('button', { name: 'Nueva compra' }).click();
+  await page.getByRole('button', { name: 'Nueva compra', exact: true }).click();
   await expect(dialog.getByLabel('Proveedor').locator('option:checked')).toHaveText(supplier);
   await dialog.getByLabel('Factura o albarán').fill('F-20');
   await dialog.getByLabel('Artículo', { exact: true }).selectOption({ label: plain });
@@ -124,19 +126,50 @@ test('de la compra al coste de la parcela', async ({ page }) => {
 
   // El gasto de la parcela y el resumen.
   await page.goto('/costes');
-  await page.getByRole('button', { name: 'Anotar gasto' }).click();
+  const spent = page.getByRole('region', { name: 'Gastos', exact: true });
+  await spent.getByRole('button', { name: 'Anotar gasto' }).click();
   await dialog.getByLabel('Importe (€)').fill('20');
   await dialog.getByLabel('Concepto').fill('e2e Desbroce');
   await dialog.getByLabel('Parcela').selectOption({ label: plot.name });
   await save();
-  const row = page.locator('tbody tr').filter({ hasText: plot.name });
+  await expect(spent.locator('tbody')).toContainText('e2e Desbroce');
+  await expect(
+    page.getByRole('region', { name: 'Compras', exact: true }).getByRole('button', { name: 'Nueva compra' }),
+  ).toBeVisible();
+  await spent.getByRole('link', { name: 'Ver todos los gastos' }).click();
+  await expect(page).toHaveURL(/costes\/gastos$/);
+  await page.getByRole('main').getByRole('link', { name: 'Costes', exact: true }).click();
+  const tabs = page.getByRole('navigation', { name: 'Costes', exact: true });
+  await expect(tabs.getByRole('link')).toHaveText(['Resumen', 'Detalle']);
+  await tabs.getByRole('link', { name: 'Detalle' }).click();
+  await expect(page.getByRole('region', { name: 'Costes por cultivo' })).toBeVisible();
+  const row = page
+    .getByRole('region', { name: 'Costes por parcela' })
+    .locator('tbody tr')
+    .filter({ hasText: plot.name });
   await expect(row.locator('td')).toContainText(['60,00 €', '20,00 €', '20,00 €', '100,00 €', '50,00 €']);
-  await page.getByRole('button', { name: 'Por cultivo' }).click();
-  await expect(page).toHaveURL(/por=cultivo/);
-  await expect(page.getByRole('heading', { name: 'Por cultivo' })).toBeVisible();
-  await page.getByRole('button', { name: 'Por parcela' }).click();
-  await row.getByRole('link', { name: '20,00 €' }).click();
-  await expect(page).toHaveURL(new RegExp(`gastos\\?plotId=${plot.id}`));
+  await row.getByRole('button').click();
+  await expect(page).toHaveURL(new RegExp(`parcelas/${plot.id}/resultado`));
+
+  // El resumen de costes y el del proveedor.
+  await page.goto('/costes');
+  const metrics = page.getByRole('region', { name: 'Costes por mes' });
+  await expect(metrics.getByRole('heading', { level: 3 })).toHaveText([
+    'Costes',
+    'Mano de obra',
+    'Material usado',
+    'Gastos',
+  ]);
+  await metrics.getByRole('link', { name: 'Gastos' }).click();
+  await expect(page).toHaveURL(/costes\/gastos\?from=/);
+  await page.goto('/proveedores');
+  await page
+    .getByRole('list', { name: 'Proveedores' })
+    .getByRole('link', { name: new RegExp(supplier) })
+    .click();
+  await expect(page.getByRole('region', { name: 'Compras y gastos en total' })).toContainText('96,00 €');
+  await expect(page.getByRole('region', { name: 'Últimas compras' })).toContainText('F-20');
+  await page.goto(`/costes/gastos?plotId=${plot.id}`);
 
   // El gasto se corrige y se elimina.
   await page.getByRole('button', { name: /e2e Desbroce/ }).click();
@@ -215,8 +248,10 @@ test('quien trabaja en el campo no ve los costes', async ({ page, browser }) => 
   const other = await context.newPage();
   await signIn(other, 'campo');
   await expect(other.getByRole('link', { name: 'Costes' })).toHaveCount(0);
-  await other.goto('/costes/compras');
-  await expect(other).not.toHaveURL(/costes/);
+  for (const path of ['costes/compras', 'proveedores']) {
+    await other.goto(`/${path}`);
+    await expect(other).not.toHaveURL(new RegExp(path));
+  }
   await other.goto('/labores/todas');
   await expect(other.locator('tbody tr').first()).toBeVisible();
   await expect(other.getByRole('columnheader', { name: 'Coste' })).toHaveCount(0);

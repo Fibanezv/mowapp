@@ -51,7 +51,9 @@ const SECTIONS: MenuSection[] = [
     icon: 'company',
     pages: [
       { path: '/costes', label: 'Costes', icon: 'payments', needs: 'costs.manage' },
+      { path: '/proveedores', label: 'Proveedores', icon: 'truck', needs: 'costs.manage' },
       { path: '/ventas', label: 'Ventas', icon: 'sales', needs: 'sales.view' },
+      { path: '/clientes', label: 'Clientes', icon: 'customers', needs: 'sales.view' },
       { path: '/equipo', label: 'Equipo', icon: 'team', needs: 'team.manage' },
     ],
   },

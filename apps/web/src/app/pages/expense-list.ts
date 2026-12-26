@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -39,6 +40,8 @@ import { CostsEditors } from './costs-editors';
         [failed]="list.status() === 'error'"
         [editable]="canEdit"
         [empty]="empty()"
+        [paged]="!brief()"
+        [compact]="brief()"
         (edit)="editors.expense($event)"
         (sortChange)="order($event)"
         (go)="page.set($event)"
@@ -52,11 +55,20 @@ export class ExpenseList {
   readonly filters = input.required<Record<string, string>>();
   /** Qué decir si no hay ninguno; vacío, que se quiten filtros. */
   readonly empty = input('');
+  /** Solo los últimos, en pocas columnas y sin páginas. */
+  readonly brief = input(false, { transform: booleanAttribute });
   protected readonly editors = inject(CostsEditors);
   protected readonly canEdit = (e: ExpenseView) => !e.locked;
   protected readonly sort = signal('-date');
   protected readonly page = linkedSignal({ source: this.filters, computation: () => 1 });
   protected readonly columns = computed(() => {
+    if (this.brief())
+      return [
+        { label: 'Gasto', text: (e) => e.concept ?? EXPENSE_CATEGORY_LABELS[e.category] },
+        { label: 'Fecha', whole: true, text: (e) => longDate(e.date) },
+        { label: 'Parcela', text: (e) => e.plotName ?? 'General' },
+        { label: 'Importe', numeric: true, text: (e) => money(e.amountCents) },
+      ] satisfies Column<ExpenseView>[];
     const list: Column<ExpenseView>[] = [
       { label: 'Gasto', text: (e) => e.concept ?? EXPENSE_CATEGORY_LABELS[e.category] },
       { label: 'Tipo', text: (e) => EXPENSE_CATEGORY_LABELS[e.category] },
@@ -69,7 +81,12 @@ export class ExpenseList {
   });
   protected readonly list = live<Page<ExpenseView>>(() => ({
     url: '/api/v1/expenses',
-    params: { ...this.filters(), sort: this.sort(), page: this.page() },
+    params: {
+      ...this.filters(),
+      sort: this.sort(),
+      page: this.page(),
+      ...(this.brief() && { pageSize: 5 }),
+    },
   }));
   /** Mantiene la página anterior a la vista mientras llega la siguiente. */
   protected readonly data = linkedSignal<Page<ExpenseView> | null, Page<ExpenseView> | null>({
@@ -77,7 +94,7 @@ export class ExpenseList {
     computation: (now, before) => now ?? before?.value ?? null,
   });
   /** Ni un gasto, sin contar filtros. */
-  protected readonly first = computed(() => this.data()?.total === 0 && !Object.keys(this.filters()).length);
+  readonly first = computed(() => this.data()?.total === 0 && !Object.keys(this.filters()).length);
 
   protected order(sort: string) {
     this.sort.set(sort);

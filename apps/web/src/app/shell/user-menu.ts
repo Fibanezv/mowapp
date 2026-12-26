@@ -10,6 +10,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { ROLE_LABELS } from '@mowapp/shared';
 import { Session } from '../core/session';
+import { initialsOf } from '../ui/initials';
 import { Icon } from '../ui/icon';
 
 /** Quién ha entrado y accesos a su cuenta. */
@@ -80,16 +81,10 @@ export class UserMenu {
   protected readonly open = signal(false);
   protected readonly user = computed(() => this.session.view()?.user);
   protected readonly role = computed(() => ROLE_LABELS[this.session.view()?.role ?? 'viewer']);
-  protected readonly initials = computed(() => {
-    const words = (this.user()?.name ?? '').split(/\s+/).filter(Boolean);
-    return words
-      .slice(0, 2)
-      .map((w) => w[0]!.toUpperCase())
-      .join('');
-  });
+  protected readonly initials = computed(() => initialsOf(this.user()?.name ?? ''));
   protected readonly links = [
     { path: '/cuenta', label: 'Mi cuenta', icon: 'person' },
-    { path: '/empresa', label: 'Datos de la empresa', icon: 'company' },
+    { path: '/empresa/datos', label: 'Datos de la empresa', icon: 'company' },
   ] as const;
 
   protected close(refocus = false) {
