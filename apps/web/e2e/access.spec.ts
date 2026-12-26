@@ -104,7 +104,7 @@ test('la unidad de superficie de la empresa cambia los planos', async ({ page })
     .getByRole('link', { name: /Parcelas/ })
     .first()
     .click();
-  await expect(page.getByRole('button', { name: /^Huerto de Casa.*m²/ }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Huerto de Casa.*m²/ }).first()).toBeVisible();
 });
 
 test('en el móvil los diálogos dejan margen y se puede volver', async ({ page }) => {

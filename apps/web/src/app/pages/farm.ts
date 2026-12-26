@@ -1,24 +1,8 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  inject,
-  input,
-  untracked,
-} from '@angular/core';
-import { type Params, Router, RouterLink } from '@angular/router';
-import {
-  type ActivityView,
-  type FarmView,
-  IRRIGATION_LABELS,
-  type Page,
-  type PlantingView,
-  type PlotView,
-} from '@mowapp/shared';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import type { FarmView, PlantingView, PlotView } from '@mowapp/shared';
 import { areaBy } from '../core/areas';
 import { Farm } from '../core/farm';
-import { longDate } from '../core/format';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { CropTexture } from '../ui/crop-texture';
@@ -26,49 +10,30 @@ import { Icon } from '../ui/icon';
 import { PlotPlan } from '../ui/plot-drawing';
 import { State } from '../ui/state';
 import { Tabs } from '../ui/tabs';
-import { Tile } from '../ui/tile';
 import { FarmPlan } from '../widgets/farm-plan';
 import { Metrics } from '../widgets/metrics';
-import { PlacePicker } from '../widgets/place';
-import { TaskRow } from '../widgets/task-row';
 import { WeatherSource, WeatherWidget } from '../widgets/weather';
-import { ActivityList } from './activity-list';
-import { amount, summary } from './activity-text';
 import { Editors } from './editors';
-import { FARM_PAGES, type FarmPageId } from './farm-tabs';
+import { PlaceLists } from './place-lists';
+import { FARM_PAGES, type PlacePageId } from './place-tabs';
 import { PlantingList } from './planting-list';
-import { Result } from './result';
-import { TaskList } from './task-list';
-
-/** Barra de una pestaña: qué se puede añadir y dónde está la lista de toda la empresa. */
-interface Bar {
-  note?: string;
-  add?: string;
-  run?: () => unknown;
-  more: string;
-  link: string;
-  query: Params;
-}
+import { Recent } from './recent';
 
 /** Ficha de una finca, con todo lo suyo en pestañas. Se consulta y se corrige sin salir de ella. */
 @Component({
   selector: 'mw-farm',
   imports: [
-    ActivityList,
     CropTexture,
     FarmPlan,
     Icon,
     Metrics,
-    PlacePicker,
+    PlaceLists,
     PlantingList,
     PlotPlan,
-    Result,
+    Recent,
     RouterLink,
     State,
     Tabs,
-    TaskList,
-    TaskRow,
-    Tile,
     WeatherSource,
     WeatherWidget,
   ],
@@ -101,7 +66,7 @@ interface Bar {
       @if (!ver()) {
         <div class="mb-6 grid gap-4 lg:grid-cols-[1.7fr_1fr]">
           <section class="panel grid min-h-72 lg:min-h-96" aria-label="Plano de la finca">
-            <mw-farm-plan links [margin]="4" [site]="s" (pick)="openPlot($event)" />
+            <mw-farm-plan [margin]="4" [site]="s" />
           </section>
           <section class="panel flex flex-col p-5" aria-label="Datos de la finca">
             <mw-weather class="bg-sunken" [site]="s" />
@@ -142,56 +107,9 @@ interface Bar {
             [to]="to() ?? ''"
           />
         }
-        <div class="grid items-start gap-4 lg:grid-cols-2">
-          <mw-tile title="Próximas tareas" [link]="base() + '/tareas'">
-            <ul class="-mx-2">
-              @for (t of pending(); track t.id) {
-                <li class="border-line border-t"><mw-task-row [task]="t" /></li>
-              } @empty {
-                <li class="text-ink-2 px-2">No hay tareas pendientes.</li>
-              }
-            </ul>
-          </mw-tile>
-          <mw-tile title="Últimas labores" [link]="base() + '/labores'">
-            <ol>
-              @for (a of latest(); track a.id) {
-                <li
-                  class="border-line grid min-h-13 grid-cols-[1fr_auto] items-center gap-x-4 border-t py-2 leading-snug"
-                >
-                  <span class="min-w-0"
-                    ><span class="block font-medium">{{ summary(a) }}</span
-                    ><span class="text-ink-2 text-sm">{{ a.plotName }}, {{ longDate(a.date) }}</span></span
-                  >
-                  <span class="text-sm tabular-nums">{{ amount(a) }}</span>
-                </li>
-              } @empty {
-                @if (activities.hasValue()) {
-                  <li class="text-ink-2">Sin labores anotadas.</li>
-                } @else if (activities.status() === 'error') {
-                  <li class="text-ink-2">No se han podido cargar.</li>
-                }
-              }
-            </ol>
-          </mw-tile>
-        </div>
+        <mw-recent [place]="{ farmId: s.id }" [base]="base()" />
       }
 
-      @if (bar(); as b) {
-        <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-          <mw-place bare fixed [farmId]="s.id" [plotId]="plot()" (changed)="choosePlot($event.plotId)" />
-          <a
-            class="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
-            [routerLink]="b.link"
-            [queryParams]="b.query"
-            >{{ b.more }}</a
-          >
-          @if (b.add) {
-            <button class="btn btn-primary ml-auto max-sm:w-full" (click)="b.run!()">
-              <mw-icon name="plus" />{{ b.add }}
-            </button>
-          }
-        </div>
-      }
       @switch (ver()) {
         @case ('parcelas') {
           <section aria-label="Parcelas de la finca">
@@ -219,22 +137,21 @@ interface Bar {
                   }
                   <div class="min-w-0 leading-snug">
                     <h2>
-                      <button
-                        class="-my-2 min-h-11 text-left font-semibold underline-offset-4 hover:underline"
-                        (click)="openPlot(p.id)"
+                      <a
+                        class="-my-2 inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline"
+                        [routerLink]="['/campo/parcelas', p.id]"
+                        >{{ p.name }}</a
                       >
-                        {{ p.name }}
-                      </button>
                     </h2>
                     <p>{{ [p.crop ?? 'Sin cultivo', p.variety].filter(yes).join(', ') }}</p>
-                    <p class="text-ink-2 text-sm">{{ plotDetail(p) }}</p>
+                    <p class="text-ink-2 text-sm">{{ farm.about(p) }}</p>
                   </div>
                   @if (canEdit()) {
                     <div class="flex gap-2 max-sm:col-span-2">
                       <a
                         class="btn btn-quiet"
                         [attr.aria-label]="'Editar ' + p.name"
-                        [routerLink]="['/campo/parcelas', p.id]"
+                        [routerLink]="['/campo/parcelas', p.id, 'editar']"
                         [queryParams]="{ finca: s.id }"
                         >Editar</a
                       >
@@ -307,25 +224,15 @@ interface Bar {
             </div>
           }
         }
-        @case ('tareas') {
-          <mw-task-list class="panel" [filters]="place()" />
+        @default {
+          <mw-place-lists
+            [farmId]="s.id"
+            [plotId]="plot()"
+            [ver]="ver()"
+            [from]="from() ?? ''"
+            [to]="to() ?? ''"
+          />
         }
-        @case ('labores') {
-          <mw-activity-list class="panel" [filters]="place()" />
-        }
-        @case ('cosechas') {
-          <mw-activity-list class="panel" harvests [filters]="place()" />
-        }
-        @case ('resultado') {
-          @if (seesResult()) {
-            <mw-result [farmId]="s.id" [plotId]="plot()" [from]="from() ?? ''" [to]="to() ?? ''" />
-          } @else {
-            <mw-state class="panel p-5" title="Tu puesto no permite ver las ventas ni los costes" />
-          }
-        }
-      }
-      @if (bar()?.note; as note) {
-        <p class="text-ink-2 mt-3 text-sm">{{ note }}</p>
       }
     } @else if (farm.board.status() === 'error') {
       <h1 class="title mb-4 text-2xl">Finca</h1>
@@ -337,7 +244,7 @@ interface Bar {
         action="Reintentar"
         (act)="farm.board.reload()"
       />
-    } @else if (!farm.data() || !old.hasValue()) {
+    } @else if (!farm.data() || farm.board.isLoading() || !old.hasValue()) {
       <h1 class="title mb-4 text-2xl">Finca</h1>
       <mw-state class="panel p-5" kind="loading" />
     } @else if (retired(); as v) {
@@ -357,7 +264,7 @@ interface Bar {
 export class FarmPage {
   readonly id = input.required<string>();
   /** Pestaña; sin ella, el resumen. */
-  readonly ver = input<FarmPageId>();
+  readonly ver = input<PlacePageId>();
   readonly plotId = input<string>();
   readonly from = input<string>();
   readonly to = input<string>();
@@ -366,12 +273,8 @@ export class FarmPage {
   private readonly records = inject(Records);
   private readonly router = inject(Router);
   private readonly session = inject(Session);
-  protected readonly amount = amount;
-  protected readonly summary = summary;
-  protected readonly longDate = longDate;
   protected readonly yes = Boolean;
   protected readonly canEdit = computed(() => this.session.can('field.edit'));
-  protected readonly seesResult = computed(() => this.farm.seesSales() || this.session.can('costs.manage'));
 
   protected readonly site = computed(() => this.farm.sites().find((s) => s.id === this.id()) ?? null);
   private readonly farms = live<FarmView[]>(() => '/api/v1/farms?archived=false');
@@ -389,7 +292,7 @@ export class FarmPage {
   protected readonly base = computed(() => `/campo/fincas/${this.id()}`);
   protected readonly tabs = computed(() => [
     { path: this.base(), label: 'Resumen' },
-    ...FARM_PAGES.filter((p) => p.id !== 'resultado' || this.seesResult()).map((p) => ({
+    ...FARM_PAGES.filter((p) => p.id !== 'resultado' || this.farm.seesResult()).map((p) => ({
       path: `${this.base()}/${p.id}`,
       label: p.label,
     })),
@@ -415,7 +318,7 @@ export class FarmPage {
       { label: 'Parcelas con riego', text: `${irrigated} de ${site.plots.length}`, warn: false },
       {
         label: 'Tareas pendientes',
-        text: late ? `${pending}, ${late} ${late === 1 ? 'atrasada' : 'atrasadas'}` : String(pending),
+        text: this.farm.tasksText(pending, late),
         warn: !!late,
       },
       ...[
@@ -424,66 +327,9 @@ export class FarmPage {
       ].filter((m) => m.count),
     ];
   });
-  protected readonly pending = computed(() => this.farm.pending(this.site()!).slice(0, 5));
-
-  /** Lo que piden las listas: la parcela elegida o la finca entera. */
+  /** Parcela elegida en las listas, si es de esta finca. */
   protected readonly plot = computed(() =>
     this.site()?.plots.some((p) => p.id === this.plotId()) ? this.plotId()! : '',
-  );
-  protected readonly place = computed((): Record<string, string> =>
-    this.plot() ? { plotId: this.plot() } : { farmId: this.id() },
-  );
-  /** Parcela con la que se abren los formularios, si no hay duda de cuál es. */
-  private readonly only = computed(() => {
-    const plots = this.site()?.plots ?? [];
-    return this.plot() || (plots.length === 1 ? plots[0]!.id : '');
-  });
-  protected readonly bar = computed((): Bar | null => {
-    const query = this.place();
-    const plotId = this.only();
-    const register = this.session.can('activities.register');
-    switch (this.ver()) {
-      case 'tareas':
-        return {
-          ...(this.session.can('tasks.manage') && {
-            add: 'Nueva tarea',
-            run: () => this.editors.task(undefined, { plotId }),
-          }),
-          note: 'Las tareas sin parcela son de toda la empresa y están en la agenda.',
-          more: 'Ver en la agenda',
-          link: '/agenda',
-          query: { vista: 'lista', ...query },
-        };
-      case 'labores':
-        return {
-          ...(register && {
-            add: 'Anotar labor',
-            run: () => this.editors.activity(undefined, { plotId }),
-          }),
-          more: 'Buscar por texto, tipo o fecha',
-          link: '/labores/todas',
-          query,
-        };
-      case 'cosechas':
-        return {
-          ...(register && {
-            add: 'Anotar cosecha',
-            run: () => this.editors.activity(undefined, { kind: 'cosecha', plotId }),
-          }),
-          more: 'Buscar por texto o fecha',
-          link: '/cosechas/todas',
-          query,
-        };
-      default:
-        return null;
-    }
-  });
-
-  protected readonly activities = live<Page<ActivityView>>(() =>
-    this.site() && !this.ver() ? `/api/v1/activities?pageSize=5&farmId=${this.id()}` : undefined,
-  );
-  protected readonly latest = computed(() =>
-    this.activities.hasValue() ? this.activities.value().items : [],
   );
   protected readonly plantings = live<PlantingView[]>(() =>
     this.ver() === 'cultivos' ? '/api/v1/plantings' : undefined,
@@ -497,39 +343,9 @@ export class FarmPage {
     ),
   );
 
-  private readonly siteId = computed(() => this.site()?.id);
-
-  constructor() {
-    // Campo recuerda la finca que se está viendo: las parcelas y los formularios parten de ella.
-    effect(() => {
-      const id = this.siteId();
-      if (id) untracked(() => this.farm.chooseFarm(id));
-    });
-  }
-
   protected plantingsOf(plotId: string) {
     return this.plantings.hasValue() ? this.plantings.value().filter((p) => p.plotId === plotId) : null;
   }
-  protected plotDetail(p: PlotView) {
-    return [
-      p.areaHa ? this.farm.area(p.areaHa) : 'Sin superficie',
-      p.irrigation && IRRIGATION_LABELS[p.irrigation].toLowerCase(),
-      p.soil && `suelo ${p.soil.toLowerCase()}`,
-      p.reference,
-      !p.ring.length && 'sin dibujar en el mapa',
-    ]
-      .filter(Boolean)
-      .join(', ');
-  }
-  protected choosePlot(plotId: string) {
-    void this.router.navigate([], { queryParams: { plotId: plotId || null }, queryParamsHandling: 'merge' });
-  }
-  protected openPlot(plotId: string) {
-    this.farm.chooseFarm(this.id());
-    this.farm.plotId.set(plotId);
-    void this.router.navigate(['/campo/parcelas']);
-  }
-
   protected async edit(v: FarmView) {
     if (!(await this.editors.farmForm(v))) return;
     // Guardar y eliminar cierran igual el formulario: si ya no existe, se vuelve a la lista.

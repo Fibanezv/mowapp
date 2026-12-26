@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { type Params, Router, RouterLink } from '@angular/router';
+import { type Params, RouterLink } from '@angular/router';
 import type { Figures } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { eur, num } from '../core/format';
@@ -67,13 +67,7 @@ interface Total {
         class="bg-surface border-line border m-3 mb-0 @2xl:absolute @2xl:m-0 @2xl:top-3 @2xl:right-3 @2xl:z-1 @2xl:w-52"
         [site]="site()"
       />
-      <mw-farm-plan
-        class="min-h-54 @2xl:mr-55 @2xl:min-h-68 @5xl:ml-55"
-        links
-        [margin]="4"
-        [site]="site()"
-        (pick)="open($event)"
-      />
+      <mw-farm-plan class="min-h-54 @2xl:mr-55 @2xl:min-h-68 @5xl:ml-55" [margin]="4" [site]="site()" />
     </div>
   `,
 })
@@ -82,7 +76,6 @@ export class FarmCard {
   /** `null` mientras se cargan. */
   readonly figures = input.required<Figures | null>();
   protected readonly farm = inject(Farm);
-  private readonly router = inject(Router);
   protected readonly name = computed(() => this.farm.nameOf(this.site()));
   protected readonly totals = computed<Total[]>(() => {
     const all = this.figures();
@@ -122,11 +115,4 @@ export class FarmCard {
         : []),
     ];
   });
-
-  /** Entra en una de sus parcelas. */
-  protected open(plotId: string) {
-    this.farm.chooseFarm(this.site().id);
-    this.farm.plotId.set(plotId);
-    void this.router.navigate(['/campo/parcelas']);
-  }
 }

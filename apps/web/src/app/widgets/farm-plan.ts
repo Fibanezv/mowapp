@@ -6,18 +6,17 @@ import {
   DestroyRef,
   ElementRef,
   inject,
-  booleanAttribute,
   input,
-  output,
   signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { Farm } from '../core/farm';
 import type { PlotShape } from '../core/series';
 import type { Site } from '../core/sites';
 import { PlotDrawing } from '../ui/plot-drawing';
 import { State } from '../ui/state';
 
-/** Plano de la finca. Con `links`, cada parcela lleva a su ficha; sin él, se queda elegida. */
+/** Plano de la finca. Cada parcela lleva a su ficha. */
 @Component({
   selector: 'mw-farm-plan',
   imports: [PlotDrawing, State],
@@ -42,16 +41,9 @@ import { State } from '../ui/state';
     .plot:hover .rim {
       stroke: var(--ink-2);
     }
-    .plot.on .rim {
-      stroke: var(--primary);
-      stroke-width: 3.5px;
-    }
     .plot:focus-visible .rim {
       stroke: var(--focus);
       stroke-width: 3.5px;
-    }
-    .dim {
-      opacity: 0.5;
     }
     text {
       fill: var(--ink);
@@ -78,15 +70,12 @@ import { State } from '../ui/state';
       @for (s of scene().shapes; track s.plot.id) {
         <g
           class="plot"
-          [attr.role]="links() ? 'link' : 'button'"
+          role="link"
           tabindex="0"
-          [class.on]="chosen() === s.plot.id"
-          [class.dim]="chosen() && chosen() !== s.plot.id"
-          [attr.aria-pressed]="links() ? null : chosen() === s.plot.id"
           [attr.aria-label]="label(s)"
-          (click)="pick.emit(s.plot.id)"
-          (keydown.enter)="pick.emit(s.plot.id)"
-          (keydown.space)="pick.emit(s.plot.id); $event.preventDefault()"
+          (click)="open(s.plot.id)"
+          (keydown.enter)="open(s.plot.id)"
+          (keydown.space)="open(s.plot.id); $event.preventDefault()"
         >
           <g [mwPlot]="s" [scale]="detail()" />
           <polygon class="rim" [attr.points]="s.points" />
@@ -116,12 +105,10 @@ import { State } from '../ui/state';
 export class FarmPlan {
   protected readonly farm = inject(Farm);
   readonly site = input<Site>();
-  readonly links = input(false, { transform: booleanAttribute });
   /** Aire alrededor de las parcelas, sobre un plano de 100 de ancho. */
   readonly margin = input(2);
-  readonly pick = output<string>();
-  protected readonly chosen = computed(() => (this.links() ? null : this.farm.plotId()));
   protected readonly scene = computed(() => this.site()?.scene ?? { shapes: [], height: 60 });
+  private readonly router = inject(Router);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly size = signal({ w: 800, h: 460 });
   protected readonly viewBox = computed(() => {
@@ -149,6 +136,9 @@ export class FarmPlan {
     });
   }
 
+  protected open(plotId: string) {
+    void this.router.navigate(['/campo/parcelas', plotId]);
+  }
   /** El cultivo solo se escribe si cabe dentro de la parcela. */
   protected fits(s: PlotShape) {
     return s.width / this.px() > this.detailText(s).length * 6.4;

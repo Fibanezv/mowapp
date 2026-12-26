@@ -67,7 +67,8 @@ test('de la parcela al cobro', async ({ page }) => {
   await page.getByRole('button', { name: 'Guardar parcela' }).click();
   const sheet = page.getByRole('region', { name: `Ficha de ${plot}` });
   await expect(sheet).toBeVisible();
-  await page.getByRole('link', { name: 'Cultivos' }).click();
+  const file = page.url();
+  await page.getByRole('navigation').getByRole('link', { name: 'Cultivos' }).first().click();
   await page.getByRole('button', { name: 'Nuevo cultivo' }).click();
   await dialog.getByLabel('Nombre').fill(crop);
   await save();
@@ -77,7 +78,7 @@ test('de la parcela al cobro', async ({ page }) => {
   await dialog.getByLabel('Empieza').fill(`${year - 1}-10-01`);
   await dialog.getByLabel('Termina').fill(`${year}-12-31`);
   await save();
-  await page.getByRole('link', { name: 'Parcelas' }).click();
+  await page.goto(`${file}/cultivos`);
   await sheet.getByRole('button', { name: 'Añadir cultivo' }).click();
   await dialog.getByLabel('Cultivo', { exact: true }).selectOption({ label: crop });
   await dialog.getByLabel('Campaña').selectOption({ label: campaign });
@@ -85,11 +86,12 @@ test('de la parcela al cobro', async ({ page }) => {
   await expect(sheet.getByRole('listitem').filter({ hasText: campaign })).toContainText(crop);
 
   // Labor.
+  await sheet.getByRole('link', { name: 'Labores' }).click();
   await sheet.getByRole('button', { name: 'Anotar labor' }).click();
   await dialog.getByLabel('Horas').fill('3');
   await dialog.getByLabel('Notas').fill('Entutorado');
   await save();
-  await expect(sheet.getByRole('listitem').filter({ hasText: 'Entutorado' })).toContainText('3 h');
+  await expect(sheet.getByRole('row').filter({ hasText: 'Entutorado' })).toContainText('3 h');
 
   // Artículo y cosecha, que entra en el almacén con su lote.
   await page.goto('/almacen');

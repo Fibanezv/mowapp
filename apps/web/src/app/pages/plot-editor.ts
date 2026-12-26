@@ -49,7 +49,9 @@ const EMPTY = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a [routerLink]="back()" class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium"
-      ><mw-icon name="left" [size]="18" />{{ finca() ? 'Volver a la finca' : 'Parcelas' }}</a
+      ><mw-icon name="left" [size]="18" />{{
+        finca() ? 'Volver a la finca' : id() ? 'Volver a la parcela' : 'Parcelas'
+      }}</a
     >
     <h1 class="title mb-5 text-2xl">{{ id() ? 'Editar parcela' : 'Nueva parcela' }}</h1>
     @if (farm.board.status() === 'error') {
@@ -149,9 +151,10 @@ export class PlotEditorPage {
   readonly id = input<string>();
   /** Finca desde cuya ficha se ha abierto. */
   readonly finca = input<string>();
-  protected readonly back = computed(() =>
-    this.finca() ? ['/campo/fincas', this.finca(), 'parcelas'] : ['/campo/parcelas'],
-  );
+  protected readonly back = computed(() => {
+    if (this.finca()) return ['/campo/fincas', this.finca(), 'parcelas'];
+    return this.id() ? ['/campo/parcelas', this.id()] : ['/campo/parcelas'];
+  });
   protected readonly farm = inject(Farm);
   private readonly records = inject(Records);
   private readonly router = inject(Router);
@@ -200,7 +203,7 @@ export class PlotEditorPage {
         if (plot) {
           this.values.set(this.toValues(plot));
           this.ring.set(plot.ring.slice(0, -1));
-        } else this.values.update((v) => ({ ...v, farmId: this.farm.farmId().replace('none', '') }));
+        } else this.values.update((v) => ({ ...v, farmId: (this.finca() ?? '').replace('none', '') }));
         this.initial = this.snapshot();
         this.started.set(true);
       });
@@ -245,8 +248,7 @@ export class PlotEditorPage {
           : await this.records.send<PlotView>('POST', '/plots', data);
         this.initial = this.snapshot();
         this.toasts.show(id ? 'Cambios guardados' : `Parcela añadida: ${saved.name}`);
-        this.farm.plotId.set(saved.id);
-        await this.router.navigate(this.back());
+        await this.router.navigate(this.finca() ? this.back() : ['/campo/parcelas', saved.id]);
       },
     );
   }

@@ -152,7 +152,9 @@ export class Metrics {
   readonly plotId = input('');
   /** Deja elegir también la parcela. */
   readonly plots = input(true);
-  /** La finca no se puede cambiar: es la de la página. */
+  /** Reparte cada tarjeta por parcelas aunque haya varias fincas. */
+  readonly byPlot = input(false, { transform: booleanAttribute });
+  /** La finca o la parcela no se puede cambiar: es la de la página. */
   readonly fixed = input(false, { transform: booleanAttribute });
   private readonly farm = inject(Farm);
   private readonly router = inject(Router);
@@ -163,7 +165,7 @@ export class Metrics {
   /** Lo elegido, si existe. */
   private readonly place = computed((): Place => {
     const [farmId, plotId] = [this.farmId(), this.plotId()];
-    if (this.plots() && this.farm.plots().some((p) => p.id === plotId)) return { plotId };
+    if ((this.plots() || this.fixed()) && this.farm.plots().some((p) => p.id === plotId)) return { plotId };
     return this.farm.sites().some((s) => s.id === farmId) ? { farmId } : {};
   });
   protected readonly info = computed(() => {
@@ -181,7 +183,8 @@ export class Metrics {
     const { farmId, plotId } = this.place();
     if (plotId) return [];
     const sites = this.farm.sites();
-    if (!farmId && this.farm.many()) return sites.map((s) => ({ name: s.name, place: { farmId: s.id } }));
+    if (!farmId && this.farm.many() && !this.byPlot())
+      return sites.map((s) => ({ name: s.name, place: { farmId: s.id } }));
     return sites
       .filter((s) => !farmId || s.id === farmId)
       .flatMap((s) => s.plots.map((p) => ({ name: p.name, place: { plotId: p.id } })));
@@ -280,12 +283,14 @@ export class Metrics {
             ...(shown.costs ? [`Costes ${eur(out)}`] : []),
           ].join('\n'),
         parts: this.share(balance, balance({}), eur),
-        // Una finca tiene su cuenta en su ficha; la de la empresa está en Costes.
-        link: place.farmId
-          ? `/campo/fincas/${place.farmId}/resultado`
-          : this.session.can('costs.manage')
-            ? '/costes'
-            : '/ventas',
+        // Una finca o una parcela tiene su cuenta en su ficha; la de la empresa está en Costes.
+        link: place.plotId
+          ? `/campo/parcelas/${place.plotId}/resultado`
+          : place.farmId
+            ? `/campo/fincas/${place.farmId}/resultado`
+            : this.session.can('costs.manage')
+              ? '/costes'
+              : '/ventas',
         query: range,
       },
     ];

@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import type { Dashboard, TaskView } from '@mowapp/shared';
+import { type Dashboard, IRRIGATION_LABELS, type PlotView, type TaskView } from '@mowapp/shared';
 import { dayDiff, num } from './format';
 import { type Place, within } from './place';
 import { groupByFarm, type Site } from './sites';
@@ -7,9 +7,7 @@ import { live, Records } from './records';
 import { Session } from './session';
 import { Toasts } from '../ui/toasts';
 
-const FARM_KEY = 'mowapp.finca';
-
-/** Fincas, parcelas y tareas, y lo que se ha elegido ver en Campo. */
+/** Fincas, parcelas y tareas pendientes, para toda la aplicación. */
 @Injectable({ providedIn: 'root' })
 export class Farm {
   private readonly records = inject(Records);
@@ -18,6 +16,7 @@ export class Farm {
 
   readonly board = live<Dashboard>(() => (this.session.ready() ? '/api/v1/dashboard' : undefined));
   readonly data = computed(() => (this.board.hasValue() ? this.board.value() : null));
+  /** Parcela cuya ficha está abierta: los formularios parten de ella. */
   readonly plotId = signal<string | null>(null);
 
   readonly plots = computed(() => this.data()?.plots ?? []);
@@ -25,36 +24,15 @@ export class Farm {
   readonly sites = computed(() => groupByFarm(this.data()?.farms ?? [], this.plots()));
   /** Con una sola finca no hay nada que elegir. */
   readonly many = computed(() => this.sites().length > 1);
-  readonly plot = computed(() => this.plots().find((p) => p.id === this.plotId()) ?? null);
-  /** Finca de la parcela elegida. */
-  readonly plotSite = computed(() => {
-    const plot = this.plot();
-    return (plot && this.sites().find((s) => s.plots.includes(plot))) ?? null;
-  });
-  private readonly chosen = signal(localStorage.getItem(FARM_KEY) ?? '');
-  /** Finca que se está viendo en Campo; vacía, todas. Se recuerda en este navegador. */
-  readonly farmId = computed(() => {
-    const id = this.chosen();
-    if (!this.many() || !this.sites().some((s) => s.id === id)) return '';
-    return this.plotSite()?.id ?? id;
-  });
-  readonly site = computed(() => this.sites().find((s) => s.id === this.farmId()) ?? null);
-  readonly visible = computed(() => (this.farmId() ? [this.site()!] : this.sites()));
-  /** Lo que se está viendo, para pedirlo o enlazarlo. */
-  readonly place = computed((): Place => {
-    const [plotId, farmId] = [this.plotId(), this.farmId()];
-    if (plotId) return { plotId };
-    return farmId ? { farmId } : {};
-  });
   readonly shapes = computed(
     () =>
       new Map(this.sites().flatMap((s) => s.scene.shapes.map((shape) => [shape.plot.id, shape] as const))),
   );
 
-  readonly tasks = computed(() => within(this.data()?.tasks ?? [], this.place()));
-
   readonly canComplete = computed(() => this.session.can('tasks.complete'));
   readonly seesSales = computed(() => this.session.can('sales.view'));
+  /** Las ventas, los costes o las dos cosas. */
+  readonly seesResult = computed(() => this.seesSales() || this.session.can('costs.manage'));
 
   /** Superficie en la unidad elegida por la empresa. */
   area(ha: number | null, decimals = 1) {
@@ -84,23 +62,33 @@ export class Farm {
     const count = plots.length === 1 ? '1 parcela' : `${plots.length || 'Sin'} parcelas`;
     return area ? `${count}, ${this.area(area)}` : count;
   }
-  /** Tareas sin hacer de sus parcelas. */
-  pending(site: Site) {
-    return within(this.data()?.tasks ?? [], { farmId: site.id }).filter((t) => t.status !== 'done');
+  /** Superficie, riego y suelo de una parcela, en una línea. */
+  about(plot: PlotView) {
+    return [
+      plot.areaHa ? this.area(plot.areaHa) : 'Sin superficie',
+      plot.irrigation && IRRIGATION_LABELS[plot.irrigation].toLowerCase(),
+      plot.soil && `suelo ${plot.soil.toLowerCase()}`,
+      !plot.ring.length && 'sin dibujar en el mapa',
+    ]
+      .filter(Boolean)
+      .join(', ');
+  }
+  /** Tareas sin hacer de sus parcelas o de una de ellas. */
+  pending(site: Site, plotId?: string) {
+    return within(this.data()?.tasks ?? [], plotId ? { plotId } : { farmId: site.id }).filter(
+      (t) => t.status !== 'done',
+    );
   }
   /** Cuántas de ellas están atrasadas. */
-  late(site: Site) {
-    return this.pending(site).filter((t) => t.dueAt && dayDiff(t.dueAt) < 0).length;
+  late(site: Site, plotId?: string) {
+    return this.pending(site, plotId).filter((t) => t.dueAt && dayDiff(t.dueAt) < 0).length;
   }
 
-  /** Pasa a ver una finca entera; vacía, todas. */
-  chooseFarm(id: string) {
-    this.chosen.set(id);
-    localStorage.setItem(FARM_KEY, id);
-    this.plotId.set(null);
-  }
-  toggle(id: string) {
-    this.plotId.update((current) => (current === id ? null : id));
+  /** «3 (1 atrasada)» o, si lo están todas, «3 atrasadas». */
+  tasksText(pending: number, late: number) {
+    const text = `${late} ${late === 1 ? 'atrasada' : 'atrasadas'}`;
+    if (!late) return String(pending);
+    return late === pending ? text : `${pending} (${text})`;
   }
 
   /** Cambia al momento y deshace si el servidor no lo acepta. */

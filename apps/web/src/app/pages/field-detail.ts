@@ -14,7 +14,6 @@ import { eur, longDate, num, todayIso } from '../core/format';
 import { cents, within } from '../core/place';
 import { live } from '../core/records';
 import { lastYear } from '../core/series';
-import type { Site } from '../core/sites';
 import { type Column, DataTable } from '../ui/data-table';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
@@ -87,7 +86,7 @@ const NONE = '–';
                   [paged]="false"
                   [editable]="always"
                   openLabel="Ver la ficha"
-                  (edit)="open(g.site, $event)"
+                  (edit)="open($event)"
                 />
               } @else {
                 <p class="text-ink-2 p-4">Sin parcelas</p>
@@ -288,10 +287,8 @@ export class FieldDetailPage {
   ];
 
   /** Abre la ficha de la parcela. */
-  protected open(site: Site, { plot }: PlotRow) {
-    this.farm.chooseFarm(site.id);
-    this.farm.plotId.set(plot.id);
-    void this.router.navigate(['/campo/parcelas']);
+  protected open({ plot }: PlotRow) {
+    void this.router.navigate(['/campo/parcelas', plot.id]);
   }
   private inStatus({ plantings }: CampaignRow, status: PlantingView['status']) {
     return num(plantings.filter((p) => p.status === status).length);

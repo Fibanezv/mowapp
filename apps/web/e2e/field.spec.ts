@@ -62,8 +62,8 @@ test('desde el móvil se termina una tarea y su labor sale en la parcela', async
     .first()
     .click();
   await phone
-    .getByRole('list', { name: 'Lista de parcelas' })
-    .getByRole('button', { name: /Los Almendros/ })
+    .getByRole('link', { name: /^Los Almendros/ })
+    .first()
     .click();
   const sheet = phone.getByRole('region', { name: 'Ficha de Los Almendros' });
   await expect(sheet.getByRole('listitem').filter({ hasText: title })).toContainText('120 kg');
@@ -115,7 +115,7 @@ test('una parcela se dibuja, se corrige y se elimina', async ({ page }) => {
 
   const sheet = page.getByRole('region', { name: `Ficha de ${name}` });
   await expect(sheet).toContainText(before!.trim());
-  await sheet.getByRole('link', { name: 'Editar' }).click();
+  await sheet.getByRole('link', { name: 'Editar parcela' }).click();
   await page.getByRole('button', { name: 'Punto 1 de 4' }).focus();
   await page.keyboard.press('Delete');
   await expect(map.getByRole('button', { name: /^Punto \d/ })).toHaveCount(3);
@@ -125,15 +125,18 @@ test('una parcela se dibuja, se corrige y se elimina', async ({ page }) => {
 
   await sheet.getByRole('button', { name: 'Archivar' }).click();
   await expect(sheet).toHaveCount(0);
-  await page.getByRole('button', { name: /^Archivadas/ }).click();
+  const list = page.getByRole('list', { name: 'Lista de parcelas' });
+  await page.goto('/campo/parcelas/detalle');
+  await page.getByRole('button', { name: 'Ver archivadas' }).click();
   await page.getByRole('button', { name: `Recuperar ${name}` }).click();
-  await page
-    .getByRole('list', { name: 'Lista de parcelas' })
-    .getByRole('button', { name: new RegExp(name) })
-    .click();
+  await page.getByRole('button', { name: 'Volver a las parcelas' }).click();
+  await list.getByRole('link', { name, exact: true }).click();
   await sheet.getByRole('button', { name: 'Eliminar parcela' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar' }).click();
-  await expect(page.getByRole('list', { name: 'Lista de parcelas' })).not.toContainText(name);
+  await expect(sheet).toHaveCount(0);
+  await page.goto('/campo/parcelas/detalle');
+  await expect(list).toContainText('El Llano');
+  await expect(list).not.toContainText(name);
 });
 
 test('cultivo, campaña y siembra de principio a fin', async ({ page }) => {
@@ -154,12 +157,16 @@ test('cultivo, campaña y siembra de principio a fin', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialog).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Parcelas' }).click();
-  await page
-    .getByRole('list', { name: 'Lista de parcelas' })
-    .getByRole('button', { name: /La Hoya/ })
-    .click();
   const sheet = page.getByRole('region', { name: 'Ficha de La Hoya' });
+  const openCrops = async () => {
+    await page.getByRole('link', { name: 'Parcelas' }).click();
+    await page
+      .getByRole('link', { name: /^La Hoya/ })
+      .first()
+      .click();
+    await sheet.getByRole('link', { name: 'Cultivos' }).click();
+  };
+  await openCrops();
   await sheet.getByRole('button', { name: 'Añadir cultivo' }).click();
   await dialog.getByLabel('Cultivo', { exact: true }).selectOption({ label: crop });
   await dialog.getByLabel('Variedad').fill('Lechoso');
@@ -173,7 +180,7 @@ test('cultivo, campaña y siembra de principio a fin', async ({ page }) => {
   await page.getByRole('button', { name: `Cerrar ${campaign}` }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cerrar campaña' }).click();
   await expect(page.getByRole('button', { name: `Reabrir ${campaign}` })).toBeVisible();
-  await page.getByRole('link', { name: 'Parcelas' }).click();
+  await openCrops();
   await expect(sheet.getByRole('listitem').filter({ hasText: crop })).toBeVisible();
   await expect(sheet.getByRole('button', { name: `Editar ${crop}` })).toHaveCount(0);
   await page.getByRole('link', { name: 'Campañas' }).click();
@@ -185,7 +192,7 @@ test('cultivo, campaña y siembra de principio a fin', async ({ page }) => {
     await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar' }).click();
     await expect(dialog).toHaveCount(0);
   };
-  await page.getByRole('link', { name: 'Parcelas' }).click();
+  await openCrops();
   await sheet.getByRole('button', { name: `Editar ${crop}` }).click();
   await remove();
   await page.getByRole('link', { name: 'Campañas' }).click();
@@ -247,13 +254,16 @@ test('quien solo consulta no puede cambiar nada del campo', async ({ browser }) 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
   await signIn(page, 'consulta');
-  await page.goto('/campo/parcelas');
-  await page.getByRole('list', { name: 'Lista de parcelas' }).getByRole('button').first().click();
+  await page.goto('/campo/parcelas/detalle');
+  await page.getByRole('list', { name: 'Lista de parcelas' }).getByRole('link').first().click();
   await expect(page.getByRole('heading', { name: 'Últimas labores' })).toBeVisible();
   await expect(
     page.getByRole('main').getByRole('button', { name: /Añadir|Anotar|Archivar|Editar/ }),
   ).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Nueva parcela' })).toHaveCount(0);
+  const url = page.url();
+  await page.goto(`${url}/editar`);
+  await expect(page).toHaveURL(/:4200\/$/);
   await page.goto('/campo/parcelas/nueva');
   await expect(page).toHaveURL(/:4200\/$/);
   await page.goto('/agenda');

@@ -144,9 +144,8 @@ import { Editors } from './editors';
               @if (r.site.plots.length) {
                 <a
                   class="mt-3 -mb-2 inline-flex min-h-11 items-center gap-1 font-medium underline-offset-4 hover:underline"
-                  routerLink="/campo/parcelas"
-                  (click)="farm.chooseFarm(r.site.id)"
-                  >Ver sus parcelas en el plano<mw-icon name="right" [size]="16"
+                  [routerLink]="['/campo/fincas', r.site.id, 'parcelas']"
+                  >Ver sus parcelas<mw-icon name="right" [size]="16"
                 /></a>
               }
             </div>

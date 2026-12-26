@@ -101,6 +101,7 @@ export class Palette {
       [
         ['Detalle de Campo', '/campo/detalle'],
         ['Detalle de Fincas', '/campo/fincas/detalle'],
+        ['Detalle de Parcelas', '/campo/parcelas/detalle'],
         ['Todas las labores', '/labores/todas'],
         ['Todas las cosechas', '/cosechas/todas'],
         ['Movimientos', '/almacen/movimientos'],
@@ -163,10 +164,7 @@ export class Palette {
       label: p.name,
       hint: [p.crop ?? 'Sin cultivo', this.farm.many() && this.farmName(p)].filter(Boolean).join(', '),
       icon: 'plots' as const,
-      run: () => {
-        this.farm.plotId.set(p.id);
-        return this.router.navigate(['/campo/parcelas']);
-      },
+      run: () => this.router.navigate(['/campo/parcelas', p.id]),
     })),
     {
       label: this.theme.theme() === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro',

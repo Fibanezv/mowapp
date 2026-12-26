@@ -42,7 +42,7 @@ test('el panel resume cada finca y desde él se entra en la finca y en la parcel
   await page.getByRole('link', { name: /^Carrascal Alto/ }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'Ficha de Carrascal Alto' })).toBeVisible();
-  await expect(page.getByRole('combobox', { name: 'Finca' })).toHaveValue(/.+/);
+  await expect(page).toHaveURL(/campo\/parcelas\/[\w-]+$/);
 });
 
 test('el calendario del panel enseña las tareas de cada día y añade otras', async ({ page }) => {
@@ -185,8 +185,8 @@ test('Fincas compara las fincas y detalla cada una', async ({ page }) => {
   await page.getByRole('button', { name: 'Ver archivadas' }).click();
   await expect(page.getByRole('region', { name: 'Fincas archivadas' })).toBeVisible();
   await page.getByRole('button', { name: 'Volver a las fincas' }).click();
-  await farm.getByRole('link', { name: 'Ver sus parcelas en el plano' }).click();
-  await expect(page).toHaveURL(/campo\/parcelas$/);
+  await farm.getByRole('link', { name: 'Ver sus parcelas' }).click();
+  await expect(page).toHaveURL(/campo\/fincas\/[\w-]+\/parcelas$/);
 });
 
 test('la ficha de una finca reúne lo suyo y deja editarlo', async ({ page }) => {
@@ -351,20 +351,70 @@ test('la cabecera cambia el modo y da acceso a la cuenta', async ({ page }) => {
   await expect(page.getByRole('combobox', { name: 'Buscar' })).toBeFocused();
 });
 
-test('cada parcela se dibuja con sus plantas', async ({ page }) => {
+test('Parcelas tiene su resumen, su detalle y una ficha por parcela', async ({ page }) => {
   await page.goto('/campo/parcelas');
-  await page
-    .getByRole('button', { name: /^Huerto de Casa/ })
-    .first()
-    .click();
-  const sheet = page.getByRole('region', { name: 'Ficha de Huerto de Casa' });
-  await expect(sheet.getByText('Hortícolas')).toBeVisible();
+  const main = page.getByRole('main');
+  const tabs = main.getByRole('navigation', { name: 'Parcelas', exact: true }).getByRole('link');
+  await expect(tabs).toHaveText(['Resumen', 'Detalle']);
+  // Con dos fincas, las tarjetas se reparten por parcelas.
+  const metrics = main.getByRole('region', { name: 'Actividad y resultados' });
+  await expect(metrics.locator('dl').nth(1)).not.toContainText('Las Vegas');
+  await expect(main.locator('mw-tile').filter({ hasText: 'Superficie por parcela' })).toContainText(
+    'El Llano',
+  );
+
+  await tabs.filter({ hasText: 'Detalle' }).click();
+  const list = main.getByRole('list', { name: 'Lista de parcelas' });
+  await expect(list).toContainText('Carrascal Alto');
+  await main.getByLabel('Finca').selectOption({ label: 'Las Vegas' });
+  await expect(list).not.toContainText('Carrascal Alto');
+  await expect(list.locator('> li').filter({ hasText: 'El Llano' })).toContainText(/Cosecha\s*[\d.]+ kg/);
+  await list.getByRole('link', { name: 'Huerto de Casa', exact: true }).click();
+
+  await expect(page).toHaveURL(/campo\/parcelas\/[\w-]+$/);
+  const id = page.url().split('/').pop()!;
+  const sheet = main.getByRole('region', { name: 'Ficha de Huerto de Casa' });
   expect(await sheet.locator('mw-plot-plan path').count()).toBeGreaterThan(8);
-  await page
-    .getByRole('button', { name: /^Viña Vieja/ })
-    .first()
-    .click();
-  await expect(page.getByText('No hay riegos registrados.')).toBeVisible();
+  const data = sheet.getByRole('region', { name: 'Datos de la parcela' });
+  await expect(data).toContainText('Hortícolas');
+  await expect(data).toContainText('Goteo');
+  await expect(metrics.getByRole('heading', { level: 3 })).toHaveText([
+    'Cosecha',
+    'Trabajo',
+    'Riego',
+    'Resultado',
+  ]);
+  await expect(metrics).toContainText('Huerto de Casa, del');
+  await metrics.getByRole('link', { name: 'Resultado' }).click();
+  await expect(page).toHaveURL(new RegExp(`${id}/resultado`));
+  await expect(sheet.getByRole('region', { name: 'Resultado', exact: true })).toContainText('Mano de obra');
+  await expect(sheet.getByRole('combobox', { name: 'Parcela' })).toHaveCount(0);
+
+  const pages = sheet.getByRole('navigation', { name: 'Ficha de la parcela' }).getByRole('link');
+  await expect(pages).toHaveText(['Resumen', 'Cultivos', 'Tareas', 'Labores', 'Cosechas', 'Resultado']);
+  await pages.filter({ hasText: 'Labores' }).click();
+  await expect(sheet.locator('tbody tr').first()).toContainText('Huerto de Casa');
+  await expect(sheet.locator('tbody tr').filter({ hasNotText: 'Huerto de Casa' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Anotar labor' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Parcela').locator('option:checked')).toHaveText('Huerto de Casa');
+  await page.keyboard.press('Escape');
+  await sheet.getByRole('link', { name: 'Editar parcela' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar parcela');
+  await page.getByRole('link', { name: 'Volver a la parcela' }).click();
+  await sheet.getByRole('link', { name: 'Las Vegas' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Las Vegas');
+
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const tab of ['', '/cultivos', '/tareas', '/labores', '/cosechas', '/resultado']) {
+    await page.goto(`/campo/parcelas/${id}${tab}`);
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('Huerto de Casa');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(
+      0,
+    );
+  }
+  await page.goto('/campo/parcelas/no-existe');
+  await expect(main).toContainText('Esta parcela no existe');
 });
 
 test('la agenda lleva al lado lo de hoy y la dirección antigua entra en ella', async ({ page }) => {
@@ -449,6 +499,7 @@ for (const path of [
   '/campo',
   '/campo/detalle',
   '/campo/parcelas',
+  '/campo/parcelas/detalle',
   '/campo/parcelas/nueva',
   '/campo/cultivos',
   '/campo/campanas',

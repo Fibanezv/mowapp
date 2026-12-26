@@ -55,6 +55,10 @@ export const FARM_TABS = [
   { path: '/campo/fincas', label: 'Resumen' },
   { path: '/campo/fincas/detalle', label: 'Detalle' },
 ];
+export const PLOT_TABS = [
+  { path: '/campo/parcelas', label: 'Resumen' },
+  { path: '/campo/parcelas/detalle', label: 'Detalle' },
+];
 export const WORK_TABS = [
   { path: '/labores', label: 'Resumen' },
   { path: '/labores/todas', label: 'Todas' },

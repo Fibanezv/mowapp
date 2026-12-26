@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import type { CanDeactivateFn, Routes } from '@angular/router';
-import { farmFile } from './pages/farm-tabs';
+import { farmFile, plotFile } from './pages/place-tabs';
 import { allowed, passwordPending, signedIn, signedOut } from './core/session';
 import { Confirm } from './ui/confirm';
 
@@ -60,7 +60,12 @@ export const routes: Routes = [
         path: 'campo/parcelas',
         pathMatch: 'full',
         title: 'Parcelas · Mowapp',
-        loadComponent: () => import('./pages/plots').then((m) => m.PlotsPage),
+        loadComponent: () => import('./pages/plots-summary').then((m) => m.PlotsSummaryPage),
+      },
+      {
+        path: 'campo/parcelas/detalle',
+        title: 'Detalle de Parcelas · Mowapp',
+        loadComponent: () => import('./pages/plots-detail').then((m) => m.PlotsDetailPage),
       },
       {
         path: 'campo/parcelas/nueva',
@@ -70,11 +75,16 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/plot-editor').then((m) => m.PlotEditorPage),
       },
       {
-        path: 'campo/parcelas/:id',
+        path: 'campo/parcelas/:id/editar',
         title: 'Editar parcela · Mowapp',
         canActivate: [allowed('field.edit')],
         canDeactivate: [unsaved],
         loadComponent: () => import('./pages/plot-editor').then((m) => m.PlotEditorPage),
+      },
+      {
+        matcher: plotFile,
+        title: 'Ficha de la parcela · Mowapp',
+        loadComponent: () => import('./pages/plot').then((m) => m.PlotPage),
       },
       {
         path: 'campo/cultivos',
