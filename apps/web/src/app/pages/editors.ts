@@ -214,7 +214,7 @@ export class Editors {
   }
 
   /** Sin parcela, se elige en el formulario. */
-  planting(row: PlantingView | undefined, plotId: string, cropId = '') {
+  planting(row: PlantingView | undefined, plotId: string, defaults: Values = {}) {
     return this.open<PlantingInput>(async () => {
       const [crops, campaigns] = await Promise.all([
         this.records.get<CropView[]>('/crops'),
@@ -228,9 +228,9 @@ export class Editors {
         title: row ? 'Editar cultivo de la parcela' : 'Añadir cultivo a la parcela',
         values: {
           plotId,
-          cropId: row?.cropId ?? cropId,
+          cropId: row?.cropId ?? defaults['cropId'] ?? '',
           variety: row?.variety ?? '',
-          campaignId: row ? (row.campaignId ?? '') : (open[0]?.id ?? ''),
+          campaignId: row ? (row.campaignId ?? '') : (defaults['campaignId'] ?? open[0]?.id ?? ''),
           status: row?.status ?? 'active',
           plantedAt: row ? (row.plantedAt ?? '') : todayIso(),
           finishedAt: row?.finishedAt ?? '',

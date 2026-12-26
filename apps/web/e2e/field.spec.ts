@@ -179,14 +179,14 @@ test('cultivo, campaña y siembra de principio a fin', async ({ page }) => {
   await expect(sheet.getByRole('listitem').filter({ hasText: crop })).toContainText(campaign);
 
   // Con la campaña cerrada, su siembra ya no se puede cambiar.
-  await page.getByRole('link', { name: 'Campañas' }).click();
+  await page.goto('/campo/campanas/detalle');
   await page.getByRole('button', { name: `Cerrar ${campaign}` }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cerrar campaña' }).click();
   await expect(page.getByRole('button', { name: `Reabrir ${campaign}` })).toBeVisible();
   await openCrops();
   await expect(sheet.getByRole('listitem').filter({ hasText: crop })).toBeVisible();
   await expect(sheet.getByRole('button', { name: `Editar ${crop}` })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Campañas' }).click();
+  await page.goto('/campo/campanas/detalle');
   await page.getByRole('button', { name: `Reabrir ${campaign}` }).click();
   await expect(page.getByRole('button', { name: `Cerrar ${campaign}` })).toBeVisible();
 
@@ -198,7 +198,7 @@ test('cultivo, campaña y siembra de principio a fin', async ({ page }) => {
   await openCrops();
   await sheet.getByRole('button', { name: `Editar ${crop}` }).click();
   await remove();
-  await page.getByRole('link', { name: 'Campañas' }).click();
+  await page.goto('/campo/campanas/detalle');
   await page.getByRole('button', { name: `Editar ${campaign}` }).click();
   await remove();
   await page.goto('/campo/cultivos/detalle');

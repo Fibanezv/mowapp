@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { CostSummary, Page } from '@mowapp/shared';
-import { areaOf, Crops } from '../core/crops';
+import { areaOf } from '../core/areas';
+import { Crops } from '../core/crops';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { eur, longDate, money, num, todayIso } from '../core/format';
 import { type Place, within } from '../core/place';
 import { live } from '../core/records';
-import { lastYear, monthly, readPeriod } from '../core/series';
+import { lastYear, monthly, type Period, readPeriod } from '../core/series';
 import { Session } from '../core/session';
 import { Bars } from '../ui/bars';
 import { type Column, DataTable } from '../ui/data-table';
@@ -18,7 +19,7 @@ import { PlacePicker } from '../widgets/place';
 import { CostsEditors } from './costs-editors';
 import { ExpenseList } from './expense-list';
 
-/** Ventas y costes de una finca, de una parcela o de un cultivo, en céntimos. */
+/** Ventas y costes de una finca, una parcela, un cultivo o toda la empresa, en céntimos. */
 interface Account {
   name: string;
   areaHa: number;
@@ -27,6 +28,8 @@ interface Account {
   labour: number;
   inputs: number;
   expenses: number;
+  /** Lo que no es de ninguna parcela. Solo cuenta en toda la empresa. */
+  general: number;
 }
 type Row = Parameters<typeof within>[0][number];
 interface Line {
@@ -42,10 +45,10 @@ interface Line {
 const MARK = 'var(--mark)';
 const GREY = 'var(--ink-2)';
 const sold = (a: Account) => a.paid + a.pending;
-const spent = (a: Account) => a.labour + a.inputs + a.expenses;
+const spent = (a: Account) => a.labour + a.inputs + a.expenses + a.general;
 const some = (cents: number) => (cents ? eur(cents) : '–');
 
-/** La cuenta de una finca, de una parcela o de un cultivo: lo vendido, lo que ha costado y lo que queda. */
+/** La cuenta de una finca, una parcela, un cultivo o una campaña: lo vendido, lo que ha costado y lo que queda. */
 @Component({
   selector: 'mw-result',
   imports: [Bars, DataTable, ExpenseList, Icon, PeriodPicker, PlacePicker, RouterLink, State],
@@ -58,20 +61,22 @@ const some = (cents: number) => (cents ? eur(cents) : '–');
         @if (plots()) {
           <mw-place
             bare
-            [fixed]="!cropId()"
+            [fixed]="!open()"
             [farmId]="farmId()"
             [plotId]="plotId()"
             (changed)="filter($event)"
           />
         }
-        <mw-period
-          bare
-          label="Fechas"
-          [from]="from()"
-          [to]="to()"
-          [failed]="data.failed() && !!data.shown()"
-          (retry)="data.retry()"
-        />
+        @if (!dates()) {
+          <mw-period
+            bare
+            label="Fechas"
+            [from]="from()"
+            [to]="to()"
+            [failed]="data.failed() && !!data.shown()"
+            (retry)="data.retry()"
+          />
+        }
       </div>
     </header>
     @if (failed()) {
@@ -167,10 +172,15 @@ const some = (cents: number) => (cents ? eur(cents) : '–');
       }
       <p class="text-ink-2 mt-3 max-w-prose text-sm">
         @if (sees().sales) {
-          Las ventas son de los lotes {{ cropId() ? 'de este cultivo' : 'cosechados aquí' }}.
+          {{
+            whole()
+              ? 'Las ventas son todas las de estas fechas; en la tabla solo salen las de un lote cosechado en una parcela.'
+              : 'Las ventas son de los lotes ' + (cropId() ? 'de este cultivo.' : 'cosechados aquí.')
+          }}
         }
         @if (sees().costs) {
-          La mano de obra y los productos salen de las labores. Los costes generales no se reparten.
+          La mano de obra y los productos salen de las labores. Los costes generales
+          {{ whole() ? 'cuentan en el total, pero no se reparten por parcelas.' : 'no se reparten.' }}
         }
         @if (cropId()) {
           Lo que se anotó sin indicar el cultivo no se cuenta.
@@ -183,7 +193,9 @@ export class Result {
   readonly farmId = input('');
   readonly plotId = input('');
   readonly cropId = input('');
-  /** Deja elegir una parcela de la finca o del cultivo. */
+  /** Fechas de una campaña: no se pueden cambiar. */
+  readonly dates = input<Period | null>(null);
+  /** Deja elegir una parcela de la finca o, si no hay finca fija, cualquiera. */
   readonly plots = input(true);
   readonly from = input('');
   readonly to = input('');
@@ -197,11 +209,16 @@ export class Result {
     sales: this.farm.seesSales(),
     costs: this.session.can('costs.manage'),
   }));
-  private readonly period = computed(() => readPeriod(this.from(), this.to()) ?? lastYear(todayIso()));
+  private readonly period = computed(
+    () => this.dates() ?? readPeriod(this.from(), this.to()) ?? lastYear(todayIso()),
+  );
+  /** La ficha no es de un sitio: se puede elegir cualquiera. */
+  protected readonly open = computed(() => !!this.cropId() || !!this.dates());
   private readonly place = computed((): Place => ({
     ...(this.cropId() && { cropId: this.cropId() }),
     ...(this.plotId() ? { plotId: this.plotId() } : this.farmId() && { farmId: this.farmId() }),
   }));
+  protected readonly whole = computed(() => !Object.keys(this.place()).length);
   /** Lo que admite la lista de gastos. */
   protected readonly filters = computed((): Record<string, string> => ({
     ...this.place(),
@@ -254,7 +271,13 @@ export class Result {
     const rows = [...(this.data.shown()?.sales ?? []), ...(this.summary()?.rows ?? [])];
     return plots.filter((p) => p.crop === name || within<Row>(rows, { cropId, plotId: p.id }).length);
   });
-  protected readonly account = computed(() => this.read('', areaOf(this.own()), this.place()));
+  protected readonly account = computed(() => {
+    const general = this.whole() ? (this.summary()?.general ?? []) : [];
+    return {
+      ...this.read('', areaOf(this.own()), this.place()),
+      general: general.reduce((sum, g) => sum + g.cents, 0),
+    };
+  });
   protected readonly title = computed(() =>
     !this.sees().costs ? 'Ventas' : this.sees().sales ? 'Resultado' : 'Costes',
   );
@@ -274,7 +297,8 @@ export class Result {
             { label: 'Costes', cents: spent(a), total: true, fill: GREY, edge: GREY },
             { label: 'Mano de obra', cents: a.labour },
             { label: 'Productos usados', cents: a.inputs },
-            { label: 'Gastos', cents: a.expenses },
+            { label: this.whole() ? 'Gastos de parcelas' : 'Gastos', cents: a.expenses },
+            ...(this.whole() ? [{ label: 'Costes generales', cents: a.general }] : []),
           ]
         : []),
     ];
@@ -351,11 +375,12 @@ export class Result {
       labour: add(costs, (c) => c.labourCents),
       inputs: add(costs, (c) => c.inputsCents),
       expenses: add(costs, (c) => c.expensesCents),
+      general: 0,
     };
   }
   protected filter({ farmId, plotId }: { farmId: string; plotId: string }) {
     void this.router.navigate([], {
-      queryParams: { ...(this.cropId() && { farmId: farmId || null }), plotId: plotId || null },
+      queryParams: { ...(this.open() && { farmId: farmId || null }), plotId: plotId || null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

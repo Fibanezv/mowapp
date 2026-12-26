@@ -417,6 +417,68 @@ test('Parcelas tiene su resumen, su detalle y una ficha por parcela', async ({ p
   await expect(main).toContainText('Esta parcela no existe');
 });
 
+test('Campañas tiene su resumen, su detalle y una ficha por campaña', async ({ page }) => {
+  type Row = { id: string; name: string; closed: boolean; startDate: string; endDate: string };
+  await page.goto('/campo/campanas');
+  const main = page.getByRole('main');
+  const all = await api<Row[]>(page, 'GET', '/campaigns');
+  const [open, closed] = [false, true].map((c) => all.find((r) => r.closed === c && r.startDate)!);
+  const tabs = main.getByRole('navigation', { name: 'Campañas', exact: true }).getByRole('link');
+  await expect(tabs).toHaveText(['Resumen', 'Detalle']);
+  await expect(main.getByRole('region', { name: 'Campaña actual' })).toContainText('Trigo blando');
+  // Las campañas van superpuestas: se elige qué comparar, cómo y cuáles.
+  await expect(main.getByRole('region', { name: 'Actividad y resultados' })).toHaveCount(0);
+  const compare = main.getByRole('region', { name: 'Comparación entre campañas' });
+  const legend = compare.getByRole('list', { name: 'Campañas' });
+  await expect(compare.locator('svg path')).toHaveCount(await legend.getByRole('button').count());
+  await compare.getByRole('button', { name: /^Trabajo/ }).click();
+  await expect(legend).toContainText(/\d h/);
+  const lines = compare.locator('mw-lines li .sr-only');
+  const total = await lines.last().textContent();
+  await compare.getByRole('button', { name: 'Por mes' }).click();
+  await expect(lines.last()).not.toHaveText(total!);
+  await legend.getByRole('button').first().click();
+  await expect(legend.getByRole('button').first()).toHaveAttribute('aria-pressed', 'false');
+  // Con un cultivo elegido, la cosecha se reparte por parcelas.
+  await expect(main.getByRole('region', { name: 'Cosecha por cultivo' })).toContainText('Viña');
+  await main.getByRole('combobox', { name: 'Cultivo' }).selectOption({ label: 'Viña' });
+  await expect(main.getByRole('region', { name: 'Cosecha por parcela' })).toContainText('Viña Vieja');
+  await expect(main.getByRole('region', { name: 'Calendario de cosecha' })).toContainText(/sep [\d.]+ kg/);
+
+  await tabs.filter({ hasText: 'Detalle' }).click();
+  const card = main.getByRole('list', { name: 'Lista de campañas' }).locator('> li');
+  await expect(card.filter({ hasText: closed!.name })).toContainText('Cerrada');
+  await expect(card.filter({ hasText: open!.name })).toContainText(/Cosecha\s*[\d.]+ kg/);
+  await main.getByRole('link', { name: open!.name }).click();
+
+  await expect(page).toHaveURL(new RegExp(`campo/campanas/${open!.id}$`));
+  const sheet = main.getByRole('region', { name: `Ficha de ${open!.name}` });
+  await expect(sheet.getByRole('region', { name: 'Lo sembrado' }).getByRole('link')).not.toHaveCount(0);
+  const pages = sheet.getByRole('navigation', { name: 'Ficha de la campaña' }).getByRole('link');
+  await expect(pages).toHaveText(['Resumen', 'Cultivos', 'Labores', 'Cosechas', 'Resultado']);
+  await pages.filter({ hasText: 'Cultivos' }).click();
+  await sheet.getByRole('button', { name: 'Añadir cultivo' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Campaña').locator('option:checked')).toHaveText(open!.name);
+  await page.keyboard.press('Escape');
+
+  // Solo lo hecho entre sus fechas, y se puede elegir la parcela.
+  await pages.filter({ hasText: 'Labores' }).click();
+  await expect(sheet.locator('tbody tr').first()).toBeVisible();
+  await sheet.getByLabel('Parcela').selectOption({ label: 'La Umbría' });
+  await expect(sheet.locator('tbody tr').filter({ hasNotText: 'La Umbría' })).toHaveCount(0);
+  await expect(sheet.getByRole('link', { name: 'Buscar por texto, tipo o fecha' })).toHaveAttribute(
+    'href',
+    new RegExp(`from=${open!.startDate}.*to=${open!.endDate}`),
+  );
+  await pages.filter({ hasText: 'Resultado' }).click();
+  await expect(sheet.getByRole('table', { name: 'Resultado por parcela' })).toBeVisible();
+  await expect(sheet).toContainText('Costes generales');
+
+  await page.goto('/campo/campanas/no-existe');
+  await expect(main).toContainText('Esta campaña no existe');
+});
+
 test('Cultivos tiene su resumen, su detalle y una ficha por cultivo', async ({ page }) => {
   await page.goto('/campo/cultivos');
   const main = page.getByRole('main');
@@ -574,6 +636,7 @@ for (const path of [
   '/campo/cultivos',
   '/campo/cultivos/detalle',
   '/campo/campanas',
+  '/campo/campanas/detalle',
   '/campo/fincas',
   '/campo/fincas/detalle',
   '/labores',

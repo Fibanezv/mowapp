@@ -1,6 +1,6 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { type Params, Router, RouterLink } from '@angular/router';
-import type { WorkFigure } from '@mowapp/shared';
+import type { CampaignView, WorkFigure } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { eur, longDate, num, todayIso } from '../core/format';
@@ -73,14 +73,16 @@ const sum = (months: Month[]) => months.reduce((s, m) => s + m.value, 0);
           [plotId]="plotId()"
           (changed)="filter($event)"
         />
-        <mw-period
-          bare
-          label="Fechas"
-          [from]="from()"
-          [to]="to()"
-          [failed]="data.failed() && !!data.shown()"
-          (retry)="data.retry()"
-        />
+        @if (!campaign()) {
+          <mw-period
+            bare
+            label="Fechas"
+            [from]="from()"
+            [to]="to()"
+            [failed]="data.failed() && !!data.shown()"
+            (retry)="data.retry()"
+          />
+        }
       </div>
     </header>
     @if (data.shown()) {
@@ -166,11 +168,16 @@ export class Metrics {
   readonly by = input<'farm' | 'plot' | 'crop'>('farm');
   /** La finca o la parcela no se puede cambiar: es la de la página. */
   readonly fixed = input(false, { transform: booleanAttribute });
+  /** Con ella, las fechas son las suyas y no se pueden cambiar. */
+  readonly campaign = input<CampaignView | null>(null);
   private readonly farm = inject(Farm);
   private readonly crops = inject(Crops);
   private readonly router = inject(Router);
   private readonly session = inject(Session);
-  private readonly period = computed(() => readPeriod(this.from(), this.to()));
+  private readonly period = computed(() => {
+    const c = this.campaign();
+    return c ? readPeriod(c.startDate, c.endDate) : readPeriod(this.from(), this.to());
+  });
   protected readonly data = figures(() => this.period() ?? lastYear(todayIso()));
 
   /** Lo elegido, si existe. */
@@ -302,17 +309,19 @@ export class Metrics {
             ...(shown.costs ? [`Costes ${eur(out)}`] : []),
           ].join('\n'),
         parts: this.share(balance, balance({}), eur),
-        // Una finca, una parcela o un cultivo tiene su cuenta en su ficha; la de la empresa está en Costes.
-        link: place.cropId
-          ? `/campo/cultivos/${place.cropId}/resultado`
-          : place.plotId
-            ? `/campo/parcelas/${place.plotId}/resultado`
-            : place.farmId
-              ? `/campo/fincas/${place.farmId}/resultado`
-              : this.session.can('costs.manage')
-                ? '/costes'
-                : '/ventas',
-        query: place.cropId ? { ...query, cropId: null } : range,
+        // Una campaña, una finca, una parcela o un cultivo tiene su cuenta en su ficha; la de la empresa está en Costes.
+        link: this.campaign()
+          ? `/campo/campanas/${this.campaign()!.id}/resultado`
+          : place.cropId
+            ? `/campo/cultivos/${place.cropId}/resultado`
+            : place.plotId
+              ? `/campo/parcelas/${place.plotId}/resultado`
+              : place.farmId
+                ? `/campo/fincas/${place.farmId}/resultado`
+                : this.session.can('costs.manage')
+                  ? '/costes'
+                  : '/ventas',
+        query: this.campaign() ? place : place.cropId ? { ...query, cropId: null } : range,
       },
     ];
   });

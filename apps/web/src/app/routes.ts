@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import type { CanDeactivateFn, Routes } from '@angular/router';
-import { cropFile, farmFile, plotFile } from './pages/place-tabs';
+import { campaignFile, cropFile, farmFile, plotFile } from './pages/place-tabs';
 import { allowed, passwordPending, signedIn, signedOut } from './core/session';
 import { Confirm } from './ui/confirm';
 
@@ -104,8 +104,19 @@ export const routes: Routes = [
       },
       {
         path: 'campo/campanas',
+        pathMatch: 'full',
         title: 'Campañas · Mowapp',
-        loadComponent: () => import('./pages/campaigns').then((m) => m.CampaignsPage),
+        loadComponent: () => import('./pages/campaigns-summary').then((m) => m.CampaignsSummaryPage),
+      },
+      {
+        path: 'campo/campanas/detalle',
+        title: 'Detalle de Campañas · Mowapp',
+        loadComponent: () => import('./pages/campaigns-detail').then((m) => m.CampaignsDetailPage),
+      },
+      {
+        matcher: campaignFile,
+        title: 'Ficha de la campaña · Mowapp',
+        loadComponent: () => import('./pages/campaign').then((m) => m.CampaignPage),
       },
       {
         path: 'campo/fincas',

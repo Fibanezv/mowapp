@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { CropView, PlantingView } from '@mowapp/shared';
-import { areaOf, Crops, plotsOf } from '../core/crops';
+import { areaOf } from '../core/areas';
+import { Crops, plotsOf } from '../core/crops';
 import { Farm } from '../core/farm';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';

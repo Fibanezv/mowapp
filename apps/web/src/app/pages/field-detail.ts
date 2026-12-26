@@ -162,6 +162,9 @@ const NONE = '–';
             [columns]="campaignColumns"
             [page]="campaignRows()"
             [paged]="false"
+            [editable]="always"
+            openLabel="Ver la ficha"
+            (edit)="openCampaign($event)"
             [failed]="campaigns.status() === 'error' || plantings.status() === 'error'"
             (retry)="campaigns.reload(); plantings.reload()"
           />
@@ -289,7 +292,10 @@ export class FieldDetailPage {
     { label: 'Terminados', numeric: true, text: (r) => this.inStatus(r, 'finished') },
   ];
 
-  /** Abre la ficha de la parcela. */
+  /** Abren la ficha de cada uno. */
+  protected openCampaign({ campaign }: CampaignRow) {
+    void this.router.navigate(['/campo/campanas', campaign.id]);
+  }
   protected openCrop({ crop }: CropRow) {
     void this.router.navigate(['/campo/cultivos', crop.id]);
   }

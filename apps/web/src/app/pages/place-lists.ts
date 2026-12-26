@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { type Params, Router, RouterLink } from '@angular/router';
 import { Farm } from '../core/farm';
+import type { Period } from '../core/series';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
@@ -21,7 +22,7 @@ interface Bar {
   query: Params;
 }
 
-/** Tareas, labores, cosechas o resultado de una finca, de una parcela o de un cultivo, dentro de su ficha. */
+/** Tareas, labores, cosechas o resultado de una finca, de una parcela, de un cultivo o de una campaña, dentro de su ficha. */
 @Component({
   selector: 'mw-place-lists',
   imports: [ActivityList, Icon, PlacePicker, Result, RouterLink, State, TaskList],
@@ -30,10 +31,10 @@ interface Bar {
   template: `
     @if (bar(); as b) {
       <div class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-        @if (farmId() || cropId()) {
+        @if (farmId() || open()) {
           <mw-place
             bare
-            [fixed]="!cropId()"
+            [fixed]="!open()"
             [farmId]="farmId()"
             [plotId]="plotId()"
             (changed)="choose($event)"
@@ -65,7 +66,8 @@ interface Bar {
       @case ('resultado') {
         @if (farm.seesResult()) {
           <mw-result
-            [plots]="!!farmId() || !!cropId()"
+            [plots]="!!farmId() || open()"
+            [dates]="dates()"
             [cropId]="cropId()"
             [farmId]="farmId()"
             [plotId]="plotId()"
@@ -85,7 +87,9 @@ interface Bar {
 export class PlaceLists {
   /** Cultivo de la ficha, si es de un cultivo. */
   readonly cropId = input('');
-  /** Finca de la ficha o, en la de un cultivo, la elegida. */
+  /** Fechas de la ficha, si es de una campaña. */
+  readonly dates = input<Period | null>(null);
+  /** Finca de la ficha o, en la de un cultivo o una campaña, la elegida. */
   readonly farmId = input('');
   /** Parcela de la ficha o la elegida. */
   readonly plotId = input('');
@@ -97,7 +101,10 @@ export class PlaceLists {
   private readonly router = inject(Router);
   private readonly session = inject(Session);
 
+  /** La ficha no es de un sitio: se puede elegir cualquiera. */
+  protected readonly open = computed(() => !!this.cropId() || !!this.dates());
   protected readonly place = computed((): Record<string, string> => ({
+    ...this.dates(),
     ...(this.cropId() && { cropId: this.cropId() }),
     ...(this.plotId() ? { plotId: this.plotId() } : this.farmId() && { farmId: this.farmId() }),
   }));
@@ -148,7 +155,7 @@ export class PlaceLists {
   });
 
   protected choose({ farmId, plotId }: { farmId: string; plotId: string }) {
-    const queryParams = { ...(this.cropId() && { farmId: farmId || null }), plotId: plotId || null };
+    const queryParams = { ...(this.open() && { farmId: farmId || null }), plotId: plotId || null };
     void this.router.navigate([], { queryParams, queryParamsHandling: 'merge' });
   }
 }

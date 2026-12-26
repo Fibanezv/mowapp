@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { PLANTING_LABELS, type PlantingView } from '@mowapp/shared';
+import { type CampaignView, PLANTING_LABELS, type PlantingView } from '@mowapp/shared';
 import { RouterLink } from '@angular/router';
 import { longDate, num } from '../core/format';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { Editors } from './editors';
 
-/** Lo que hay y ha habido plantado en una parcela, o las parcelas de un cultivo. Aquí se añade y se corrige. */
+/** Lo que hay y ha habido plantado en una parcela, las parcelas de un cultivo o lo de una campaña. Aquí se añade y se corrige. */
 @Component({
   selector: 'mw-plantings',
   imports: [Icon, RouterLink],
@@ -15,11 +15,16 @@ import { Editors } from './editors';
   template: `
     <header class="mb-2 flex min-h-11 flex-wrap items-center justify-between gap-2">
       <h2 class="title">{{ title() }}</h2>
-      @if (canEdit()) {
+      @if (canEdit() && !campaign()?.closed) {
         <button
           class="btn btn-quiet"
           [attr.aria-label]="label()"
-          (click)="editors.planting(undefined, plotId(), cropId())"
+          (click)="
+            editors.planting(undefined, plotId(), {
+              cropId: cropId(),
+              ...(campaign() && { campaignId: campaign()!.id }),
+            })
+          "
         >
           <mw-icon name="plus" [size]="18" />{{ cropId() ? 'Añadir a una parcela' : 'Añadir cultivo' }}
         </button>
@@ -43,7 +48,9 @@ import { Editors } from './editors';
           @if (canEdit() && !c.locked) {
             <button
               class="btn btn-quiet btn-icon"
-              [attr.aria-label]="'Editar ' + (cropId() ? c.plotName : c.crop)"
+              [attr.aria-label]="
+                'Editar ' + (cropId() ? c.plotName : campaign() ? c.crop + ' en ' + c.plotName : c.crop)
+              "
               (click)="editors.planting(c, c.plotId)"
             >
               <mw-icon name="edit" [size]="18" />
@@ -53,7 +60,13 @@ import { Editors } from './editors';
       } @empty {
         @if (list()) {
           <li class="text-ink-2 border-line border-t py-3">
-            {{ cropId() ? 'Todavía no se ha plantado en ninguna parcela.' : 'Sin cultivos anotados.' }}
+            {{
+              campaign()
+                ? 'Todavía no hay nada en esta campaña.'
+                : cropId()
+                  ? 'Todavía no se ha plantado en ninguna parcela.'
+                  : 'Sin cultivos anotados.'
+            }}
           </li>
         }
       }
@@ -63,6 +76,8 @@ import { Editors } from './editors';
 export class PlantingList {
   readonly title = input.required<string>();
   readonly plotId = input('');
+  /** Con ella, la lista es de sus siembras, en cualquier parcela. */
+  readonly campaign = input<CampaignView | null>(null);
   /** Con él, la lista es de sus parcelas. */
   readonly cropId = input('');
   /** `null` mientras se cargan. */
@@ -76,7 +91,7 @@ export class PlantingList {
 
   protected detail(p: PlantingView) {
     return [
-      p.campaign,
+      this.campaign() ? p.plotName : p.campaign,
       p.plantedAt && `${p.status === 'planned' ? 'previsto para el' : 'desde el'} ${longDate(p.plantedAt)}`,
       p.finishedAt && `hasta el ${longDate(p.finishedAt)}`,
       p.plantCount && `${num(p.plantCount)} plantas`,

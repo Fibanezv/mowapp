@@ -4,20 +4,21 @@ import { Farm } from '../core/farm';
 import { longDate } from '../core/format';
 import { type Place, within } from '../core/place';
 import { live } from '../core/records';
+import type { Period } from '../core/series';
 import { Tile } from '../ui/tile';
 import { TaskRow } from '../widgets/task-row';
 import { amount, summary } from './activity-text';
 
 const ROWS = 5;
 
-/** Próximas tareas y últimas labores de una finca, de una parcela o de un cultivo. */
+/** Próximas tareas y últimas labores de una finca, de una parcela, de un cultivo o de una campaña. */
 @Component({
   selector: 'mw-recent',
   imports: [TaskRow, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'grid items-start gap-4 lg:grid-cols-2' },
   template: `
-    <mw-tile title="Próximas tareas" [link]="plotIds() ? '' : base() + '/tareas'">
+    <mw-tile title="Próximas tareas" [link]="plotIds() || dates() ? '' : base() + '/tareas'">
       <ul class="-mx-2">
         @for (t of pending(); track t.id) {
           <li class="border-line border-t"><mw-task-row [task]="t" /></li>
@@ -55,6 +56,8 @@ export class Recent {
   readonly place = input.required<Place>();
   /** Las parcelas de un cultivo: una tarea es de una parcela, no de lo que lleva plantado. */
   readonly plotIds = input<string[]>();
+  /** Las de una campaña. */
+  readonly dates = input<Period | null>(null);
   /** Dirección de la ficha. */
   readonly base = input.required<string>();
   private readonly farm = inject(Farm);
@@ -66,14 +69,19 @@ export class Recent {
       ? (this.farm.data()?.tasks ?? []).filter((t) => t.plotId && this.plotIds()!.includes(t.plotId))
       : within(this.farm.data()?.tasks ?? [], this.place())
     )
-      .filter((t) => t.status !== 'done')
+      .filter((t) => t.status !== 'done' && this.inside(t.dueAt))
       .slice(0, ROWS),
   );
   protected readonly activities = live<Page<ActivityView>>(() => ({
     url: '/api/v1/activities',
-    params: { ...this.place(), pageSize: ROWS },
+    params: { ...this.place(), ...this.dates(), pageSize: ROWS },
   }));
   protected readonly latest = computed(() =>
     this.activities.hasValue() ? this.activities.value().items : [],
   );
+
+  private inside(date: string | null) {
+    const dates = this.dates();
+    return !dates || (!!date && date >= dates.from && date <= dates.to);
+  }
 }

@@ -20,4 +20,3 @@ export function plotsOf(cropId: string, plantings: PlantingView[], plots: PlotVi
   );
   return plots.filter((p) => ids.has(p.id));
 }
-export const areaOf = (plots: PlotView[]) => plots.reduce((sum, p) => sum + (p.areaHa ?? 0), 0);

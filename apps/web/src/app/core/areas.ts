@@ -7,6 +7,8 @@ export interface AreaGroup {
   areaHa: number;
 }
 
+export const areaOf = (plots: PlotView[]) => plots.reduce((sum, p) => sum + (p.areaHa ?? 0), 0);
+
 /** Reparte la superficie por lo que diga `key`, de mayor a menor. */
 export function areaBy(plots: PlotView[], key: (plot: PlotView) => string): AreaGroup[] {
   const groups = new Map<string, AreaGroup>();

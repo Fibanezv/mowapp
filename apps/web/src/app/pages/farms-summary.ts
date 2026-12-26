@@ -6,13 +6,13 @@ import { Farm } from '../core/farm';
 import { live } from '../core/records';
 import { Session } from '../core/session';
 import type { Site } from '../core/sites';
-import { CropTexture } from '../ui/crop-texture';
 import { Icon } from '../ui/icon';
 import { PlotDrawing } from '../ui/plot-drawing';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FARM_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
+import { CropStrip } from '../widgets/crop-strip';
 import { Metrics } from '../widgets/metrics';
 import { Editors } from './editors';
 
@@ -28,7 +28,7 @@ interface Check {
 /** Las fincas de un vistazo: su plano, lo que hacen y lo que llevan plantado. */
 @Component({
   selector: 'mw-farms-summary',
-  imports: [CropTexture, Metrics, Icon, PlotDrawing, RouterLink, Scene, State, Tabs, Tile],
+  imports: [CropStrip, Metrics, Icon, PlotDrawing, RouterLink, Scene, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -101,31 +101,7 @@ interface Check {
                         s.size
                       }}</span>
                     </p>
-                    <div class="flex h-14 gap-0.5 overflow-hidden rounded-md" aria-hidden="true">
-                      @for (c of s.crops; track c.name) {
-                        <mw-crop-texture
-                          class="min-w-0 basis-0"
-                          wide
-                          [style.flex-grow]="c.areaHa"
-                          [crop]="c.crop"
-                          [scale]="1.8"
-                        />
-                      }
-                    </div>
-                    <ul class="mt-2.5 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
-                      @for (c of s.crops; track c.name) {
-                        <li class="flex items-center gap-2">
-                          <mw-crop-texture
-                            class="size-5 shrink-0 rounded-[4px]"
-                            [crop]="c.crop"
-                            [scale]="3.5"
-                          />
-                          <span
-                            >{{ c.name }} <span class="text-ink-2 tabular-nums">{{ c.text }}</span></span
-                          >
-                        </li>
-                      }
-                    </ul>
+                    <mw-crop-strip [crops]="s.crops" />
                   </li>
                 }
               </ul>
@@ -209,7 +185,6 @@ export class FarmsSummaryPage {
         crops: areaBy(s.plots, (p) => p.crop ?? 'Sin cultivo').map((g) => ({
           ...g,
           crop: s.plots.some((p) => p.crop === g.name) ? g.name : null,
-          text: this.farm.area(g.areaHa),
         })),
       })),
   );

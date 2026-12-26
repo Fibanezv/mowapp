@@ -63,6 +63,10 @@ export const CROP_TABS = [
   { path: '/campo/cultivos', label: 'Resumen' },
   { path: '/campo/cultivos/detalle', label: 'Detalle' },
 ];
+export const CAMPAIGN_TABS = [
+  { path: '/campo/campanas', label: 'Resumen' },
+  { path: '/campo/campanas/detalle', label: 'Detalle' },
+];
 export const WORK_TABS = [
   { path: '/labores', label: 'Resumen' },
   { path: '/labores/todas', label: 'Todas' },
