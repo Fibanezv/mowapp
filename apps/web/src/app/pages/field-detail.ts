@@ -138,6 +138,9 @@ const NONE = '–';
             [columns]="cropColumns"
             [page]="cropRows()"
             [paged]="false"
+            [editable]="always"
+            openLabel="Ver la ficha"
+            (edit)="openCrop($event)"
             [failed]="crops.status() === 'error' || plantings.status() === 'error'"
             (retry)="crops.reload(); plantings.reload()"
           />
@@ -287,6 +290,9 @@ export class FieldDetailPage {
   ];
 
   /** Abre la ficha de la parcela. */
+  protected openCrop({ crop }: CropRow) {
+    void this.router.navigate(['/campo/cultivos', crop.id]);
+  }
   protected open({ plot }: PlotRow) {
     void this.router.navigate(['/campo/parcelas', plot.id]);
   }

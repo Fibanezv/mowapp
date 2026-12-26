@@ -213,7 +213,8 @@ export class Editors {
     }));
   }
 
-  planting(row: PlantingView | undefined, plotId: string) {
+  /** Sin parcela, se elige en el formulario. */
+  planting(row: PlantingView | undefined, plotId: string, cropId = '') {
     return this.open<PlantingInput>(async () => {
       const [crops, campaigns] = await Promise.all([
         this.records.get<CropView[]>('/crops'),
@@ -227,7 +228,7 @@ export class Editors {
         title: row ? 'Editar cultivo de la parcela' : 'Añadir cultivo a la parcela',
         values: {
           plotId,
-          cropId: row?.cropId ?? '',
+          cropId: row?.cropId ?? cropId,
           variety: row?.variety ?? '',
           campaignId: row ? (row.campaignId ?? '') : (open[0]?.id ?? ''),
           status: row?.status ?? 'active',
@@ -260,6 +261,12 @@ export class Editors {
               options: options(PLANTING_STATUSES, PLANTING_LABELS),
             },
           ];
+          if (!plotId)
+            list.unshift({
+              key: 'plotId',
+              label: 'Parcela',
+              options: this.plotOptions('Elige una parcela'),
+            });
           if (!permanent)
             list.push({
               key: 'campaignId',

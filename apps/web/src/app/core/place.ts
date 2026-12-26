@@ -1,16 +1,20 @@
-/** Finca o parcela; vacío, toda la empresa. `none`: las parcelas sin finca. */
+/** Finca, parcela o cultivo; vacío, toda la empresa. `none`: las parcelas sin finca. */
 export interface Place {
   farmId?: string;
   plotId?: string;
+  cropId?: string;
 }
 
-/** Lo que es de esa finca o parcela. */
-export function within<T extends { plotId: string | null; farmId: string | null }>(
+/** Lo que es de esa finca o parcela y de ese cultivo. */
+export function within<T extends { plotId: string | null; farmId: string | null; cropId?: string | null }>(
   rows: T[],
-  { farmId, plotId }: Place,
+  { farmId, plotId, cropId }: Place,
 ): T[] {
-  if (plotId) return rows.filter((r) => r.plotId === plotId);
-  return farmId ? rows.filter((r) => r.plotId && (r.farmId ?? 'none') === farmId) : rows;
+  return rows.filter(
+    (r) =>
+      (!cropId || r.cropId === cropId) &&
+      (plotId ? r.plotId === plotId : !farmId || (r.plotId && (r.farmId ?? 'none') === farmId)),
+  );
 }
 
 export const cents = (rows: { paidCents: number; pendingCents: number }[]) =>

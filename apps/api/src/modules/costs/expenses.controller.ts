@@ -45,11 +45,11 @@ export class ExpensesController {
     @OrgId() organizationId: string,
     @Query(new ZodPipe(expenseQuery)) query: ExpenseQuery,
   ): Promise<Page<ExpenseView>> {
-    const { page, pageSize, q, category, plotId, farmId, supplierId, from, to, sort } = query;
+    const { page, pageSize, q, category, plotId, farmId, cropId, supplierId, from, to, sort } = query;
     const where: Prisma.ExpenseWhereInput = {
       organizationId,
       ...(category && { category }),
-      ...inPlace({ farmId }),
+      ...inPlace({ farmId, cropId }),
       ...(plotId && { plotId: plotId === 'none' ? null : plotId }),
       ...(supplierId && { supplierId }),
       ...((from || to) && {

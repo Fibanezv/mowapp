@@ -87,6 +87,7 @@ export const archivedQuery = z.object({
 });
 export const plantingQuery = z.object({
   plotId: z.uuid().optional(),
+  cropId: z.uuid().optional(),
   campaignId: z.uuid().optional(),
   status: z.enum(PLANTING_STATUSES).optional(),
 });

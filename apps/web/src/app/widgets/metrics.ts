@@ -4,12 +4,14 @@ import type { WorkFigure } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { eur, longDate, num, todayIso } from '../core/format';
+import { Crops } from '../core/crops';
 import { type Place, within } from '../core/place';
 import { lastYear, type Month, monthly, readPeriod } from '../core/series';
 import { Session } from '../core/session';
 import { Bars } from '../ui/bars';
 import { Icon, type IconName } from '../ui/icon';
 import { State } from '../ui/state';
+import { CropPicker } from './crop';
 import { PeriodPicker } from './period';
 import { PlacePicker } from './place';
 
@@ -41,12 +43,12 @@ const TOP = 4;
 const sum = (months: Month[]) => months.reduce((s, m) => s + m.value, 0);
 
 /**
- * Cosecha, trabajo, riego y resultado de la empresa, de una finca o de una parcela. Es el mismo bloque en
- * todos los niveles: cada tarjeta se reparte por lo que hay justo debajo, fincas o parcelas.
+ * Cosecha, trabajo, riego y resultado de la empresa, de una finca, de una parcela o de un cultivo. Es el
+ * mismo bloque en todos los niveles: cada tarjeta se reparte por fincas, por parcelas o por cultivos.
  */
 @Component({
   selector: 'mw-metrics',
-  imports: [Bars, Icon, PeriodPicker, PlacePicker, RouterLink, State],
+  imports: [Bars, CropPicker, Icon, PeriodPicker, PlacePicker, RouterLink, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block', role: 'region', 'aria-label': 'Actividad y resultados' },
   template: `
@@ -56,6 +58,13 @@ const sum = (months: Month[]) => months.reduce((s, m) => s + m.value, 0);
         <p class="text-ink-2 text-sm">{{ info() }}</p>
       </div>
       <div class="flex flex-wrap items-end gap-2 max-sm:w-full sm:justify-end">
+        @if (by() === 'crop') {
+          <mw-crop
+            bare
+            [cropId]="cropId()"
+            (changed)="filter({ farmId: farmId(), plotId: plotId(), cropId: $event })"
+          />
+        }
         <mw-place
           bare
           [fixed]="fixed()"
@@ -152,11 +161,13 @@ export class Metrics {
   readonly plotId = input('');
   /** Deja elegir también la parcela. */
   readonly plots = input(true);
-  /** Reparte cada tarjeta por parcelas aunque haya varias fincas. */
-  readonly byPlot = input(false, { transform: booleanAttribute });
+  readonly cropId = input('');
+  /** Por qué se reparte cada tarjeta. Con una finca o un cultivo elegido, por parcelas. */
+  readonly by = input<'farm' | 'plot' | 'crop'>('farm');
   /** La finca o la parcela no se puede cambiar: es la de la página. */
   readonly fixed = input(false, { transform: booleanAttribute });
   private readonly farm = inject(Farm);
+  private readonly crops = inject(Crops);
   private readonly router = inject(Router);
   private readonly session = inject(Session);
   private readonly period = computed(() => readPeriod(this.from(), this.to()));
@@ -165,25 +176,33 @@ export class Metrics {
   /** Lo elegido, si existe. */
   private readonly place = computed((): Place => {
     const [farmId, plotId] = [this.farmId(), this.plotId()];
-    if ((this.plots() || this.fixed()) && this.farm.plots().some((p) => p.id === plotId)) return { plotId };
-    return this.farm.sites().some((s) => s.id === farmId) ? { farmId } : {};
+    const crop = this.cropId() ? { cropId: this.cropId() } : {};
+    if ((this.plots() || this.fixed()) && this.farm.plots().some((p) => p.id === plotId))
+      return { ...crop, plotId };
+    return this.farm.sites().some((s) => s.id === farmId) ? { ...crop, farmId } : crop;
   });
   protected readonly info = computed(() => {
-    const { farmId, plotId } = this.place();
+    const { farmId, plotId, cropId } = this.place();
+    const crop = cropId && this.crops.list().find((c) => c.id === cropId)?.name;
     const range = this.data.shown()?.range;
-    const where = plotId
+    const place = plotId
       ? this.farm.plots().find((p) => p.id === plotId)!.name
       : farmId
         ? this.farm.sites().find((s) => s.id === farmId)!.name
-        : 'Toda la empresa';
+        : crop
+          ? ''
+          : 'Toda la empresa';
+    const where = [crop, place].filter(Boolean).join(', ');
     return range ? `${where}, del ${longDate(range.from)} al ${longDate(range.to)}` : where;
   });
-  /** Lo que hay justo debajo: las fincas de la empresa o las parcelas de una finca. */
+  /** Las fincas de la empresa, sus cultivos o las parcelas de lo elegido. */
   private readonly parts = computed((): Part[] => {
-    const { farmId, plotId } = this.place();
+    const { farmId, plotId, cropId } = this.place();
+    if (this.by() === 'crop' && !cropId)
+      return this.crops.list().map((c) => ({ name: c.name, place: { cropId: c.id } }));
     if (plotId) return [];
     const sites = this.farm.sites();
-    if (!farmId && this.farm.many() && !this.byPlot())
+    if (!farmId && this.farm.many() && this.by() === 'farm')
       return sites.map((s) => ({ name: s.name, place: { farmId: s.id } }));
     return sites
       .filter((s) => !farmId || s.id === farmId)
@@ -283,15 +302,17 @@ export class Metrics {
             ...(shown.costs ? [`Costes ${eur(out)}`] : []),
           ].join('\n'),
         parts: this.share(balance, balance({}), eur),
-        // Una finca o una parcela tiene su cuenta en su ficha; la de la empresa está en Costes.
-        link: place.plotId
-          ? `/campo/parcelas/${place.plotId}/resultado`
-          : place.farmId
-            ? `/campo/fincas/${place.farmId}/resultado`
-            : this.session.can('costs.manage')
-              ? '/costes'
-              : '/ventas',
-        query: range,
+        // Una finca, una parcela o un cultivo tiene su cuenta en su ficha; la de la empresa está en Costes.
+        link: place.cropId
+          ? `/campo/cultivos/${place.cropId}/resultado`
+          : place.plotId
+            ? `/campo/parcelas/${place.plotId}/resultado`
+            : place.farmId
+              ? `/campo/fincas/${place.farmId}/resultado`
+              : this.session.can('costs.manage')
+                ? '/costes'
+                : '/ventas',
+        query: place.cropId ? { ...query, cropId: null } : range,
       },
     ];
   });
@@ -299,21 +320,28 @@ export class Metrics {
   /** Reparte un total entre las partes. Al final va lo que no es de ninguna: ventas sin lote y gastos generales. */
   private share(amount: (place: Place) => number, total: number, write: (n: number) => string) {
     if (!this.parts().length) return [];
+    const crops = this.by() === 'crop' && !this.place().cropId;
     const all = this.parts()
       .map((p) => ({ name: p.name, value: amount(p.place) }))
+      // De los cultivos solo interesan los que tienen algo; las parcelas de una finca salen todas.
+      .filter((p) => p.value || !(crops || this.place().cropId))
       .sort((a, b) => b.value - a.value);
     const add = (rows: { value: number }[]) => rows.reduce((s, p) => s + p.value, 0);
     const rest = [
-      { name: 'Las demás', value: add(all.slice(TOP)) },
-      { name: 'Sin parcela', value: total - add(all) },
+      { name: crops ? 'Los demás' : 'Las demás', value: add(all.slice(TOP)) },
+      { name: crops ? 'Sin cultivo o archivado' : 'Sin parcela', value: total - add(all) },
     ];
     return [...all.slice(0, TOP), ...rest.filter((r) => Math.abs(r.value) > 0.01)].map((p) => ({
       name: p.name,
       text: write(p.value),
     }));
   }
-  protected filter({ farmId, plotId }: { farmId: string; plotId: string }) {
-    const queryParams = { farmId: (!this.fixed() && farmId) || null, plotId: plotId || null };
+  protected filter({ farmId, plotId, cropId }: { farmId: string; plotId: string; cropId?: string }) {
+    const queryParams = {
+      farmId: (!this.fixed() && farmId) || null,
+      plotId: plotId || null,
+      ...(cropId !== undefined && { cropId: cropId || null }),
+    };
     void this.router.navigate([], { queryParams, queryParamsHandling: 'merge', replaceUrl: true });
   }
 }

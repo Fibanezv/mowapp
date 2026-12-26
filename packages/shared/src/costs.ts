@@ -111,6 +111,7 @@ export const expenseQuery = listQuery.extend({
   /** `none`: los que no son de ninguna parcela. */
   plotId: z.union([z.uuid(), z.literal('none')]).optional(),
   farmId: farmFilter,
+  cropId: z.uuid().optional(),
   supplierId: z.uuid().optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
@@ -199,6 +200,7 @@ export interface CostRow extends CostCents {
   farmName: string | null;
   areaHa: number | null;
   /** `null`: no se indicó el cultivo. */
+  cropId: string | null;
   crop: string | null;
 }
 /** `compras`: conceptos de una compra que no entran en el almacén. `almacen`: salidas sin labor y lo que falta al corregir existencias. */

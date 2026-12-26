@@ -35,14 +35,15 @@ export class CostsController {
         continue;
       }
       const { plot, crop } = e;
-      const key = `${plot.id}|${crop ?? ''}`;
+      const key = `${plot.id}|${crop?.id ?? ''}`;
       const row = rows.get(key) ?? {
         plotId: plot.id,
         plotName: plot.name,
         farmId: plot.farm?.id ?? null,
         farmName: plot.farm?.name ?? null,
         areaHa: toNumber(plot.areaHa),
-        crop,
+        cropId: crop?.id ?? null,
+        crop: crop?.name ?? null,
         labourCents: 0,
         inputsCents: 0,
         expensesCents: 0,

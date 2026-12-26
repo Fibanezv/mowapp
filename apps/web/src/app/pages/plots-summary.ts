@@ -35,7 +35,7 @@ const TOP = 10;
         <mw-farm-plans class="mb-6" />
         <mw-metrics
           class="mb-4"
-          byPlot
+          by="plot"
           [from]="from() ?? ''"
           [to]="to() ?? ''"
           [farmId]="farmId() ?? ''"

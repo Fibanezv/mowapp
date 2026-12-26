@@ -10,14 +10,14 @@ import { amount, summary } from './activity-text';
 
 const ROWS = 5;
 
-/** Próximas tareas y últimas labores de una finca o de una parcela. */
+/** Próximas tareas y últimas labores de una finca, de una parcela o de un cultivo. */
 @Component({
   selector: 'mw-recent',
   imports: [TaskRow, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'grid items-start gap-4 lg:grid-cols-2' },
   template: `
-    <mw-tile title="Próximas tareas" [link]="base() + '/tareas'">
+    <mw-tile title="Próximas tareas" [link]="plotIds() ? '' : base() + '/tareas'">
       <ul class="-mx-2">
         @for (t of pending(); track t.id) {
           <li class="border-line border-t"><mw-task-row [task]="t" /></li>
@@ -53,6 +53,8 @@ const ROWS = 5;
 })
 export class Recent {
   readonly place = input.required<Place>();
+  /** Las parcelas de un cultivo: una tarea es de una parcela, no de lo que lleva plantado. */
+  readonly plotIds = input<string[]>();
   /** Dirección de la ficha. */
   readonly base = input.required<string>();
   private readonly farm = inject(Farm);
@@ -60,7 +62,10 @@ export class Recent {
   protected readonly summary = summary;
   protected readonly longDate = longDate;
   protected readonly pending = computed(() =>
-    within(this.farm.data()?.tasks ?? [], this.place())
+    (this.plotIds()
+      ? (this.farm.data()?.tasks ?? []).filter((t) => t.plotId && this.plotIds()!.includes(t.plotId))
+      : within(this.farm.data()?.tasks ?? [], this.place())
+    )
       .filter((t) => t.status !== 'done')
       .slice(0, ROWS),
   );

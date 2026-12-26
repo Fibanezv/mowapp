@@ -9,6 +9,7 @@ import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { HARVEST_TABS, Tabs } from '../ui/tabs';
+import { CropPicker } from '../widgets/crop';
 import { PlacePicker } from '../widgets/place';
 import { HARVEST_COLUMNS } from './activity-list';
 import { Editors } from './editors';
@@ -16,7 +17,7 @@ import { Editors } from './editors';
 /** Todas las cosechas anotadas. Los filtros viven en la dirección, como en las labores. */
 @Component({
   selector: 'mw-harvests',
-  imports: [DataTable, DateRange, Icon, PlacePicker, Scene, State, Tabs],
+  imports: [CropPicker, DataTable, DateRange, Icon, PlacePicker, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -40,6 +41,7 @@ import { Editors } from './editors';
         />
       </label>
       <mw-place [farmId]="farmId() ?? ''" [plotId]="plotId() ?? ''" (changed)="filter({ ...$event })" />
+      <mw-crop [cropId]="cropId() ?? ''" (changed)="filter({ cropId: $event })" />
       <mw-date-range [from]="from() ?? ''" [to]="to() ?? ''" (changed)="filter($event)" />
     </div>
     @if (first()) {
@@ -77,6 +79,7 @@ export class HarvestsPage {
   readonly q = input<string>();
   readonly farmId = input<string>();
   readonly plotId = input<string>();
+  readonly cropId = input<string>();
   readonly from = input<string>();
   readonly to = input<string>();
   readonly sort = input<string>();
@@ -84,7 +87,7 @@ export class HarvestsPage {
 
   protected readonly list = live<Page<ActivityView>>(() => {
     const params: Record<string, string> = { kind: 'cosecha' };
-    for (const key of ['q', 'farmId', 'plotId', 'from', 'to', 'sort', 'page'] as const) {
+    for (const key of ['q', 'farmId', 'plotId', 'cropId', 'from', 'to', 'sort', 'page'] as const) {
       const value = this[key]();
       if (value) params[key] = value;
     }
@@ -100,7 +103,7 @@ export class HarvestsPage {
     () =>
       this.list.hasValue() &&
       !this.list.value().total &&
-      ![this.q(), this.farmId(), this.plotId(), this.from(), this.to()].some(Boolean),
+      ![this.q(), this.farmId(), this.plotId(), this.cropId(), this.from(), this.to()].some(Boolean),
   );
   protected readonly columns = HARVEST_COLUMNS;
 

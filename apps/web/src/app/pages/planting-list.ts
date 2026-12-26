@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { PLANTING_LABELS, type PlantingView } from '@mowapp/shared';
+import { RouterLink } from '@angular/router';
 import { longDate, num } from '../core/format';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { Editors } from './editors';
 
-/** Lo que hay y ha habido plantado en una parcela. Aquí se añade y se corrige. */
+/** Lo que hay y ha habido plantado en una parcela, o las parcelas de un cultivo. Aquí se añade y se corrige. */
 @Component({
   selector: 'mw-plantings',
-  imports: [Icon],
+  imports: [Icon, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -18,9 +19,9 @@ import { Editors } from './editors';
         <button
           class="btn btn-quiet"
           [attr.aria-label]="label()"
-          (click)="editors.planting(undefined, plotId())"
+          (click)="editors.planting(undefined, plotId(), cropId())"
         >
-          <mw-icon name="plus" [size]="18" />Añadir cultivo
+          <mw-icon name="plus" [size]="18" />{{ cropId() ? 'Añadir a una parcela' : 'Añadir cultivo' }}
         </button>
       }
     </header>
@@ -28,7 +29,12 @@ import { Editors } from './editors';
       @for (c of list(); track c.id) {
         <li class="border-line flex min-h-14 items-center gap-3 border-t py-2">
           <div class="min-w-0 flex-1 leading-snug">
-            <p class="font-medium">{{ c.crop }}{{ c.variety ? ', ' + c.variety : '' }}</p>
+            <p class="font-medium">
+              <a
+                class="-my-2.5 inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+                [routerLink]="cropId() ? ['/campo/parcelas', c.plotId] : ['/campo/cultivos', c.cropId]"
+                >{{ cropId() ? c.plotName : c.crop }}</a>{{ c.variety ? ', ' + c.variety : '' }}
+            </p>
             <p class="text-ink-2 text-sm">{{ detail(c) }}</p>
           </div>
           <span class="text-sm" [class]="c.status === 'active' ? 'font-semibold' : 'text-ink-2'">{{
@@ -37,8 +43,8 @@ import { Editors } from './editors';
           @if (canEdit() && !c.locked) {
             <button
               class="btn btn-quiet btn-icon"
-              [attr.aria-label]="'Editar ' + c.crop"
-              (click)="editors.planting(c, plotId())"
+              [attr.aria-label]="'Editar ' + (cropId() ? c.plotName : c.crop)"
+              (click)="editors.planting(c, c.plotId)"
             >
               <mw-icon name="edit" [size]="18" />
             </button>
@@ -46,7 +52,9 @@ import { Editors } from './editors';
         </li>
       } @empty {
         @if (list()) {
-          <li class="text-ink-2 border-line border-t py-3">Sin cultivos anotados.</li>
+          <li class="text-ink-2 border-line border-t py-3">
+            {{ cropId() ? 'Todavía no se ha plantado en ninguna parcela.' : 'Sin cultivos anotados.' }}
+          </li>
         }
       }
     </ul>
@@ -54,7 +62,9 @@ import { Editors } from './editors';
 })
 export class PlantingList {
   readonly title = input.required<string>();
-  readonly plotId = input.required<string>();
+  readonly plotId = input('');
+  /** Con él, la lista es de sus parcelas. */
+  readonly cropId = input('');
   /** `null` mientras se cargan. */
   readonly list = input.required<PlantingView[] | null>();
   /** Nombre completo del botón cuando hay varias parcelas a la vista. */

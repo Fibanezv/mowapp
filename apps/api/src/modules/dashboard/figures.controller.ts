@@ -39,13 +39,13 @@ function split(cents: number, weights: number[]): number[] {
 }
 
 /** Suma las filas que solo se distinguen en sus cantidades. */
-function group<T extends { month: string; plotId: string | null; kind?: string }>(
+function group<T extends { month: string; plotId: string | null; cropId: string | null; kind?: string }>(
   rows: T[],
   add: (sum: T, row: T) => void,
 ) {
   const groups = new Map<string, T>();
   for (const row of rows) {
-    const key = `${row.month} ${row.plotId} ${row.kind}`;
+    const key = `${row.month} ${row.plotId} ${row.cropId} ${row.kind}`;
     const sum = groups.get(key);
     if (sum) add(sum, row);
     else groups.set(key, { ...row });
@@ -53,7 +53,7 @@ function group<T extends { month: string; plotId: string | null; kind?: string }
   return [...groups.values()];
 }
 
-/** Horas, riego, cosecha, ventas y costes por mes y parcela. Con esto cada pantalla suma la finca o la parcela que enseña. */
+/** Horas, riego, cosecha, ventas y costes por mes, parcela y cultivo. Con esto cada pantalla suma lo que enseña. */
 @Controller('figures')
 @Anyone()
 export class FiguresController {
@@ -89,6 +89,7 @@ export class FiguresController {
         waterLiters: true,
         plotId: true,
         plot: { select: { farmId: true } },
+        planting: { select: { cropId: true } },
       },
     });
     return group(
@@ -96,6 +97,7 @@ export class FiguresController {
         month: monthOf(a.performedAt),
         plotId: a.plotId,
         farmId: a.plot.farmId,
+        cropId: a.planting?.cropId ?? null,
         kind: a.kind as ActivityKind,
         count: 1,
         minutes: (a.durationMinutes ?? 0) * (a.people ?? 1),
@@ -121,6 +123,7 @@ export class FiguresController {
         month: monthOf(e.date),
         plotId: e.plot?.id ?? null,
         farmId: e.plot?.farm?.id ?? null,
+        cropId: (e.plot && e.crop?.id) ?? null,
         cents: e.cents,
       })),
       (sum, row) => {
@@ -130,7 +133,7 @@ export class FiguresController {
   }
 
   /**
-   * Una venta es de la parcela donde se cosechó el lote vendido. Si el lote salió de varias, se reparte
+   * Una venta es de la parcela y el cultivo de los que se cosechó el lote vendido. Si el lote salió de varias, se reparte
    * por lo que entró de cada una. Lo que no tiene lote, o su lote no viene de una cosecha, no es de ninguna.
    */
   private async sales(organizationId: string, date: { gte: Date; lte: Date }): Promise<SalesFigure[]> {
@@ -156,22 +159,25 @@ export class FiguresController {
       const month = monthOf(o.date);
       const parts = o.lines.flatMap((l) => {
         const net = l.totalCents - l.returns.reduce((s, r) => s + r.amountCents, 0);
-        const from = (l.lotId && origins.get(l.lotId)) || [{ plotId: null, farmId: null, entered: 1 }];
+        const from = (l.lotId && origins.get(l.lotId)) || [
+          { plotId: null, farmId: null, cropId: null, entered: 1 },
+        ];
         const cents = split(
           net,
           from.map((p) => p.entered),
         );
-        return from.map(({ plotId, farmId }, i) => ({ plotId, farmId, cents: cents[i]! }));
+        return from.map(({ plotId, farmId, cropId }, i) => ({ plotId, farmId, cropId, cents: cents[i]! }));
       });
       // Un cobro es del pedido entero. Si se ha cobrado de más, lo que sobra no es venta.
       const paid = split(
         Math.min(o.paidCents, o.totalCents),
         parts.map((p) => p.cents),
       );
-      return parts.map(({ plotId, farmId, cents }, i) => ({
+      return parts.map(({ plotId, farmId, cropId, cents }, i) => ({
         month,
         plotId,
         farmId,
+        cropId,
         paidCents: paid[i]!,
         pendingCents: cents - paid[i]!,
       }));
@@ -189,16 +195,25 @@ export class FiguresController {
       select: {
         lotId: true,
         delta: true,
-        sourceActivity: { select: { plotId: true, plot: { select: { farmId: true } } } },
+        sourceActivity: {
+          select: {
+            plotId: true,
+            plot: { select: { farmId: true } },
+            planting: { select: { cropId: true } },
+          },
+        },
       },
       orderBy: { id: 'asc' },
     });
-    const lots = new Map<string, { plotId: string; farmId: string | null; entered: number }[]>();
+    const lots = new Map<
+      string,
+      { plotId: string; farmId: string | null; cropId: string | null; entered: number }[]
+    >();
     for (const { lotId, delta, sourceActivity } of entries) {
-      const { plotId, plot } = sourceActivity!;
+      const { plotId, plot, planting } = sourceActivity!;
       lots.set(lotId!, [
         ...(lots.get(lotId!) ?? []),
-        { plotId, farmId: plot.farmId, entered: delta.toNumber() },
+        { plotId, farmId: plot.farmId, cropId: planting?.cropId ?? null, entered: delta.toNumber() },
       ]);
     }
     return lots;

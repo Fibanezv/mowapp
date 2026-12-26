@@ -9,6 +9,7 @@ import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { Tabs, WORK_TABS } from '../ui/tabs';
+import { CropPicker } from '../widgets/crop';
 import { PlacePicker } from '../widgets/place';
 import { activityColumns } from './activity-list';
 import { Editors } from './editors';
@@ -16,7 +17,7 @@ import { Editors } from './editors';
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
   selector: 'mw-activities',
-  imports: [DataTable, DateRange, Icon, PlacePicker, Scene, State, Tabs],
+  imports: [CropPicker, DataTable, DateRange, Icon, PlacePicker, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -40,6 +41,7 @@ import { Editors } from './editors';
         />
       </label>
       <mw-place [farmId]="farmId() ?? ''" [plotId]="plotId() ?? ''" (changed)="filter({ ...$event })" />
+      <mw-crop [cropId]="cropId() ?? ''" (changed)="filter({ cropId: $event })" />
       <mw-date-range [from]="from() ?? ''" [to]="to() ?? ''" (changed)="filter($event)" />
       <div class="flex flex-wrap gap-1" role="group" aria-label="Tipo de labor">
         @for (k of kinds; track k.id) {
@@ -90,6 +92,7 @@ export class ActivitiesPage {
   readonly kind = input<string>();
   readonly farmId = input<string>();
   readonly plotId = input<string>();
+  readonly cropId = input<string>();
   readonly from = input<string>();
   readonly to = input<string>();
   readonly sort = input<string>();
@@ -103,7 +106,7 @@ export class ActivitiesPage {
 
   protected readonly list = live<Page<ActivityView>>(() => {
     const params: Record<string, string> = {};
-    for (const key of ['q', 'kind', 'farmId', 'plotId', 'from', 'to', 'sort', 'page'] as const) {
+    for (const key of ['q', 'kind', 'farmId', 'plotId', 'cropId', 'from', 'to', 'sort', 'page'] as const) {
       const value = this[key]();
       if (value) params[key] = value;
     }
@@ -123,7 +126,8 @@ export class ActivitiesPage {
       !this.q() &&
       !this.kind() &&
       !this.farmId() &&
-      !this.plotId(),
+      !this.plotId() &&
+      !this.cropId(),
   );
 
   private timer?: ReturnType<typeof setTimeout>;

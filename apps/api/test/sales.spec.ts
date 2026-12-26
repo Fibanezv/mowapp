@@ -524,7 +524,7 @@ describe('cifras', () => {
       (await call('get', `/figures?from=${from}&to=${to}`).expect(200)).body as Figures;
     const now = await read('2026-01-01', '2026-12-31');
     expect(now.owed).toEqual({ pendingCents: 200, overdueCents: 100 });
-    const loose = { plotId: null, farmId: null, paidCents: 0, pendingCents: 100 };
+    const loose = { plotId: null, farmId: null, cropId: null, paidCents: 0, pendingCents: 100 };
     expect(now.sales).toEqual([{ ...loose, month: '2026-03' }]);
     expect((await read('2020-01-01', '2020-03-01')).sales).toEqual([{ ...loose, month: '2020-03' }]);
     expect((await read('2020-01-01', '2020-02-29')).sales).toEqual([]);
@@ -545,6 +545,8 @@ describe('cifras', () => {
     ])
       plots.push((await add('plots', { ...forms.plot, name, farmId })).id);
     const [una, otra] = plots as [string, string];
+    const crop = (await add('crops', { ...forms.crop, name: 'Romero' })).id;
+    const planting = (await add('plantings', { ...forms.planting, plotId: una, cropId: crop })).id;
     const item = (await add('items', { ...forms.item, name: 'Miel', trackLots: true, category: 'cosecha' }))
       .id;
     // De un mismo lote, 3 kg salen de una parcela y 1 kg de la otra.
@@ -556,6 +558,7 @@ describe('cifras', () => {
         ...forms.activity,
         kind: 'cosecha',
         plotId,
+        plantingId: plotId === una ? planting : '',
         date: '2026-02-10',
         hours: '1',
         people: '2',
@@ -568,6 +571,7 @@ describe('cifras', () => {
       ...forms.activity,
       kind: 'cosecha',
       plotId: una,
+      plantingId: planting,
       date: '2026-02-11',
       hours: '1',
       quantity: '9',
@@ -602,6 +606,11 @@ describe('cifras', () => {
       [null, 500],
     ]);
     expect(sales!.reduce((s, r) => s + r.paidCents, 0)).toBe(751);
+    // La venta y la cosecha llegan también al cultivo del lote.
+    expect(sales!.filter((s) => s.cropId).map((s) => [s.cropId, s.plotId])).toEqual([[crop, una]]);
+    const ofCrop = (await call('get', `/activities?cropId=${crop}`).expect(200)).body;
+    expect([ofCrop.total, ofCrop.items[0].plotId]).toEqual([2, una]);
+    expect((await call('get', `/plantings?cropId=${crop}`).expect(200)).body).toHaveLength(1);
     const done = (plotId: string) => {
       const row = work.find((w) => w.plotId === plotId)!;
       return [row.month, row.kind, row.count, row.minutes, row.harvestKg];

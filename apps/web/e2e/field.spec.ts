@@ -149,6 +149,9 @@ test('cultivo, campaña y siembra de principio a fin', async ({ page }) => {
   await dialog.getByLabel('Nombre').fill(crop);
   await dialog.getByLabel('Variedades').fill('Pedrosillano\nLechoso');
   await dialog.getByRole('button', { name: 'Guardar' }).click();
+  // Sin plantar todavía, sale entre lo que hay que revisar.
+  await expect(page.locator('mw-tile').filter({ hasText: 'Por revisar' })).toContainText(crop);
+  await page.goto('/campo/cultivos/detalle');
   await expect(page.getByRole('listitem').filter({ hasText: crop })).toContainText('Pedrosillano, Lechoso');
 
   await page.getByRole('link', { name: 'Campañas' }).click();
@@ -198,7 +201,7 @@ test('cultivo, campaña y siembra de principio a fin', async ({ page }) => {
   await page.getByRole('link', { name: 'Campañas' }).click();
   await page.getByRole('button', { name: `Editar ${campaign}` }).click();
   await remove();
-  await page.getByRole('link', { name: 'Cultivos' }).click();
+  await page.goto('/campo/cultivos/detalle');
   await page.getByRole('button', { name: `Editar ${crop}` }).click();
   await remove();
   await expect(page.getByText(crop, { exact: true })).toHaveCount(0);

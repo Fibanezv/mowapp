@@ -13,6 +13,9 @@ export type PlacePageId = (typeof FARM_PAGES)[number]['id'];
 /** Las de una parcela: las mismas, sin sus parcelas. */
 export const PLOT_PAGES = FARM_PAGES.filter((p) => p.id !== 'parcelas');
 
+/** Las de un cultivo. Las tareas son de una parcela, no de lo que lleva plantado. */
+export const CROP_PAGES = FARM_PAGES.filter((p) => p.id !== 'cultivos' && p.id !== 'tareas');
+
 /** `/campo/<sección>/:id` y, detrás, una de sus pestañas. */
 const file = (section: string, pages: readonly { id: string }[]) => (url: UrlSegment[]) => {
   const [campo, own, id, ver] = url;
@@ -21,4 +24,5 @@ const file = (section: string, pages: readonly { id: string }[]) => (url: UrlSeg
   return { consumed: url, posParams: { id, ...(ver && { ver }) } };
 };
 export const farmFile = file('fincas', FARM_PAGES);
+export const cropFile = file('cultivos', CROP_PAGES);
 export const plotFile = file('parcelas', PLOT_PAGES);

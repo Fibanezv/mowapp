@@ -11,8 +11,12 @@ export const listQuery = z.object({
 
 /** `none`: parcelas que no están en ninguna finca. */
 export const farmFilter = z.union([z.uuid(), z.literal('none')]).optional();
-/** De qué finca o parcela se quieren los datos; vacío, de toda la empresa. */
-export const placeQuery = z.object({ farmId: farmFilter, plotId: z.uuid().optional() });
+/** De qué finca, parcela o cultivo se quieren los datos; vacío, de toda la empresa. */
+export const placeQuery = z.object({
+  farmId: farmFilter,
+  plotId: z.uuid().optional(),
+  cropId: z.uuid().optional(),
+});
 export type PlaceQuery = z.infer<typeof placeQuery>;
 
 export interface Page<T> {
@@ -74,6 +78,8 @@ interface Figure {
   month: string;
   plotId: string | null;
   farmId: string | null;
+  /** `null`: no se anotó el cultivo. */
+  cropId: string | null;
 }
 export interface WorkFigure extends Figure {
   kind: ActivityKind;

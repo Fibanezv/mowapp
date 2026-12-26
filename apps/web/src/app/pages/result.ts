@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { CostSummary, Page } from '@mowapp/shared';
+import { areaOf, Crops } from '../core/crops';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { eur, longDate, money, num, todayIso } from '../core/format';
@@ -17,7 +18,7 @@ import { PlacePicker } from '../widgets/place';
 import { CostsEditors } from './costs-editors';
 import { ExpenseList } from './expense-list';
 
-/** Ventas y costes de una finca o de una parcela, en céntimos. */
+/** Ventas y costes de una finca, de una parcela o de un cultivo, en céntimos. */
 interface Account {
   name: string;
   areaHa: number;
@@ -27,6 +28,7 @@ interface Account {
   inputs: number;
   expenses: number;
 }
+type Row = Parameters<typeof within>[0][number];
 interface Line {
   label: string;
   cents: number;
@@ -43,7 +45,7 @@ const sold = (a: Account) => a.paid + a.pending;
 const spent = (a: Account) => a.labour + a.inputs + a.expenses;
 const some = (cents: number) => (cents ? eur(cents) : '–');
 
-/** La cuenta de una finca o de una parcela: lo vendido, lo que ha costado y lo que queda. */
+/** La cuenta de una finca, de una parcela o de un cultivo: lo vendido, lo que ha costado y lo que queda. */
 @Component({
   selector: 'mw-result',
   imports: [Bars, DataTable, ExpenseList, Icon, PeriodPicker, PlacePicker, RouterLink, State],
@@ -54,7 +56,13 @@ const some = (cents: number) => (cents ? eur(cents) : '–');
       <p class="text-ink-2">{{ span() }}</p>
       <div class="flex flex-wrap items-end gap-2 max-sm:w-full sm:justify-end">
         @if (plots()) {
-          <mw-place bare fixed [farmId]="farmId()" [plotId]="plotId()" (changed)="filter($event.plotId)" />
+          <mw-place
+            bare
+            [fixed]="!cropId()"
+            [farmId]="farmId()"
+            [plotId]="plotId()"
+            (changed)="filter($event)"
+          />
         }
         <mw-period
           bare
@@ -159,10 +167,13 @@ const some = (cents: number) => (cents ? eur(cents) : '–');
       }
       <p class="text-ink-2 mt-3 max-w-prose text-sm">
         @if (sees().sales) {
-          Las ventas son de los lotes cosechados aquí.
+          Las ventas son de los lotes {{ cropId() ? 'de este cultivo' : 'cosechados aquí' }}.
         }
         @if (sees().costs) {
           La mano de obra y los productos salen de las labores. Los costes generales no se reparten.
+        }
+        @if (cropId()) {
+          Lo que se anotó sin indicar el cultivo no se cuenta.
         }
       </p>
     }
@@ -171,12 +182,14 @@ const some = (cents: number) => (cents ? eur(cents) : '–');
 export class Result {
   readonly farmId = input('');
   readonly plotId = input('');
-  /** Deja elegir una parcela de la finca. */
+  readonly cropId = input('');
+  /** Deja elegir una parcela de la finca o del cultivo. */
   readonly plots = input(true);
   readonly from = input('');
   readonly to = input('');
   protected readonly editors = inject(CostsEditors);
   private readonly farm = inject(Farm);
+  private readonly crops = inject(Crops);
   private readonly router = inject(Router);
   private readonly session = inject(Session);
   protected readonly money = money;
@@ -185,9 +198,10 @@ export class Result {
     costs: this.session.can('costs.manage'),
   }));
   private readonly period = computed(() => readPeriod(this.from(), this.to()) ?? lastYear(todayIso()));
-  private readonly place = computed((): Place =>
-    this.plotId() ? { plotId: this.plotId() } : { farmId: this.farmId() },
-  );
+  private readonly place = computed((): Place => ({
+    ...(this.cropId() && { cropId: this.cropId() }),
+    ...(this.plotId() ? { plotId: this.plotId() } : this.farmId() && { farmId: this.farmId() }),
+  }));
   /** Lo que admite la lista de gastos. */
   protected readonly filters = computed((): Record<string, string> => ({
     ...this.place(),
@@ -228,18 +242,19 @@ export class Result {
     ].join('\n');
 
   private readonly own = computed(() => {
-    const all = this.farm.plots();
-    const { farmId, plotId } = this.place();
-    if (plotId) return all.filter((p) => p.id === plotId);
-    return this.farm.sites().find((s) => s.id === farmId)?.plots ?? [];
+    const { farmId, plotId, cropId } = this.place();
+    const plots = this.farm
+      .sites()
+      .filter((s) => !farmId || s.id === farmId)
+      .flatMap((s) => s.plots)
+      .filter((p) => !plotId || p.id === plotId);
+    if (!cropId) return plots;
+    // De un cultivo, las parcelas donde está y las que tienen ventas o costes suyos en estas fechas.
+    const name = this.crops.list().find((c) => c.id === cropId)?.name;
+    const rows = [...(this.data.shown()?.sales ?? []), ...(this.summary()?.rows ?? [])];
+    return plots.filter((p) => p.crop === name || within<Row>(rows, { cropId, plotId: p.id }).length);
   });
-  protected readonly account = computed(() =>
-    this.read(
-      '',
-      this.own().reduce((sum, p) => sum + (p.areaHa ?? 0), 0),
-      this.place(),
-    ),
-  );
+  protected readonly account = computed(() => this.read('', areaOf(this.own()), this.place()));
   protected readonly title = computed(() =>
     !this.sees().costs ? 'Ventas' : this.sees().sales ? 'Resultado' : 'Costes',
   );
@@ -274,7 +289,7 @@ export class Result {
     const items = this.plotId()
       ? []
       : this.own()
-          .map((p) => this.read(p.name, p.areaHa ?? 0, { plotId: p.id }))
+          .map((p) => this.read(p.name, p.areaHa ?? 0, { ...this.place(), plotId: p.id }))
           .sort((a, b) => this.balance(b) - this.balance(a) || a.name.localeCompare(b.name));
     return { items, total: items.length, page: 1, pageSize: Math.max(1, items.length) };
   });
@@ -338,9 +353,9 @@ export class Result {
       expenses: add(costs, (c) => c.expensesCents),
     };
   }
-  protected filter(plotId: string) {
+  protected filter({ farmId, plotId }: { farmId: string; plotId: string }) {
     void this.router.navigate([], {
-      queryParams: { plotId: plotId || null },
+      queryParams: { ...(this.cropId() && { farmId: farmId || null }), plotId: plotId || null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });

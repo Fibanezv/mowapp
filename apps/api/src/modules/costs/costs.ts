@@ -6,13 +6,13 @@ import type { Prisma } from '../../generated/prisma/client.js';
 const plot = {
   select: { id: true, name: true, areaHa: true, farm: { select: { id: true, name: true } } },
 } as const;
-const planting = { select: { crop: { select: { name: true } } } } as const;
+const planting = { select: { crop: { select: { id: true, name: true } } } } as const;
 
 /** Algo que ha costado dinero un día: de una parcela o general. */
 export type CostEntry = { date: Date; cents: number } & (
   | {
       plot: Prisma.PlotGetPayload<typeof plot>;
-      crop: string | null;
+      crop: { id: string; name: string } | null;
       kind: Extract<keyof CostRow, `${string}Cents`>;
     }
   | { plot: null; kind: GeneralCost }
@@ -56,7 +56,7 @@ export async function readCosts(
 
   const entries: CostEntry[] = [
     ...activities.flatMap((a): CostEntry[] => {
-      const from = { date: a.performedAt, plot: a.plot, crop: a.planting?.crop.name ?? null };
+      const from = { date: a.performedAt, plot: a.plot, crop: a.planting?.crop ?? null };
       return [
         { ...from, kind: 'labourCents', cents: labourCents(a) },
         { ...from, kind: 'inputsCents', cents: spentCents(usedIn(a.movements)) },
@@ -67,7 +67,7 @@ export async function readCosts(
         ? {
             date: e.date,
             plot: e.plot,
-            crop: e.planting?.crop.name ?? null,
+            crop: e.planting?.crop ?? null,
             kind: 'expensesCents',
             cents: e.amountCents,
           }

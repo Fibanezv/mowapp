@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import type { CanDeactivateFn, Routes } from '@angular/router';
-import { farmFile, plotFile } from './pages/place-tabs';
+import { cropFile, farmFile, plotFile } from './pages/place-tabs';
 import { allowed, passwordPending, signedIn, signedOut } from './core/session';
 import { Confirm } from './ui/confirm';
 
@@ -88,8 +88,19 @@ export const routes: Routes = [
       },
       {
         path: 'campo/cultivos',
+        pathMatch: 'full',
         title: 'Cultivos · Mowapp',
-        loadComponent: () => import('./pages/crops').then((m) => m.CropsPage),
+        loadComponent: () => import('./pages/crops-summary').then((m) => m.CropsSummaryPage),
+      },
+      {
+        path: 'campo/cultivos/detalle',
+        title: 'Detalle de Cultivos · Mowapp',
+        loadComponent: () => import('./pages/crops-detail').then((m) => m.CropsDetailPage),
+      },
+      {
+        matcher: cropFile,
+        title: 'Ficha del cultivo · Mowapp',
+        loadComponent: () => import('./pages/crop').then((m) => m.CropPage),
       },
       {
         path: 'campo/campanas',

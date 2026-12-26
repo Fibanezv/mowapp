@@ -4,6 +4,7 @@ import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from '@mowapp/shared';
 import { DateRange } from '../ui/date-range';
 import { Icon } from '../ui/icon';
 import { COSTS_TABS, Tabs } from '../ui/tabs';
+import { CropPicker } from '../widgets/crop';
 import { PlacePicker } from '../widgets/place';
 import { CostsEditors } from './costs-editors';
 import { ExpenseList } from './expense-list';
@@ -11,7 +12,7 @@ import { ExpenseList } from './expense-list';
 /** Los filtros viven en la dirección, como en los pedidos. */
 @Component({
   selector: 'mw-expenses-page',
-  imports: [DateRange, ExpenseList, Icon, PlacePicker, Tabs],
+  imports: [CropPicker, DateRange, ExpenseList, Icon, PlacePicker, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -46,6 +47,7 @@ import { ExpenseList } from './expense-list';
         [plotId]="plotId() ?? ''"
         (changed)="filter({ ...$event })"
       />
+      <mw-crop [cropId]="cropId() ?? ''" (changed)="filter({ cropId: $event })" />
       <mw-date-range [from]="from() ?? ''" [to]="to() ?? ''" (changed)="filter($event)" />
       @if (active()) {
         <button class="btn btn-quiet" (click)="clear()">Quitar filtros</button>
@@ -59,6 +61,7 @@ export class ExpensesPage {
   readonly category = input<string>();
   readonly farmId = input<string>();
   readonly plotId = input<string>();
+  readonly cropId = input<string>();
   readonly from = input<string>();
   readonly to = input<string>();
   protected readonly editors = inject(CostsEditors);
@@ -81,6 +84,7 @@ export class ExpensesPage {
       category: this.category(),
       farmId: this.farmId(),
       plotId: this.plotId(),
+      cropId: this.cropId(),
       from: this.from(),
       to: this.to(),
     };

@@ -10,10 +10,11 @@ export function mustExist<T>(row: T | null): T {
   return row;
 }
 
-/** Filtro de lo que cuelga de una parcela, por parcela o por finca. */
-export const inPlace = ({ farmId, plotId }: PlaceQuery) => ({
+/** Filtro de lo que cuelga de una parcela, por parcela, por finca o por cultivo. */
+export const inPlace = ({ farmId, plotId, cropId }: PlaceQuery) => ({
   ...(plotId && { plotId }),
   ...(farmId && { plot: { is: { farmId: farmId === 'none' ? null : farmId } } }),
+  ...(cropId && { planting: { is: { cropId } } }),
 });
 
 /** Lo que tiene historial no se borra. */

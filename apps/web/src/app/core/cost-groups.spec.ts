@@ -8,6 +8,7 @@ const row = (plotId: string, crop: string | null, areaHa: number | null, labourC
   farmId: plotId === 'C' ? null : 'f1',
   farmName: plotId === 'C' ? null : 'Alta',
   areaHa,
+  cropId: crop,
   crop,
   labourCents,
   inputsCents: 100,

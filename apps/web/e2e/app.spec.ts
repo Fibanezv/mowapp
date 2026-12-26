@@ -42,7 +42,7 @@ test('el panel resume cada finca y desde él se entra en la finca y en la parcel
   await page.getByRole('link', { name: /^Carrascal Alto/ }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'Ficha de Carrascal Alto' })).toBeVisible();
-  await expect(page).toHaveURL(/campo\/parcelas\/[\w-]+$/);
+  await expect(page).toHaveURL(/campo\/parcelas\/[\w-]{36}$/);
 });
 
 test('el calendario del panel enseña las tareas de cada día y añade otras', async ({ page }) => {
@@ -371,7 +371,7 @@ test('Parcelas tiene su resumen, su detalle y una ficha por parcela', async ({ p
   await expect(list.locator('> li').filter({ hasText: 'El Llano' })).toContainText(/Cosecha\s*[\d.]+ kg/);
   await list.getByRole('link', { name: 'Huerto de Casa', exact: true }).click();
 
-  await expect(page).toHaveURL(/campo\/parcelas\/[\w-]+$/);
+  await expect(page).toHaveURL(/campo\/parcelas\/[\w-]{36}$/);
   const id = page.url().split('/').pop()!;
   const sheet = main.getByRole('region', { name: 'Ficha de Huerto de Casa' });
   expect(await sheet.locator('mw-plot-plan path').count()).toBeGreaterThan(8);
@@ -415,6 +415,76 @@ test('Parcelas tiene su resumen, su detalle y una ficha por parcela', async ({ p
   }
   await page.goto('/campo/parcelas/no-existe');
   await expect(main).toContainText('Esta parcela no existe');
+});
+
+test('Cultivos tiene su resumen, su detalle y una ficha por cultivo', async ({ page }) => {
+  await page.goto('/campo/cultivos');
+  const main = page.getByRole('main');
+  const tabs = main.getByRole('navigation', { name: 'Cultivos', exact: true }).getByRole('link');
+  await expect(tabs).toHaveText(['Resumen', 'Detalle']);
+  await expect(main.getByRole('list', { name: 'Cultivos en curso' })).toContainText('Lavandín');
+  const metrics = main.getByRole('region', { name: 'Actividad y resultados' });
+  // Las tarjetas se reparten por cultivos y, con uno elegido, por sus parcelas.
+  await expect(metrics.locator('dl').first()).toContainText('Trigo blando');
+  await metrics.getByLabel('Cultivo').selectOption({ label: 'Trigo blando' });
+  await expect(metrics).toContainText('Trigo blando, del');
+  await expect(metrics.locator('dl').first()).toContainText('El Llano');
+  await expect(metrics.locator('dl').first()).not.toContainText('Viña Vieja');
+
+  await tabs.filter({ hasText: 'Detalle' }).click();
+  const list = main.getByRole('list', { name: 'Lista de cultivos' });
+  const wheat = list.locator('> li').filter({ hasText: 'Trigo blando' });
+  await expect(wheat).toContainText('El Llano');
+  await expect(wheat).toContainText(/Rendimiento\s*[\d.]+ kg\/ha/);
+  await list.getByRole('link', { name: 'Encina micorrizada', exact: true }).click();
+
+  await expect(page).toHaveURL(/campo\/cultivos\/[\w-]{36}$/);
+  const id = page.url().split('/').pop()!;
+  const sheet = main.getByRole('region', { name: 'Ficha de Encina micorrizada' });
+  const where = sheet.getByRole('region', { name: 'Dónde está' });
+  await expect(where.getByRole('link')).toHaveCount(2);
+  await expect(where).toContainText('Carrascal Alto');
+  await expect(metrics).toContainText('Encina micorrizada, del');
+  await metrics.getByRole('link', { name: 'Resultado' }).click();
+  await expect(page).toHaveURL(new RegExp(`${id}/resultado`));
+  const result = sheet.getByRole('table', { name: 'Resultado por parcela' });
+  await expect(result.locator('tbody tr')).toHaveCount(2);
+
+  const pages = sheet.getByRole('navigation', { name: 'Ficha del cultivo' }).getByRole('link');
+  await expect(pages).toHaveText(['Resumen', 'Parcelas', 'Labores', 'Cosechas', 'Resultado']);
+  await pages.filter({ hasText: 'Labores' }).click();
+  await expect(sheet.locator('tbody tr').first()).toContainText('Encina micorrizada');
+  await expect(sheet.locator('tbody tr').filter({ hasNotText: 'Encina micorrizada' })).toHaveCount(0);
+  await sheet.getByLabel('Parcela').selectOption({ label: 'La Umbría' });
+  await expect(sheet.locator('tbody tr').filter({ hasNotText: 'La Umbría' })).toHaveCount(0);
+  await sheet.getByRole('link', { name: 'Buscar por texto, tipo o fecha' }).click();
+  await expect(main.getByRole('combobox', { name: 'Cultivo' }).locator('option:checked')).toHaveText(
+    'Encina micorrizada',
+  );
+
+  // Desde el cultivo se elige la parcela.
+  await page.goto(`/campo/cultivos/${id}/parcelas`);
+  await sheet.getByRole('button', { name: 'Añadir a una parcela' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Cultivo', { exact: true }).locator('option:checked')).toHaveText(
+    'Encina micorrizada',
+  );
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(dialog.getByLabel('Parcela')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await sheet.getByRole('link', { name: 'Carrascal Alto' }).first().click();
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Carrascal Alto');
+
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const tab of ['', '/parcelas', '/labores', '/cosechas', '/resultado']) {
+    await page.goto(`/campo/cultivos/${id}${tab}`);
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('Encina micorrizada');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(
+      0,
+    );
+  }
+  await page.goto('/campo/cultivos/no-existe');
+  await expect(main).toContainText('Este cultivo no existe');
 });
 
 test('la agenda lleva al lado lo de hoy y la dirección antigua entra en ella', async ({ page }) => {
@@ -502,6 +572,7 @@ for (const path of [
   '/campo/parcelas/detalle',
   '/campo/parcelas/nueva',
   '/campo/cultivos',
+  '/campo/cultivos/detalle',
   '/campo/campanas',
   '/campo/fincas',
   '/campo/fincas/detalle',
