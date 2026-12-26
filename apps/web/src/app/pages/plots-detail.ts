@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { PlotView } from '@mowapp/shared';
 import { Farm } from '../core/farm';
@@ -10,8 +10,10 @@ import { lastYear } from '../core/series';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { PlotPlan } from '../ui/plot-drawing';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { PLOT_TABS, Tabs } from '../ui/tabs';
+import { Archived } from '../widgets/archived';
 import { PlacePicker } from '../widgets/place';
 
 interface Fact {
@@ -23,14 +25,25 @@ interface Fact {
 /** Cada parcela con sus datos. Aquí se editan y se archivan. */
 @Component({
   selector: 'mw-plots-detail',
-  imports: [Icon, PlacePicker, PlotPlan, RouterLink, State, Tabs],
+  imports: [Archived, Icon, PlacePicker, PlotPlan, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Parcelas</h1>
-      @if (canEdit()) {
-        <a class="btn btn-primary" routerLink="/campo/parcelas/nueva"><mw-icon name="plus" />Nueva parcela</a>
-      }
+      <div class="flex flex-wrap gap-2">
+        <mw-archived
+          path="plots"
+          to="/campo/parcelas/detalle"
+          label="Archivadas"
+          back="Volver a las parcelas"
+          [open]="archived()"
+        />
+        @if (canEdit()) {
+          <a class="btn btn-primary" routerLink="/campo/parcelas/nueva"
+            ><mw-icon name="plus" />Nueva parcela</a
+          >
+        }
+      </div>
     </header>
     <mw-tabs label="Parcelas" [tabs]="tabs" />
     @if (archived()) {
@@ -135,7 +148,11 @@ interface Fact {
             <mw-state
               [title]="farm.plots().length ? 'Esta finca no tiene parcelas' : 'Todavía no hay parcelas'"
               text="Al añadir una se dibuja su contorno sobre la foto aérea."
-            />
+            >
+              @if (!farm.plots().length) {
+                <mw-scene name="plots" />
+              }
+            </mw-state>
           </li>
         }
       </ul>
@@ -159,19 +176,18 @@ interface Fact {
     } @else {
       <mw-state class="panel p-5" kind="loading" />
     }
-    <button class="btn btn-quiet mt-4" (click)="archived.set(!archived())">
-      {{ archived() ? 'Volver a las parcelas' : 'Ver archivadas' }}
-    </button>
   `,
 })
 export class PlotsDetailPage {
+  /** Con `?archivados=1` se ve lo archivado. */
+  readonly archivados = input<string>();
+  protected readonly archived = computed(() => !!this.archivados());
   readonly farmId = input<string>();
   protected readonly farm = inject(Farm);
   private readonly records = inject(Records);
   private readonly router = inject(Router);
   private readonly session = inject(Session);
   protected readonly tabs = PLOT_TABS;
-  protected readonly archived = signal(false);
   protected readonly canEdit = computed(() => this.session.can('field.edit'));
   protected readonly year = figures(() => lastYear(todayIso()));
   protected readonly old = live<PlotView[]>(() =>

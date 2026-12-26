@@ -11,13 +11,14 @@ import { EXPENSE_CATEGORY_LABELS, type ExpenseView, type Page } from '@mowapp/sh
 import { longDate, money } from '../core/format';
 import { live } from '../core/records';
 import { type Column, DataTable } from '../ui/data-table';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { CostsEditors } from './costs-editors';
 
 /** Gastos, todos o de un solo proveedor. Al abrir uno se corrige o se borra. */
 @Component({
   selector: 'mw-expenses',
-  imports: [DataTable, State],
+  imports: [DataTable, Scene, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -26,7 +27,8 @@ import { CostsEditors } from './costs-editors';
         class="p-5"
         title="Todavía no hay gastos"
         text="Anota aquí lo que pagas y no pasa por el almacén: maquinaria, agua, seguros o trabajos contratados."
-      />
+        ><mw-scene name="orders"
+      /></mw-state>
     } @else {
       <mw-table
         caption="Gastos"

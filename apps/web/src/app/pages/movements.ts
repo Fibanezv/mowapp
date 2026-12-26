@@ -46,7 +46,7 @@ import { MovementList } from './movement-list';
         }
       </div>
     </div>
-    <section class="panel max-w-5xl" aria-label="Historial de movimientos">
+    <section class="panel max-w-5xl has-[mw-scene]:max-w-none" aria-label="Historial de movimientos">
       <mw-movements [kind]="kind()" [q]="q()" />
     </section>
   `,

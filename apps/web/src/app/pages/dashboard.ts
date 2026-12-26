@@ -33,7 +33,7 @@ import { WeatherSource } from '../widgets/weather';
             >
               <mw-scene name="plots" />
               @if (session.can('field.edit')) {
-                <a class="btn btn-primary mt-4" routerLink="/campo/parcelas/nueva"
+                <a class="btn btn-primary mt-2" routerLink="/campo/parcelas/nueva"
                   ><mw-icon name="plus" />Nueva parcela</a
                 >
               }

@@ -127,10 +127,11 @@ test('una parcela se dibuja, se corrige y se elimina', async ({ page }) => {
   await expect(sheet).toHaveCount(0);
   const list = page.getByRole('list', { name: 'Lista de parcelas' });
   await page.goto('/campo/parcelas/detalle');
-  await page.getByRole('button', { name: 'Ver archivadas' }).click();
+  await page.getByRole('link', { name: /^Archivadas/ }).click();
   await page.getByRole('button', { name: `Recuperar ${name}` }).click();
-  await page.getByRole('button', { name: 'Volver a las parcelas' }).click();
+  await page.getByRole('link', { name: 'Volver a las parcelas' }).click();
   await list.getByRole('link', { name, exact: true }).click();
+  await sheet.getByRole('button', { name: 'Datos', exact: true }).click();
   await sheet.getByRole('button', { name: 'Eliminar parcela' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Eliminar' }).click();
   await expect(sheet).toHaveCount(0);

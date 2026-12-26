@@ -7,7 +7,7 @@ import { Drawing } from './drawing';
   selector: 'mw-scene',
   imports: [Drawing],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block w-52', 'aria-hidden': 'true' },
+  host: { class: 'block w-full max-w-2xl', 'aria-hidden': 'true' },
   template: `<svg class="block w-full" viewBox="0 0 160 100"><g [mwDrawing]="layers()" /></svg>`,
 })
 export class Scene {

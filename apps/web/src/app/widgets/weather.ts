@@ -3,11 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import type { Weather } from '@mowapp/shared';
 import { num, weekdayName } from '../core/format';
 import type { Site } from '../core/sites';
-import { Icon, type IconName } from '../ui/icon';
+import { alertsOf, placeOf, whole } from '../core/weather';
+import { Icon } from '../ui/icon';
 import { SKY_LABELS, SkyIcon } from '../ui/sky-icon';
 
-/** Racha del día, en km/h, a partir de la que conviene no tratar ni trabajar en altura. */
-const STRONG_WIND = 50;
 const DAYS = 4;
 
 /** El tiempo de una finca, en la primera de sus parcelas que esté dibujada. En su tarjeta, los días van debajo. */
@@ -75,9 +74,8 @@ const DAYS = 4;
 export class WeatherWidget {
   readonly site = input.required<Site>();
   protected readonly labels = SKY_LABELS;
-  /** Evita mostrar «-0». */
-  protected readonly round = (n: number) => Math.round(n) + 0;
-  protected readonly plot = computed(() => this.site().plots.find((p) => p.center)?.id);
+  protected readonly round = whole;
+  protected readonly plot = computed(() => placeOf(this.site())?.id);
   protected readonly resource = httpResource<Weather>(() => {
     const id = this.plot();
     return id ? `/api/v1/weather/${id}` : undefined;
@@ -95,15 +93,7 @@ export class WeatherWidget {
     }),
   );
   /** Lo que obliga a cambiar planes. */
-  protected readonly alerts = computed(() => {
-    const names = (days: { name: string }[]) => days.map((d) => d.name.toLowerCase()).join(', ');
-    const frost = this.days().filter((d) => d.min <= 0);
-    const wind = this.days().filter((d) => d.windMax >= STRONG_WIND);
-    const list: { icon: IconName; text: string }[] = [];
-    if (frost.length) list.push({ icon: 'frost', text: `Helada: ${names(frost)}` });
-    if (wind.length) list.push({ icon: 'wind', text: `Viento fuerte: ${names(wind)}` });
-    return list;
-  });
+  protected readonly alerts = computed(() => alertsOf(this.days(), (d) => d.name.toLowerCase()));
 }
 
 /** Open-Meteo pide que se le cite donde se usen sus datos. */

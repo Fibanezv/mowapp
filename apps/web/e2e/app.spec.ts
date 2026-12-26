@@ -182,9 +182,9 @@ test('Fincas compara las fincas y detalla cada una', async ({ page }) => {
   await expect(farm).toContainText('Trigo blando');
   await expect(farm).toContainText(/Ventas\s*[\d.]+\s*€/);
   await expect(farm.getByRole('button', { name: 'Archivar Las Vegas' })).toBeVisible();
-  await page.getByRole('button', { name: 'Ver archivadas' }).click();
-  await expect(page.getByRole('region', { name: 'Fincas archivadas' })).toBeVisible();
-  await page.getByRole('button', { name: 'Volver a las fincas' }).click();
+  // El botón de lo archivado solo sale si hay algo.
+  const some = await api<unknown[]>(page, 'GET', '/farms?archived=true');
+  await expect(page.getByRole('link', { name: /^Archivadas/ })).toHaveCount(some.length ? 1 : 0);
   await farm.getByRole('link', { name: 'Ver sus parcelas' }).click();
   await expect(page).toHaveURL(/campo\/fincas\/[\w-]+\/parcelas$/);
 });
@@ -415,6 +415,64 @@ test('Parcelas tiene su resumen, su detalle y una ficha por parcela', async ({ p
   }
   await page.goto('/campo/parcelas/no-existe');
   await expect(main).toContainText('Esta parcela no existe');
+});
+
+test('las fichas de finca y parcela pasan del tiempo a los datos', async ({ page }) => {
+  // Sin depender del servicio de fuera.
+  const date = (n: number) => new Date(Date.UTC(2026, 11, 26 + n)).toISOString().slice(0, 10);
+  await page.route('**/api/v1/weather/*', (r) =>
+    r.fulfill({
+      json: {
+        windKmh: 8,
+        gustKmh: 20,
+        windDirection: 270,
+        plotId: '',
+        temperature: 9,
+        feelsLike: 7,
+        humidity: 60,
+        soilTemperature: 8,
+        sky: 'clear',
+        cloudCover: 0,
+        isDay: true,
+        sunrise: `${date(0)}T08:20`,
+        sunset: `${date(0)}T17:40`,
+        days: Array.from({ length: 10 }, (_, i) => ({
+          rainMm: 0,
+          rainChance: 10,
+          date: date(i),
+          sky: 'clear',
+          min: i === 2 ? -3 : 4,
+          max: 15,
+          gustMax: i === 3 ? 70 : 20,
+        })),
+        pastRainMm: 12.5,
+        fetchedAt: new Date().toISOString(),
+        stale: false,
+      },
+    }),
+  );
+  const main = page.getByRole('main');
+  const card = main.getByRole('region', { name: /^Datos de la/ });
+  for (const [list, section, name] of [
+    ['farms', 'fincas', 'El Quejigar'],
+    ['plots', 'parcelas', 'La Hoya'],
+  ]) {
+    const all = await api<{ id: string; name: string }[]>(page, 'GET', `/${list}`);
+    await page.goto(`/campo/${section}/${all.find((r) => r.name === name)!.id}`);
+    const rows = card.getByRole('table', { name: 'Previsión por días' }).locator('tbody tr');
+    await expect(rows).toHaveCount(10);
+    await expect(rows.nth(9)).toBeInViewport();
+    await expect(rows.filter({ hasText: 'Helada' })).toContainText('Lun 28', { ignoreCase: true });
+    await expect(rows.filter({ hasText: 'Viento fuerte' })).toContainText('70 km/h');
+    await expect(card).toContainText('8 km/h O');
+    await expect(card).toContainText('12,5 mm');
+    await card.getByRole('button', { name: 'Datos' }).click();
+    await expect(card.getByText('Última labor')).toBeInViewport();
+    // Lo que no se ve tampoco se alcanza con el teclado.
+    await expect(card.locator('mw-forecast')).toHaveAttribute('inert');
+    await card.getByRole('button', { name: 'Tiempo' }).click();
+    await expect(card.locator('mw-forecast')).not.toHaveAttribute('inert');
+  }
 });
 
 test('Campañas tiene su resumen, su detalle y una ficha por campaña', async ({ page }) => {
@@ -675,3 +733,24 @@ for (const path of [
       ).toBeLessThanOrEqual(0);
       expect(errors).toEqual([]);
     });
+
+test('una sección vacía se explica centrada, con su dibujo debajo y a todo el ancho', async ({ page }) => {
+  await page.route('**/api/v1/items**', (route) => route.fulfill({ json: [] }));
+  await page.goto('/almacen/herramientas');
+  const main = page.getByRole('main');
+  const title = main.getByText('Todavía no hay herramientas');
+  await expect(title).toBeVisible();
+  const [text, scene, panel, header] = await Promise.all(
+    [
+      title,
+      main.locator('mw-scene'),
+      main.getByRole('region', { name: 'Artículos' }),
+      main.locator('header'),
+    ].map(async (l) => (await l.first().boundingBox())!),
+  );
+  expect(scene!.y).toBeGreaterThan(text!.y + text!.height);
+  expect(panel!.width).toBeCloseTo(header!.width, 0);
+  const middle = (b: { x: number; width: number }) => b.x + b.width / 2;
+  expect(Math.abs(middle(text!) - middle(panel!))).toBeLessThan(2);
+  expect(Math.abs(middle(scene!) - middle(panel!))).toBeLessThan(2);
+});

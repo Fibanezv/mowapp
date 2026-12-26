@@ -12,6 +12,7 @@ import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FARM_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
+import { Archived } from '../widgets/archived';
 import { CropStrip } from '../widgets/crop-strip';
 import { Metrics } from '../widgets/metrics';
 import { Editors } from './editors';
@@ -28,16 +29,19 @@ interface Check {
 /** Las fincas de un vistazo: su plano, lo que hacen y lo que llevan plantado. */
 @Component({
   selector: 'mw-farms-summary',
-  imports: [CropStrip, Metrics, Icon, PlotDrawing, RouterLink, Scene, State, Tabs, Tile],
+  imports: [Archived, CropStrip, Metrics, Icon, PlotDrawing, RouterLink, Scene, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Fincas</h1>
-      @if (canEdit()) {
-        <button class="btn btn-primary" (click)="editors.farmForm()">
-          <mw-icon name="plus" />Nueva finca
-        </button>
-      }
+      <div class="flex flex-wrap gap-2">
+        <mw-archived path="farms" to="/campo/fincas/detalle" label="Archivadas" />
+        @if (canEdit()) {
+          <button class="btn btn-primary" (click)="editors.farmForm()">
+            <mw-icon name="plus" />Nueva finca
+          </button>
+        }
+      </div>
     </header>
     <mw-tabs label="Fincas" [tabs]="tabs" />
     @if (farm.data(); as data) {

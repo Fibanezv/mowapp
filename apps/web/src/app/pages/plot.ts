@@ -21,11 +21,13 @@ import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { PlotPlan } from '../ui/plot-drawing';
+import { Slides } from '../ui/slides';
 import { State } from '../ui/state';
 import { Tabs } from '../ui/tabs';
+import { Forecast } from '../widgets/forecast';
 import { Metrics } from '../widgets/metrics';
-import { WeatherSource, WeatherWidget } from '../widgets/weather';
 import { PlaceLists } from './place-lists';
+import { lastDone } from './last-done';
 import { type PlacePageId, PLOT_PAGES } from './place-tabs';
 import { PlantingList } from './planting-list';
 import { Recent } from './recent';
@@ -34,6 +36,7 @@ import { Recent } from './recent';
 @Component({
   selector: 'mw-plot',
   imports: [
+    Forecast,
     Icon,
     Metrics,
     PlaceLists,
@@ -41,10 +44,9 @@ import { Recent } from './recent';
     PlotPlan,
     Recent,
     RouterLink,
+    Slides,
     State,
     Tabs,
-    WeatherSource,
-    WeatherWidget,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -88,32 +90,35 @@ import { Recent } from './recent';
                 } @else {
                   <mw-state
                     title="Sin dibujar en el mapa"
-                    text="Al dibujar su contorno aparecerán aquí su plano y el tiempo."
+                    text="Al dibujar su contorno aparecerán su plano y el tiempo."
                   />
                 }
               </div>
-              <section class="panel flex flex-col p-5" aria-label="Datos de la parcela">
-                <mw-weather class="bg-sunken" [site]="spot()!" />
-                <dl class="mt-3 text-sm">
-                  @for (f of facts(); track f.label) {
-                    <div class="border-line flex justify-between gap-4 border-b py-2.5">
-                      <dt class="text-ink-2 shrink-0">{{ f.label }}</dt>
-                      <dd class="min-w-0 text-right font-medium break-words" [class.text-danger]="f.warn">
-                        {{ f.text }}
-                      </dd>
-                    </div>
-                  }
-                </dl>
-                @if (p.notes) {
-                  <h2 class="mt-4 mb-1 text-sm font-semibold">Notas</h2>
-                  <p class="text-sm whitespace-pre-line">{{ p.notes }}</p>
-                }
-                @if (removable()) {
-                  <button class="btn text-danger mt-2 -ml-4 self-start" (click)="remove(p)">
-                    Eliminar parcela
-                  </button>
-                }
-                <mw-weather-source class="mt-auto pt-4" />
+              <section class="panel min-w-0 overflow-hidden" aria-label="Datos de la parcela">
+                <mw-slides class="h-full" label="Tiempo o datos" [names]="['Tiempo', 'Datos']">
+                  <mw-forecast class="px-5 pt-4 pb-4" [site]="spot()!" />
+                  <div class="flex flex-col px-5 pt-2 pb-5">
+                    <dl class="text-sm">
+                      @for (f of facts(); track f.label) {
+                        <div class="border-line flex justify-between gap-4 border-b py-2.5">
+                          <dt class="text-ink-2 shrink-0">{{ f.label }}</dt>
+                          <dd class="min-w-0 text-right font-medium break-words" [class.text-danger]="f.warn">
+                            {{ f.text }}
+                          </dd>
+                        </div>
+                      }
+                    </dl>
+                    @if (p.notes) {
+                      <h2 class="mt-4 mb-1 text-sm font-semibold">Notas</h2>
+                      <p class="text-sm whitespace-pre-line">{{ p.notes }}</p>
+                    }
+                    @if (removable()) {
+                      <button class="btn text-danger mt-2 -ml-4 self-start" (click)="remove(p)">
+                        Eliminar parcela
+                      </button>
+                    }
+                  </div>
+                </mw-slides>
               </section>
             </div>
             <mw-metrics
@@ -234,6 +239,7 @@ export class PlotPage {
       !this.activities.value().total &&
       !this.tasks().length,
   );
+  private readonly done = lastDone(() => (this.plot() && !this.ver() ? { plotId: this.id() } : null));
   protected readonly facts = computed(() => {
     const p = this.plot()!;
     const current = (this.plantings.hasValue() ? this.plantings.value() : []).filter(
@@ -248,6 +254,7 @@ export class PlotPage {
           .filter(Boolean)
           .join(', '),
       })),
+      { label: 'Superficie', text: p.areaHa ? this.farm.area(p.areaHa, 2) : null },
       { label: 'Riego', text: p.irrigation && IRRIGATION_LABELS[p.irrigation] },
       { label: 'Suelo', text: p.soil },
       { label: 'Referencia', text: p.reference },
@@ -257,6 +264,7 @@ export class PlotPage {
         text: this.farm.tasksText(pending.length, late),
         warn: !!late,
       },
+      ...this.done(),
     ];
     return rows.filter((r) => r.text);
   });

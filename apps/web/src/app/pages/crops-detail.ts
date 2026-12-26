@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { CropView, PlantingView } from '@mowapp/shared';
 import { areaOf } from '../core/areas';
@@ -12,21 +12,33 @@ import { lastYear } from '../core/series';
 import { Session } from '../core/session';
 import { CropTexture } from '../ui/crop-texture';
 import { Icon } from '../ui/icon';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { CROP_TABS, Tabs } from '../ui/tabs';
+import { Archived } from '../widgets/archived';
 import { Editors } from './editors';
 
 /** Cada cultivo con sus datos. Aquí se editan y se archivan. */
 @Component({
   selector: 'mw-crops-detail',
-  imports: [CropTexture, Icon, RouterLink, State, Tabs],
+  imports: [Archived, CropTexture, Icon, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Cultivos</h1>
-      @if (canEdit()) {
-        <button class="btn btn-primary" (click)="editors.crop()"><mw-icon name="plus" />Nuevo cultivo</button>
-      }
+      <div class="flex flex-wrap gap-2">
+        <mw-archived
+          path="crops"
+          to="/campo/cultivos/detalle"
+          back="Volver a los cultivos"
+          [open]="archived()"
+        />
+        @if (canEdit()) {
+          <button class="btn btn-primary" (click)="editors.crop()">
+            <mw-icon name="plus" />Nuevo cultivo
+          </button>
+        }
+      </div>
     </header>
     <mw-tabs label="Cultivos" [tabs]="tabs" />
     @if (list.status() === 'error' || (!archived() && plantings.status() === 'error')) {
@@ -110,7 +122,8 @@ import { Editors } from './editors';
             <mw-state
               title="Todavía no hay cultivos"
               text="Añade los que tengas, con sus variedades, y podrás elegirlos en cada parcela."
-            />
+              ><mw-scene name="plots"
+            /></mw-state>
           </li>
         }
       </ul>
@@ -124,18 +137,17 @@ import { Editors } from './editors';
         </p>
       }
     }
-    <button class="btn btn-quiet mt-4" (click)="archived.set(!archived())">
-      {{ archived() ? 'Volver a los cultivos' : 'Ver archivados' }}
-    </button>
   `,
 })
 export class CropsDetailPage {
+  /** Con `?archivados=1` se ve lo archivado. */
+  readonly archivados = input<string>();
+  protected readonly archived = computed(() => !!this.archivados());
   protected readonly farm = inject(Farm);
   protected readonly editors = inject(Editors);
   private readonly records = inject(Records);
   private readonly session = inject(Session);
   protected readonly tabs = CROP_TABS;
-  protected readonly archived = signal(false);
   protected readonly canEdit = computed(() => this.session.can('field.edit'));
   protected readonly year = figures(() => lastYear(todayIso()));
   protected readonly list = live<CropView[]>(() => `/api/v1/crops?archived=${this.archived()}`);

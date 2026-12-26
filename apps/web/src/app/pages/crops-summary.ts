@@ -14,6 +14,7 @@ import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { CROP_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
+import { Archived } from '../widgets/archived';
 import { Metrics } from '../widgets/metrics';
 import { Editors } from './editors';
 
@@ -23,14 +24,19 @@ const TOP = 8;
 /** Los cultivos de un vistazo: dónde están, lo que dan y lo que falta por anotar. */
 @Component({
   selector: 'mw-crops-summary',
-  imports: [Amounts, CropTexture, Icon, Metrics, RouterLink, Scene, State, Tabs, Tile],
+  imports: [Archived, Amounts, CropTexture, Icon, Metrics, RouterLink, Scene, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Cultivos</h1>
-      @if (canEdit()) {
-        <button class="btn btn-primary" (click)="editors.crop()"><mw-icon name="plus" />Nuevo cultivo</button>
-      }
+      <div class="flex flex-wrap gap-2">
+        <mw-archived path="crops" to="/campo/cultivos/detalle" />
+        @if (canEdit()) {
+          <button class="btn btn-primary" (click)="editors.crop()">
+            <mw-icon name="plus" />Nuevo cultivo
+          </button>
+        }
+      </div>
     </header>
     <mw-tabs label="Cultivos" [tabs]="tabs" />
     @if (failed()) {

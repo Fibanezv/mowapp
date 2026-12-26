@@ -4,12 +4,14 @@ import type { ItemView, LotView, Page } from '@mowapp/shared';
 import { expiry, longDate, quantity } from '../core/format';
 import { live } from '../core/records';
 import { type Column, DataTable } from '../ui/data-table';
+import { Scene } from '../ui/scene';
+import { State } from '../ui/state';
 import { STOCK_TABS, Tabs } from '../ui/tabs';
 
 /** Los lotes se crean al entrar el producto; aquí se buscan y se abren. */
 @Component({
   selector: 'mw-lots-page',
-  imports: [DataTable, Tabs],
+  imports: [DataTable, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center"><h1 class="title text-2xl">Lotes</h1></header>
@@ -47,19 +49,30 @@ import { STOCK_TABS, Tabs } from '../ui/tabs';
         }
       </div>
     </div>
-    <mw-table
-      class="panel"
-      caption="Lotes"
-      openLabel="Ver ficha"
-      [columns]="columns"
-      [page]="data()"
-      [busy]="list.isLoading()"
-      [failed]="list.status() === 'error'"
-      [editable]="always"
-      (edit)="open($event)"
-      (go)="go($event)"
-      (retry)="list.reload()"
-    />
+    @if (first()) {
+      <mw-state
+        class="panel p-5"
+        title="Todavía no hay lotes"
+        text="Se crean al entrar en el almacén un artículo que se guarda por lotes."
+      >
+        <mw-scene name="harvest" />
+      </mw-state>
+    } @else {
+      <mw-table
+        class="panel"
+        caption="Lotes"
+        openLabel="Ver ficha"
+        [columns]="columns"
+        [page]="data()"
+        [busy]="list.isLoading()"
+        [empty]="bare() ? 'No quedan existencias en ningún lote' : ''"
+        [failed]="list.status() === 'error'"
+        [editable]="always"
+        (edit)="open($event)"
+        (go)="go($event)"
+        (retry)="list.reload()"
+      />
+    }
   `,
 })
 export class LotsPage {
@@ -100,6 +113,18 @@ export class LotsPage {
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),
     computation: (now, before) => now ?? before?.value ?? null,
   });
+
+  /** Sin nada que enseñar y sin buscar nada. */
+  protected readonly bare = computed(
+    () => this.list.hasValue() && !this.list.value().total && !this.q() && !this.itemId(),
+  );
+  /** De entrada solo salen los que tienen existencias: puede haber otros ya gastados. */
+  private readonly every = live<Page<LotView>>(() =>
+    this.bare() ? { url: '/api/v1/lots', params: { state: 'all' } } : undefined,
+  );
+  protected readonly first = computed(
+    () => this.bare() && this.every.hasValue() && !this.every.value().total,
+  );
 
   private timer?: ReturnType<typeof setTimeout>;
   protected search(event: Event) {

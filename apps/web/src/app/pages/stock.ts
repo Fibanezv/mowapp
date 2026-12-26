@@ -14,27 +14,34 @@ import { CATEGORY_ICONS, Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { STOCK_TABS, Tabs } from '../ui/tabs';
+import { Archived } from '../widgets/archived';
 import { Editors } from './editors';
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 @Component({
   selector: 'mw-stock-page',
-  imports: [Icon, RouterLink, Scene, State, Tabs],
+  imports: [Archived, Icon, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">{{ category() ? 'Herramientas' : 'Almacén' }}</h1>
-      @if (canEdit()) {
-        <div class="flex flex-wrap gap-2">
-          @if (items().length) {
-            <button class="btn btn-quiet" (click)="editors.movement()">Anotar movimiento</button>
-          }
+      <div class="flex flex-wrap gap-2">
+        @if (canEdit() && items().length) {
+          <button class="btn btn-quiet" (click)="editors.movement()">Anotar movimiento</button>
+        }
+        <mw-archived
+          path="items"
+          [to]="category() ? '/almacen/herramientas' : '/almacen'"
+          [open]="archived()"
+          [category]="category()"
+        />
+        @if (canEdit()) {
           <button class="btn btn-primary" (click)="editors.item(undefined, category())">
             <mw-icon name="plus" />{{ category() ? 'Añadir' : 'Nuevo artículo' }}
           </button>
-        </div>
-      }
+        }
+      </div>
     </header>
     @if (!category()) {
       <mw-tabs label="Almacén" [tabs]="tabs" />
@@ -64,7 +71,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
         </div>
       }
     </div>
-    <section class="panel max-w-5xl" aria-label="Artículos">
+    <section class="panel max-w-5xl has-[mw-scene]:max-w-none" aria-label="Artículos">
       @if (list.status() === 'error') {
         <mw-state
           class="p-5"
@@ -120,12 +127,12 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
         </ul>
       }
     </section>
-    <button class="btn btn-quiet mt-4" (click)="archived.set(!archived())">
-      {{ archived() ? 'Volver a la lista' : 'Ver archivados' }}
-    </button>
   `,
 })
 export class StockPage {
+  /** Con `?archivados=1` se ve lo archivado. */
+  readonly archivados = input<string>();
+  protected readonly archived = computed(() => !!this.archivados());
   protected readonly editors = inject(Editors);
   private readonly records = inject(Records);
   private readonly session = inject(Session);
@@ -133,7 +140,6 @@ export class StockPage {
   protected readonly icons = CATEGORY_ICONS;
   protected readonly quantity = quantity;
   protected readonly isLow = isLow;
-  protected readonly archived = signal(false);
   protected readonly q = signal('');
   /** Solo los artículos de una categoría. La fija la ruta. */
   readonly category = input<ItemCategory>();
@@ -188,7 +194,11 @@ export class StockPage {
   });
 
   protected show(id: string) {
-    void this.router.navigate([], { queryParams: { mostrar: id || null }, replaceUrl: true });
+    void this.router.navigate([], {
+      queryParams: { mostrar: id || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
   protected search(event: Event) {
     this.q.set((event.target as HTMLInputElement).value);

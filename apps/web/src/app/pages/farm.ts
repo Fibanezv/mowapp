@@ -8,13 +8,15 @@ import { Session } from '../core/session';
 import { CropTexture } from '../ui/crop-texture';
 import { Icon } from '../ui/icon';
 import { PlotPlan } from '../ui/plot-drawing';
+import { Slides } from '../ui/slides';
 import { State } from '../ui/state';
 import { Tabs } from '../ui/tabs';
 import { FarmPlan } from '../widgets/farm-plan';
+import { Forecast } from '../widgets/forecast';
 import { Metrics } from '../widgets/metrics';
-import { WeatherSource, WeatherWidget } from '../widgets/weather';
 import { Editors } from './editors';
 import { PlaceLists } from './place-lists';
+import { lastDone } from './last-done';
 import { FARM_PAGES, type PlacePageId } from './place-tabs';
 import { PlantingList } from './planting-list';
 import { Recent } from './recent';
@@ -25,6 +27,7 @@ import { Recent } from './recent';
   imports: [
     CropTexture,
     FarmPlan,
+    Forecast,
     Icon,
     Metrics,
     PlaceLists,
@@ -32,10 +35,9 @@ import { Recent } from './recent';
     PlotPlan,
     Recent,
     RouterLink,
+    Slides,
     State,
     Tabs,
-    WeatherSource,
-    WeatherWidget,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -68,33 +70,42 @@ import { Recent } from './recent';
           <section class="panel grid min-h-72 lg:min-h-96" aria-label="Plano de la finca">
             <mw-farm-plan [margin]="4" [site]="s" />
           </section>
-          <section class="panel flex flex-col p-5" aria-label="Datos de la finca">
-            <mw-weather class="bg-sunken" [site]="s" />
-            <dl class="mt-3 text-sm">
-              @for (f of facts(); track f.label) {
-                <div class="border-line flex justify-between gap-4 border-b py-2.5">
-                  <dt class="text-ink-2">{{ f.label }}</dt>
-                  <dd class="min-w-0 text-right font-medium" [class.text-danger]="f.warn">{{ f.text }}</dd>
-                </div>
-              }
-            </dl>
-            @if (crops().length) {
-              <h2 class="mt-4 mb-2 text-sm font-semibold">Cultivos</h2>
-              <ul class="flex flex-col gap-2 text-sm">
-                @for (c of crops(); track c.name) {
-                  <li class="flex items-center gap-2">
-                    <mw-crop-texture class="size-5 shrink-0 rounded-[4px]" [crop]="c.crop" [scale]="3.5" />
-                    <span class="min-w-0 flex-1">{{ c.name }}</span>
-                    <span class="text-ink-2 tabular-nums">{{ farm.area(c.areaHa) }}</span>
-                  </li>
+          <section class="panel min-w-0 overflow-hidden" aria-label="Datos de la finca">
+            <mw-slides class="h-full" label="Tiempo o datos" [names]="['Tiempo', 'Datos']">
+              <mw-forecast class="px-5 pt-4 pb-4" [site]="s" />
+              <div class="px-5 pt-2 pb-5">
+                <dl class="text-sm">
+                  @for (f of facts(); track f.label) {
+                    <div class="border-line flex justify-between gap-4 border-b py-2.5">
+                      <dt class="text-ink-2 shrink-0">{{ f.label }}</dt>
+                      <dd class="min-w-0 text-right font-medium" [class.text-danger]="f.warn">
+                        {{ f.text }}
+                      </dd>
+                    </div>
+                  }
+                </dl>
+                @if (crops().length) {
+                  <h2 class="mt-4 mb-2 text-sm font-semibold">Cultivos</h2>
+                  <ul class="flex flex-col gap-2 text-sm">
+                    @for (c of crops(); track c.name) {
+                      <li class="flex items-center gap-2">
+                        <mw-crop-texture
+                          class="size-5 shrink-0 rounded-[4px]"
+                          [crop]="c.crop"
+                          [scale]="3.5"
+                        />
+                        <span class="min-w-0 flex-1">{{ c.name }}</span>
+                        <span class="text-ink-2 tabular-nums">{{ farm.area(c.areaHa) }}</span>
+                      </li>
+                    }
+                  </ul>
                 }
-              </ul>
-            }
-            @if (view()?.notes; as notes) {
-              <h2 class="mt-4 mb-1 text-sm font-semibold">Notas</h2>
-              <p class="text-sm whitespace-pre-line">{{ notes }}</p>
-            }
-            <mw-weather-source class="mt-auto pt-4" />
+                @if (view()?.notes; as notes) {
+                  <h2 class="mt-4 mb-1 text-sm font-semibold">Notas</h2>
+                  <p class="text-sm whitespace-pre-line">{{ notes }}</p>
+                }
+              </div>
+            </mw-slides>
           </section>
         </div>
         @if (s.plots.length) {
@@ -308,13 +319,20 @@ export class FarmPage {
       crop: plots.some((p) => p.crop === g.name) ? g.name : null,
     }));
   });
+  private readonly done = lastDone(() => (this.site() && !this.ver() ? { farmId: this.id() } : null));
   protected readonly facts = computed(() => {
     const site = this.site()!;
     const pending = this.farm.pending(site).length;
     const late = this.farm.late(site);
     const irrigated = site.plots.filter((p) => p.irrigation && p.irrigation !== 'secano').length;
     const missing = (label: string, count: number) => ({ label, text: String(count), warn: false, count });
+    const planted = site.plots.filter((p) => p.crop);
     return [
+      {
+        label: 'Parcelas con cultivo',
+        text: `${planted.length} de ${site.plots.length}`,
+        warn: false,
+      },
       { label: 'Parcelas con riego', text: `${irrigated} de ${site.plots.length}`, warn: false },
       {
         label: 'Tareas pendientes',
@@ -325,6 +343,7 @@ export class FarmPage {
         missing('Parcelas sin dibujar', site.plots.filter((p) => !p.ring.length).length),
         missing('Parcelas sin superficie', site.plots.filter((p) => !p.areaHa).length),
       ].filter((m) => m.count),
+      ...this.done().map((d) => ({ ...d, warn: false })),
     ];
   });
   /** Parcela elegida en las listas, si es de esta finca. */

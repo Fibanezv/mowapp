@@ -11,6 +11,7 @@ import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { PLOT_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
+import { Archived } from '../widgets/archived';
 import { FarmPlans } from '../widgets/farm-plans';
 import { Metrics } from '../widgets/metrics';
 
@@ -20,14 +21,19 @@ const TOP = 10;
 /** Las parcelas de un vistazo: el plano de cada finca, lo que dan y lo que falta por anotar. */
 @Component({
   selector: 'mw-plots-summary',
-  imports: [Amounts, FarmPlans, Icon, Metrics, RouterLink, Scene, State, Tabs, Tile],
+  imports: [Archived, Amounts, FarmPlans, Icon, Metrics, RouterLink, Scene, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Parcelas</h1>
-      @if (canEdit()) {
-        <a class="btn btn-primary" routerLink="/campo/parcelas/nueva"><mw-icon name="plus" />Nueva parcela</a>
-      }
+      <div class="flex flex-wrap gap-2">
+        <mw-archived path="plots" to="/campo/parcelas/detalle" label="Archivadas" />
+        @if (canEdit()) {
+          <a class="btn btn-primary" routerLink="/campo/parcelas/nueva"
+            ><mw-icon name="plus" />Nueva parcela</a
+          >
+        }
+      </div>
     </header>
     <mw-tabs label="Parcelas" [tabs]="tabs" />
     @if (farm.data()) {

@@ -114,8 +114,14 @@ export type Sky = 'clear' | 'partly' | 'cloudy' | 'fog' | 'rain' | 'snow' | 'sto
 export interface Weather {
   plotId: string;
   temperature: number;
+  feelsLike: number;
+  /** Humedad del aire, en %. */
+  humidity: number;
+  /** A 6 cm; `null` si no se sabe. */
+  soilTemperature: number | null;
   sky: Sky;
   windKmh: number;
+  gustKmh: number;
   windDirection: number;
   cloudCover: number;
   isDay: boolean;
@@ -128,8 +134,11 @@ export interface Weather {
     max: number;
     rainMm: number;
     rainChance: number;
-    windMax: number;
+    /** Racha más fuerte, en km/h. */
+    gustMax: number;
   }[];
+  /** Lo llovido en los siete días anteriores a hoy. */
+  pastRainMm: number;
   fetchedAt: string;
   stale: boolean;
 }

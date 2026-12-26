@@ -22,7 +22,7 @@ import { MemberDialog, ROLE_OPTIONS } from './member-dialog';
   selector: 'mw-team',
   imports: [Icon, Scene, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block max-w-5xl' },
+  host: { class: 'block max-w-5xl has-[mw-scene]:max-w-none' },
   template: `
     <header class="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Equipo</h1>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { FarmView } from '@mowapp/shared';
 import { areaBy } from '../core/areas';
@@ -11,23 +11,34 @@ import { lastYear } from '../core/series';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { PlotDrawing } from '../ui/plot-drawing';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FARM_TABS, Tabs } from '../ui/tabs';
+import { Archived } from '../widgets/archived';
 import { Editors } from './editors';
 
 /** Cada finca con todos sus datos. Aquí se editan y se archivan. */
 @Component({
   selector: 'mw-farms-detail',
-  imports: [Icon, PlotDrawing, RouterLink, State, Tabs],
+  imports: [Archived, Icon, PlotDrawing, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Fincas</h1>
-      @if (canEdit()) {
-        <button class="btn btn-primary" (click)="editors.farmForm()">
-          <mw-icon name="plus" />Nueva finca
-        </button>
-      }
+      <div class="flex flex-wrap gap-2">
+        <mw-archived
+          path="farms"
+          to="/campo/fincas/detalle"
+          label="Archivadas"
+          back="Volver a las fincas"
+          [open]="archived()"
+        />
+        @if (canEdit()) {
+          <button class="btn btn-primary" (click)="editors.farmForm()">
+            <mw-icon name="plus" />Nueva finca
+          </button>
+        }
+      </div>
     </header>
     <mw-tabs label="Fincas" [tabs]="tabs" />
     @if (list.status() === 'error' || farm.board.status() === 'error') {
@@ -156,7 +167,8 @@ import { Editors } from './editors';
             class="panel p-5"
             title="Todavía no hay fincas"
             text="Sirven para agrupar parcelas. Si solo tienes una explotación, no hacen falta."
-          />
+            ><mw-scene name="plots"
+          /></mw-state>
         }
       </div>
       @if (rows().length) {
@@ -169,18 +181,17 @@ import { Editors } from './editors';
         </p>
       }
     }
-    <button class="btn btn-quiet mt-4" (click)="archived.set(!archived())">
-      {{ archived() ? 'Volver a las fincas' : 'Ver archivadas' }}
-    </button>
   `,
 })
 export class FarmsDetailPage {
+  /** Con `?archivados=1` se ve lo archivado. */
+  readonly archivados = input<string>();
+  protected readonly archived = computed(() => !!this.archivados());
   protected readonly farm = inject(Farm);
   protected readonly editors = inject(Editors);
   private readonly records = inject(Records);
   private readonly session = inject(Session);
   protected readonly tabs = FARM_TABS;
-  protected readonly archived = signal(false);
   protected readonly canEdit = computed(() => this.session.can('field.edit'));
   protected readonly list = live<FarmView[]>(() => `/api/v1/farms?archived=${this.archived()}`);
   protected readonly year = figures(() => lastYear(todayIso()));

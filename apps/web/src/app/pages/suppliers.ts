@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { SupplierView } from '@mowapp/shared';
 import { money } from '../core/format';
@@ -7,27 +7,31 @@ import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { COSTS_TABS, Tabs } from '../ui/tabs';
+import { Archived } from '../widgets/archived';
 import { CostsEditors } from './costs-editors';
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 @Component({
   selector: 'mw-suppliers-page',
-  imports: [Icon, RouterLink, Scene, State, Tabs],
+  imports: [Archived, Icon, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Proveedores</h1>
-      <button class="btn btn-primary" (click)="editors.supplier()">
-        <mw-icon name="plus" />Nuevo proveedor
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <mw-archived path="suppliers" to="/costes/proveedores" [open]="archived()" />
+        <button class="btn btn-primary" (click)="editors.supplier()">
+          <mw-icon name="plus" />Nuevo proveedor
+        </button>
+      </div>
     </header>
     <mw-tabs label="Costes" [tabs]="tabs" />
     <label class="mb-4 block max-w-xs"
       ><span class="mb-1 block text-sm font-semibold">Buscar</span>
       <input class="field" type="search" placeholder="Nombre, NIF o teléfono" (input)="search($event)" />
     </label>
-    <section class="panel max-w-5xl" aria-label="Proveedores">
+    <section class="panel max-w-5xl has-[mw-scene]:max-w-none" aria-label="Proveedores">
       @if (list.status() === 'error') {
         <mw-state
           class="p-5"
@@ -77,17 +81,16 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
         </ul>
       }
     </section>
-    <button class="btn btn-quiet mt-4" (click)="archived.set(!archived())">
-      {{ archived() ? 'Volver a la lista' : 'Ver archivados' }}
-    </button>
   `,
 })
 export class SuppliersPage {
+  /** Con `?archivados=1` se ve lo archivado. */
+  readonly archivados = input<string>();
+  protected readonly archived = computed(() => !!this.archivados());
   protected readonly editors = inject(CostsEditors);
   private readonly records = inject(Records);
   protected readonly tabs = COSTS_TABS;
   protected readonly money = money;
-  protected readonly archived = signal(false);
   protected readonly q = signal('');
   protected readonly list = live<SupplierView[]>(() => `/api/v1/suppliers?archived=${this.archived()}`);
   protected readonly rows = computed(() => {

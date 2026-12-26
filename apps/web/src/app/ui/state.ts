@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, contentChild, input, output } from '@angular/core';
+import { Scene } from './scene';
 
 /**
  * Vacío, error y carga con la misma estructura en toda la aplicación. Dentro admite un `mw-scene`,
- * solo para una sección que todavía no tiene nada.
+ * solo para una sección que todavía no tiene nada: entonces va centrado, con el dibujo debajo del texto.
  */
 @Component({
   selector: 'mw-state',
@@ -32,15 +33,20 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
         }
       </div>
     } @else {
-      <div class="flex flex-col items-start gap-3 py-2" [attr.role]="kind() === 'error' ? 'alert' : null">
-        <ng-content />
-        <div>
-          <p class="font-bold">{{ title() }}</p>
+      <div
+        class="flex flex-col gap-3"
+        [class]="scene() ? 'items-center py-6 text-center sm:py-10' : 'items-start py-2'"
+        [attr.role]="kind() === 'error' ? 'alert' : null"
+      >
+        <div [class]="scene() ? 'max-w-xl text-lg text-balance' : ''">
+          <p class="font-bold" [class]="scene() ? 'mb-1 text-2xl' : ''">{{ title() }}</p>
           <p class="opacity-80">{{ text() }}</p>
         </div>
+        <ng-content />
         @if (action()) {
           <button class="btn btn-quiet" (click)="act.emit()">{{ action() }}</button>
         }
+        <ng-content select="mw-scene" />
       </div>
     }
   `,
@@ -51,4 +57,5 @@ export class State {
   readonly text = input('');
   readonly action = input('');
   readonly act = output();
+  protected readonly scene = contentChild(Scene);
 }

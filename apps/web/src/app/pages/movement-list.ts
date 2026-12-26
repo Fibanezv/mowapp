@@ -5,12 +5,13 @@ import { longDate, num, price, quantity } from '../core/format';
 import { live, Records } from '../core/records';
 import { Confirm } from '../ui/confirm';
 import { Icon } from '../ui/icon';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 
 /** Movimientos de almacén, de todo o de un solo artículo o lote. Desde aquí se anulan. */
 @Component({
   selector: 'mw-movements',
-  imports: [Icon, RouterLink, State],
+  imports: [Icon, RouterLink, Scene, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -95,8 +96,16 @@ import { State } from '../ui/state';
           <li class="p-5">
             <mw-state
               [title]="filtered() ? 'Nada con estos filtros' : 'Todavía no hay movimientos'"
-              [text]="filtered() ? 'Prueba con otra palabra o quita algún filtro.' : ''"
-            />
+              [text]="
+                filtered()
+                  ? 'Prueba con otra palabra o quita algún filtro.'
+                  : 'Cada entrada o salida del almacén aparecerá aquí.'
+              "
+            >
+              @if (!filtered() && !itemId() && !lotId()) {
+                <mw-scene name="store" />
+              }
+            </mw-state>
           </li>
         }
       </ol>

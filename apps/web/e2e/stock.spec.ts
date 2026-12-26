@@ -82,7 +82,7 @@ test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }
   await expect(stock).toContainText('0 kg');
   await page.getByRole('button', { name: 'Archivar' }).click();
   await expect(page).toHaveURL(/almacen$/);
-  await page.getByRole('button', { name: 'Ver archivados' }).click();
+  await page.getByRole('link', { name: /^Archivados/ }).click();
   await page.getByRole('searchbox').fill(name);
   await expect(page.getByRole('button', { name: `Recuperar ${name}` })).toBeVisible();
 });

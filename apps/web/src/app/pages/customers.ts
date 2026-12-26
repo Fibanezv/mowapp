@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { CustomerView } from '@mowapp/shared';
 import { money } from '../core/format';
@@ -8,29 +8,33 @@ import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { SALES_TABS, Tabs } from '../ui/tabs';
+import { Archived } from '../widgets/archived';
 import { SalesEditors } from './sales-editors';
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 @Component({
   selector: 'mw-customers-page',
-  imports: [Icon, RouterLink, Scene, State, Tabs],
+  imports: [Archived, Icon, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <h1 class="title text-2xl">Clientes</h1>
-      @if (canEdit()) {
-        <button class="btn btn-primary" (click)="editors.customer()">
-          <mw-icon name="plus" />Nuevo cliente
-        </button>
-      }
+      <div class="flex flex-wrap gap-2">
+        <mw-archived path="customers" to="/ventas/clientes" [open]="archived()" />
+        @if (canEdit()) {
+          <button class="btn btn-primary" (click)="editors.customer()">
+            <mw-icon name="plus" />Nuevo cliente
+          </button>
+        }
+      </div>
     </header>
     <mw-tabs label="Ventas" [tabs]="tabs" />
     <label class="mb-4 block max-w-xs"
       ><span class="mb-1 block text-sm font-semibold">Buscar</span>
       <input class="field" type="search" placeholder="Nombre, NIF o teléfono" (input)="search($event)" />
     </label>
-    <section class="panel max-w-5xl" aria-label="Clientes">
+    <section class="panel max-w-5xl has-[mw-scene]:max-w-none" aria-label="Clientes">
       @if (list.status() === 'error') {
         <mw-state
           class="p-5"
@@ -83,19 +87,18 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
         </ul>
       }
     </section>
-    <button class="btn btn-quiet mt-4" (click)="archived.set(!archived())">
-      {{ archived() ? 'Volver a la lista' : 'Ver archivados' }}
-    </button>
   `,
 })
 export class CustomersPage {
+  /** Con `?archivados=1` se ve lo archivado. */
+  readonly archivados = input<string>();
+  protected readonly archived = computed(() => !!this.archivados());
   protected readonly editors = inject(SalesEditors);
   private readonly records = inject(Records);
   private readonly session = inject(Session);
   protected readonly tabs = SALES_TABS;
   protected readonly money = money;
   protected readonly abs = Math.abs;
-  protected readonly archived = signal(false);
   protected readonly q = signal('');
   protected readonly canEdit = computed(() => this.session.can('sales.manage'));
   protected readonly list = live<CustomerView[]>(() => `/api/v1/customers?archived=${this.archived()}`);
