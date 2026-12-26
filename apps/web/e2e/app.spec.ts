@@ -22,15 +22,16 @@ test('el panel resume cada finca y desde él se entra en la finca y en la parcel
   const listed = await api<PlotView[]>(page, 'GET', '/plots');
   await expect(plots).toHaveCount(listed.filter((p) => p.ring.length).length);
 
-  await farm.getByRole('button', { name: 'Las Vegas' }).click();
-  await expect(page).toHaveURL(/campo\/parcelas$/);
-  const sheet = page.getByRole('region', { name: 'Ficha de Las Vegas' });
-  await expect(page.getByRole('button', { name: /^Carrascal Alto/ })).toHaveCount(0);
-  const hours = sheet.locator('mw-tile').filter({ hasText: 'Horas de trabajo' }).locator('.figure');
+  await farm.getByRole('link', { name: 'Las Vegas', exact: true }).click();
+  await expect(page).toHaveURL(/campo\/fincas\/[\w-]+$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Las Vegas');
+  await expect(page.getByRole('link', { name: /^Carrascal Alto/ })).toHaveCount(0);
+  const metrics = page.getByRole('region', { name: 'Actividad y resultados' });
+  const hours = metrics.locator('li').filter({ hasText: 'Trabajo' }).locator('.figure');
   const all = await hours.textContent();
-  await sheet.getByLabel('Horas, riego y ventas').selectOption({ label: 'Otras fechas' });
-  await sheet.getByLabel('Desde').fill('2026-01-01');
-  await sheet.getByLabel('Hasta').fill('2026-02-28');
+  await metrics.getByLabel('Fechas').selectOption({ label: 'Otras fechas' });
+  await metrics.getByLabel('Desde').fill('2026-01-01');
+  await metrics.getByLabel('Hasta').fill('2026-02-28');
   await expect(hours).not.toHaveText(all!);
   await page.setViewportSize({ width: 360, height: 780 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -126,19 +127,28 @@ test('Campo tiene su resumen y una pestaña con todo el detalle', async ({ page 
   const tile = (title: string) => page.locator('mw-tile').filter({ hasText: title });
   await expect(tile('Superficie por cultivo')).toContainText('Trigo blando');
   await expect(tile('Superficie por finca')).toContainText('Las Vegas');
-  const chart = page.getByRole('region', { name: 'Actividad por meses' });
-  // Primero las tres a la vez; al pulsar una, solo esa.
-  await expect(chart.getByRole('button', { name: 'Resumen' })).toHaveAttribute('aria-pressed', 'true');
-  for (const name of ['Cosecha', 'Trabajo', 'Riego'])
-    await expect(chart.getByRole('list', { name, exact: true }).getByRole('listitem')).toHaveCount(12);
-  await chart.getByRole('button', { name: /^Riego\s*[\d.]+\s*m³/ }).click();
-  await expect(chart.locator('mw-bars li').first()).toContainText('m³');
-  const water = chart.getByRole('button', { name: /^Riego/ });
-  const all = await water.textContent();
-  await chart.getByLabel('Fechas del gráfico').selectOption({ label: 'Otras fechas' });
-  await chart.getByLabel('Desde').fill('2026-01-01');
-  await chart.getByLabel('Hasta').fill('2026-02-28');
-  await expect(water).not.toHaveText(all!);
+  // Las cuatro tarjetas, y los filtros que las cambian todas.
+  const metrics = page.getByRole('region', { name: 'Actividad y resultados' });
+  await expect(metrics.getByRole('heading', { level: 3 })).toHaveText([
+    'Cosecha',
+    'Trabajo',
+    'Riego',
+    'Resultado',
+  ]);
+  const money = metrics.locator('ul > li.panel').last();
+  await expect(money).toContainText(/Cobrado\s*[\d.]+\s*€\s*Pendiente\s*[\d.]+\s*€\s*Costes\s*[\d.]+\s*€/);
+  await expect(money.locator('dl')).toContainText('Las Vegas');
+  const all = await money.textContent();
+  await metrics.getByLabel('Finca').selectOption({ label: 'Las Vegas' });
+  await expect(page).toHaveURL(/farmId=/);
+  await expect(money.locator('dl')).toContainText('El Llano');
+  await expect(money).not.toHaveText(all!);
+  await metrics.getByLabel('Parcela').selectOption({ label: 'El Llano' });
+  await expect(money.locator('dl')).toHaveCount(0);
+  await metrics.getByLabel('Fechas').selectOption({ label: 'Otras fechas' });
+  await metrics.getByLabel('Desde').fill('2026-01-01');
+  await metrics.getByLabel('Hasta').fill('2026-02-28');
+  await expect(metrics).toContainText('El Llano, del 1 ene 2026 al 28 feb 2026');
 
   await tabs.filter({ hasText: 'Detalle' }).click();
   await expect(page).toHaveURL(/campo\/detalle$/);
@@ -148,6 +158,138 @@ test('Campo tiene su resumen y una pestaña con todo el detalle', async ({ page 
   await expect(plots.getByRole('row', { name: /El Llano/ })).toContainText('Trigo blando');
   await plots.getByRole('button', { name: /^El Llano/ }).click();
   await expect(page.getByRole('region', { name: 'Ficha de El Llano' })).toBeVisible();
+});
+
+test('Fincas compara las fincas y detalla cada una', async ({ page }) => {
+  await page.goto('/campo/fincas');
+  const tabs = page.getByRole('main').getByRole('navigation', { name: 'Fincas', exact: true });
+  await expect(tabs.getByRole('link')).toHaveText(['Resumen', 'Detalle']);
+  const metrics = page.getByRole('region', { name: 'Actividad y resultados' });
+  await expect(metrics.getByRole('heading', { level: 3 })).toHaveText([
+    'Cosecha',
+    'Trabajo',
+    'Riego',
+    'Resultado',
+  ]);
+  await expect(metrics.getByLabel('Parcela')).toHaveCount(0);
+  await expect(metrics.locator('dl').first()).toContainText('El Quejigar');
+  await expect(page.locator('mw-tile').filter({ hasText: 'Cultivos de cada finca' })).toContainText(
+    'Lavandín',
+  );
+
+  await tabs.getByRole('link', { name: 'Detalle' }).click();
+  const farm = page.getByRole('region', { name: 'Las Vegas', exact: true });
+  await expect(farm).toContainText('Trigo blando');
+  await expect(farm).toContainText(/Ventas\s*[\d.]+\s*€/);
+  await expect(farm.getByRole('button', { name: 'Archivar Las Vegas' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ver archivadas' }).click();
+  await expect(page.getByRole('region', { name: 'Fincas archivadas' })).toBeVisible();
+  await page.getByRole('button', { name: 'Volver a las fincas' }).click();
+  await farm.getByRole('link', { name: 'Ver sus parcelas en el plano' }).click();
+  await expect(page).toHaveURL(/campo\/parcelas$/);
+});
+
+test('la ficha de una finca reúne lo suyo y deja editarlo', async ({ page }) => {
+  await page.goto('/campo/fincas');
+  await page
+    .getByRole('list', { name: 'Tus fincas' })
+    .getByRole('link', { name: /Las Vegas/ })
+    .click();
+  await expect(page).toHaveURL(/campo\/fincas\/[\w-]+$/);
+  const id = page.url().split('/').pop()!;
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('Las Vegas');
+  const tabs = main.getByRole('navigation', { name: 'Ficha de la finca' }).getByRole('link');
+  await expect(tabs).toHaveText([
+    'Resumen',
+    'Parcelas',
+    'Cultivos',
+    'Tareas',
+    'Labores',
+    'Cosechas',
+    'Resultado',
+  ]);
+  const go = (name: string) => tabs.filter({ hasText: name }).click();
+  const metrics = main.getByRole('region', { name: 'Actividad y resultados' });
+  await expect(metrics.getByLabel('Finca')).toHaveCount(0);
+  await metrics.getByLabel('Parcela').selectOption({ label: 'El Llano' });
+  await expect(metrics).toContainText('El Llano, del');
+
+  // Editar la finca: sus notas salen en el resumen.
+  const notes = `Notas de prueba ${Date.now()}`;
+  type Farm = { id: string; name: string; location: string | null; notes: string | null };
+  const before = (await api<Farm[]>(page, 'GET', '/farms')).find((f) => f.id === id)!;
+  const dialog = page.getByRole('dialog');
+  try {
+    await main.getByRole('button', { name: 'Editar finca' }).click();
+    await dialog.getByLabel('Notas').fill(notes);
+    await dialog.getByRole('button', { name: 'Guardar' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(main.getByRole('region', { name: 'Datos de la finca' })).toContainText(notes);
+  } finally {
+    const { name, location } = before;
+    await api(page, 'PATCH', `/farms/${id}`, { name, location: location ?? '', notes: before.notes ?? '' });
+  }
+
+  await go('Parcelas');
+  const plots = main.getByRole('list', { name: 'Parcelas', exact: true });
+  await expect(plots).toContainText('El Llano');
+  await expect(plots).not.toContainText('Carrascal Alto');
+  await plots.getByRole('link', { name: 'Editar El Llano' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Editar parcela');
+  await page.getByRole('link', { name: 'Volver a la finca' }).click();
+  await expect(page).toHaveURL(new RegExp(`${id}/parcelas$`));
+
+  await go('Cultivos');
+  await main.getByRole('button', { name: 'Añadir cultivo a El Llano' }).click();
+  await expect(dialog).toContainText('Añadir cultivo a la parcela');
+  await page.keyboard.press('Escape');
+
+  // Una labor anotada en la ficha sale en su lista, con la parcela ya elegida.
+  await go('Labores');
+  const text = `Desde la finca ${Date.now()}`;
+  await main.getByLabel('Parcela').selectOption({ label: 'El Llano' });
+  await expect(page).toHaveURL(/plotId=/);
+  await main.getByRole('button', { name: 'Anotar labor' }).click();
+  await dialog.getByLabel('Horas').fill('1');
+  await dialog.getByLabel('Notas').fill(text);
+  await dialog.getByRole('button', { name: 'Guardar' }).click();
+  await expect(dialog).toHaveCount(0);
+  const row = main.locator('tbody tr').filter({ hasText: text });
+  await expect(row).toContainText('El Llano');
+  const found = await api<Paged<ActivityView>>(page, 'GET', `/activities?q=${encodeURIComponent(text)}`);
+  await api(page, 'DELETE', `/activities/${found.items[0]!.id}`);
+
+  await go('Tareas');
+  await expect(main.getByRole('button', { name: 'Nueva tarea' })).toBeVisible();
+  await go('Cosechas');
+  await expect(main.locator('tbody tr').first()).toBeVisible();
+  await go('Resultado');
+  const account = main.getByRole('region', { name: 'Resultado', exact: true });
+  for (const line of [
+    'Ventas',
+    'Cobrado',
+    'Pendiente de cobro',
+    'Costes',
+    'Mano de obra',
+    'Productos usados',
+  ])
+    await expect(account.getByRole('term').filter({ hasText: line })).toBeVisible();
+  await expect(main.getByRole('table', { name: 'Resultado por parcela' })).toContainText('El Llano');
+  await expect(main.getByRole('button', { name: 'Anotar gasto' })).toBeVisible();
+
+  // En el móvil no se sale nada por los lados.
+  await page.setViewportSize({ width: 360, height: 780 });
+  for (const tab of ['', '/parcelas', '/cultivos', '/tareas', '/labores', '/cosechas', '/resultado']) {
+    await page.goto(`/campo/fincas/${id}${tab}`);
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('Las Vegas');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(
+      0,
+    );
+  }
+  await expect(tabs.filter({ hasText: 'Resultado' })).toBeInViewport({ ratio: 0.95 });
+  await page.goto('/campo/fincas/no-existe');
+  await expect(main).toContainText('Esta finca no existe');
 });
 
 test('las cosechas tienen su sección, con resumen y lista', async ({ page }) => {
@@ -311,6 +453,7 @@ for (const path of [
   '/campo/cultivos',
   '/campo/campanas',
   '/campo/fincas',
+  '/campo/fincas/detalle',
   '/labores',
   '/labores/todas',
   '/cosechas',

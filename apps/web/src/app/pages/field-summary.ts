@@ -13,7 +13,7 @@ import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FIELD_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
-import { FieldActivity } from '../widgets/field-activity';
+import { Metrics } from '../widgets/metrics';
 
 interface Access {
   label: string;
@@ -34,19 +34,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 /** Campo de un vistazo: entradas a sus páginas, reparto de la superficie y actividad. */
 @Component({
   selector: 'mw-field-summary',
-  imports: [
-    Amounts,
-    CropTexture,
-    FieldActivity,
-    Icon,
-    PlotDrawing,
-    PlotPlan,
-    RouterLink,
-    Scene,
-    State,
-    Tabs,
-    Tile,
-  ],
+  imports: [Amounts, CropTexture, Metrics, Icon, PlotDrawing, PlotPlan, RouterLink, Scene, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center">
@@ -107,7 +95,13 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
         }
       </nav>
       @if (farm.plots().length) {
-        <mw-field-activity class="mb-4" [from]="from() ?? ''" [to]="to() ?? ''" />
+        <mw-metrics
+          class="mb-4"
+          [from]="from() ?? ''"
+          [to]="to() ?? ''"
+          [farmId]="farmId() ?? ''"
+          [plotId]="plotId() ?? ''"
+        />
         <div class="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
           <mw-tile title="Superficie por cultivo" [note]="total()">
             <ul class="grid gap-x-10 2xl:grid-cols-2">
@@ -182,6 +176,8 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 })
 export class FieldSummaryPage {
   readonly from = input<string>();
+  readonly farmId = input<string>();
+  readonly plotId = input<string>();
   readonly to = input<string>();
   protected readonly farm = inject(Farm);
   protected readonly tabs = FIELD_TABS;

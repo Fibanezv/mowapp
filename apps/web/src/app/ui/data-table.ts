@@ -33,8 +33,8 @@ export interface Column<T> {
     } @else if (!rows().length) {
       <mw-state
         class="p-5"
-        title="Nada con estos filtros"
-        text="Prueba con otra palabra o quita algún filtro."
+        [title]="empty() || 'Nada con estos filtros'"
+        [text]="empty() ? '' : 'Prueba con otra palabra o quita algún filtro.'"
       />
     } @else {
       <table class="block w-full text-left @3xl:table" [class.opacity-60]="busy()" [attr.aria-busy]="busy()">
@@ -137,6 +137,8 @@ export class DataTable<T> {
   /** Sin páginas, cuando la lista ya viene entera. */
   readonly paged = input(true);
   readonly failed = input(false);
+  /** Qué decir si no hay nada; vacío, que se quiten filtros. */
+  readonly empty = input('');
   /** Filas que se pueden abrir para editarlas. */
   readonly editable = input<((row: T) => boolean) | null>(null);
   /** Qué pasa al abrir una fila, para lectores de pantalla. */

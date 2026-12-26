@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { cropFamily } from '@mowapp/shared';
 import { field } from '../art/field';
 import { Drawing } from './drawing';
@@ -9,7 +9,11 @@ import { Drawing } from './drawing';
   imports: [Drawing],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block overflow-hidden', 'aria-hidden': 'true' },
-  template: `<svg class="block h-full w-full" viewBox="4 4 24 24" preserveAspectRatio="xMidYMid slice">
+  template: `<svg
+    class="block h-full w-full"
+    [attr.viewBox]="wide() ? '-12 4 56 24' : '4 4 24 24'"
+    preserveAspectRatio="xMidYMid slice"
+  >
     <g [mwDrawing]="layers()" />
   </svg>`,
 })
@@ -17,6 +21,8 @@ export class CropTexture {
   /** Nombre del cultivo; `null`, tierra sin sembrar. */
   readonly crop = input.required<string | null>();
   readonly scale = input(1.6);
+  /** Para franjas alargadas: abarca más terreno. */
+  readonly wide = input(false, { transform: booleanAttribute });
   protected readonly layers = computed(() =>
     field(
       [

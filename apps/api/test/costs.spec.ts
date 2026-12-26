@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import {
   type ActivityView,
   type CostSummary,
+  type Figures,
   type ExpenseView,
   type ItemView,
   type MovementView,
@@ -450,5 +451,12 @@ describe('horas y resumen', () => {
     ]);
     expect(summary.missing).toEqual({ activities: 0, items: [{ id: unpriced, name: expect.any(String) }] });
     expect((await costs('?from=2024-01-01&to=2024-12-31')).rows).toEqual([]);
+    // Las cifras por meses salen del mismo cálculo.
+    const { body } = await as.manager('get', `/figures${period}`).expect(200);
+    const byMonth = (body as Figures).costs!.filter((c) => c.plotId === plotId || !c.plotId);
+    expect(byMonth.map((c) => [c.month, c.cents]).sort()).toEqual([
+      ['2025-03', 11_400],
+      ['2025-03', 6225],
+    ]);
   });
 });

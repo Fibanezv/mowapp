@@ -100,6 +100,7 @@ export class Palette {
     ...(
       [
         ['Detalle de Campo', '/campo/detalle'],
+        ['Detalle de Fincas', '/campo/fincas/detalle'],
         ['Todas las labores', '/labores/todas'],
         ['Todas las cosechas', '/cosechas/todas'],
         ['Movimientos', '/almacen/movimientos'],
@@ -153,12 +154,9 @@ export class Palette {
     ...(this.farm.many()
       ? this.farm.sites().map((s) => ({
           label: s.name,
-          hint: s.id === 'none' ? 'Parcelas' : 'Finca',
-          icon: 'plots' as const,
-          run: () => {
-            this.farm.chooseFarm(s.id);
-            return this.router.navigate(['/campo/parcelas']);
-          },
+          hint: 'Finca',
+          icon: 'farm' as const,
+          run: () => this.router.navigate(['/campo/fincas', s.id]),
         }))
       : []),
     ...this.farm.plots().map((p) => ({

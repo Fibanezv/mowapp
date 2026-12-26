@@ -10,8 +10,8 @@ import {
 } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
-import { longDate, num, todayIso } from '../core/format';
-import { within } from '../core/place';
+import { eur, longDate, num, todayIso } from '../core/format';
+import { cents, within } from '../core/place';
 import { live } from '../core/records';
 import { lastYear } from '../core/series';
 import type { Site } from '../core/sites';
@@ -25,6 +25,8 @@ interface PlotRow {
   minutes: number;
   liters: number;
   harvestKg: number;
+  earned: number;
+  spent: number;
   tasks: number;
 }
 interface CropRow {
@@ -68,13 +70,19 @@ const NONE = '–';
           @for (g of groups(); track g.site.id) {
             <section class="panel" [attr.aria-label]="farm.nameOf(g.site)">
               <header class="border-line flex flex-wrap items-baseline justify-between gap-x-6 border-b p-4">
-                <h3 class="title">{{ farm.nameOf(g.site) }}</h3>
+                <h3 class="title">
+                  <a
+                    class="-my-2.5 inline-block py-2.5 underline-offset-4 hover:underline"
+                    [routerLink]="['/campo/fincas', g.site.id]"
+                    >{{ farm.nameOf(g.site) }}</a
+                  >
+                </h3>
                 <p class="text-ink-2 text-sm">{{ g.detail }}</p>
               </header>
               @if (g.page.items.length) {
                 <mw-table
                   [caption]="'Parcelas de ' + farm.nameOf(g.site)"
-                  [columns]="plotColumns"
+                  [columns]="plotColumns()"
                   [page]="g.page"
                   [paged]="false"
                   [editable]="always"
@@ -98,9 +106,9 @@ const NONE = '–';
         @if (groups().length) {
           <p class="text-ink-2 mt-2 text-sm">
             @if (year.failed()) {
-              No se han podido cargar el trabajo, el riego y la cosecha.
+              No se han podido cargar el trabajo, el riego, la cosecha, las ventas y los costes.
             } @else {
-              Trabajo, riego y cosecha de los últimos 12 meses.
+              Trabajo, riego, cosecha, ventas y costes de los últimos 12 meses.
             }
           </p>
         }
@@ -184,7 +192,7 @@ export class FieldDetailPage {
   protected readonly plantings = live<PlantingView[]>(() => '/api/v1/plantings');
 
   protected readonly groups = computed(() => {
-    const work = this.year.shown()?.work ?? [];
+    const { work = [], sales, costs } = this.year.shown() ?? {};
     const farms = new Map((this.farms.hasValue() ? this.farms.value() : []).map((f) => [f.id, f]));
     const tasks = this.farm.data()?.tasks ?? [];
     return this.farm.sites().map((site) => {
@@ -196,6 +204,8 @@ export class FieldDetailPage {
           minutes: sum('minutes'),
           liters: sum('liters'),
           harvestKg: sum('harvestKg'),
+          earned: cents(within(sales ?? [], { plotId: plot.id })),
+          spent: within(costs ?? [], { plotId: plot.id }).reduce((s, c) => s + c.cents, 0),
           tasks: tasks.filter((t) => t.plotId === plot.id && t.status !== 'done').length,
         };
       });
@@ -203,7 +213,7 @@ export class FieldDetailPage {
       return { site, detail, page: whole(rows) };
     });
   });
-  protected readonly plotColumns: Column<PlotRow>[] = [
+  protected readonly plotColumns = computed<Column<PlotRow>[]>(() => [
     { label: 'Parcela', text: (r) => r.plot.name },
     {
       label: 'Cultivo',
@@ -217,8 +227,15 @@ export class FieldDetailPage {
     { label: 'Trabajo', numeric: true, text: (r) => this.amount(r.minutes / 60, 'h') },
     { label: 'Riego', numeric: true, text: (r) => this.amount(r.liters / 1000, 'm³') },
     { label: 'Cosecha', numeric: true, text: (r) => this.amount(r.harvestKg, 'kg') },
-    { label: 'Tareas pendientes', numeric: true, text: (r) => (r.tasks ? num(r.tasks) : NONE) },
-  ];
+    // Solo a quien puede ver las ventas o los costes.
+    ...(this.year.shown()?.sales
+      ? [{ label: 'Ventas', numeric: true, text: (r: PlotRow) => (r.earned ? eur(r.earned) : NONE) }]
+      : []),
+    ...(this.year.shown()?.costs
+      ? [{ label: 'Costes', numeric: true, text: (r: PlotRow) => (r.spent ? eur(r.spent) : NONE) }]
+      : []),
+    { label: 'Tareas', numeric: true, text: (r) => (r.tasks ? num(r.tasks) : NONE) },
+  ]);
 
   protected readonly cropRows = computed<Page<CropRow> | null>(() => {
     if (!this.crops.hasValue() || !this.plantings.hasValue() || !this.farm.data()) return null;

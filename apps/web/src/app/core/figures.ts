@@ -4,7 +4,7 @@ import { live } from './records';
 import type { Period } from './series';
 import { Session } from './session';
 
-/** Horas, riego y ventas de unas fechas. Al cambiarlas, siguen las anteriores hasta que llegan las nuevas. */
+/** Horas, riego, ventas y costes de unas fechas. Al cambiarlas, siguen las anteriores hasta que llegan las nuevas. */
 export function figures(period: () => Period) {
   const session = inject(Session);
   const resource = live<Figures>(() =>

@@ -29,12 +29,11 @@ interface Total {
     <header class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-2">
       <div>
         <h2 class="title text-lg">
-          <button
-            class="-my-1.5 flex min-h-11 items-center gap-1 text-left underline-offset-4 hover:underline"
-            (click)="open()"
-          >
-            {{ name() }}<mw-icon name="right" [size]="18" />
-          </button>
+          <a
+            class="-my-1.5 flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
+            [routerLink]="['/campo/fincas', site().id]"
+            >{{ name() }}<mw-icon name="right" [size]="18"
+          /></a>
         </h2>
         <p class="text-ink-2 text-sm">{{ farm.size(site()) }}</p>
       </div>
@@ -124,8 +123,8 @@ export class FarmCard {
     ];
   });
 
-  /** Entra en la finca o en una de sus parcelas. */
-  protected open(plotId: string | null = null) {
+  /** Entra en una de sus parcelas. */
+  protected open(plotId: string) {
     this.farm.chooseFarm(this.site().id);
     this.farm.plotId.set(plotId);
     void this.router.navigate(['/campo/parcelas']);

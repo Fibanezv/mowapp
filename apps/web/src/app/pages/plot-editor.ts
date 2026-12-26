@@ -48,10 +48,8 @@ const EMPTY = {
   imports: [Field, Icon, PlotMap, RouterLink, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <a
-      routerLink="/campo/parcelas"
-      class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium"
-      ><mw-icon name="left" [size]="18" />Parcelas</a
+    <a [routerLink]="back()" class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium"
+      ><mw-icon name="left" [size]="18" />{{ finca() ? 'Volver a la finca' : 'Parcelas' }}</a
     >
     <h1 class="title mb-5 text-2xl">{{ id() ? 'Editar parcela' : 'Nueva parcela' }}</h1>
     @if (farm.board.status() === 'error') {
@@ -140,7 +138,7 @@ const EMPTY = {
           }
           <div class="flex flex-wrap gap-2">
             <button class="btn btn-primary" [disabled]="form.busy()">Guardar parcela</button>
-            <a class="btn btn-quiet" routerLink="/campo/parcelas">Cancelar</a>
+            <a class="btn btn-quiet" [routerLink]="back()">Cancelar</a>
           </div>
         </div>
       </form>
@@ -149,6 +147,11 @@ const EMPTY = {
 })
 export class PlotEditorPage {
   readonly id = input<string>();
+  /** Finca desde cuya ficha se ha abierto. */
+  readonly finca = input<string>();
+  protected readonly back = computed(() =>
+    this.finca() ? ['/campo/fincas', this.finca(), 'parcelas'] : ['/campo/parcelas'],
+  );
   protected readonly farm = inject(Farm);
   private readonly records = inject(Records);
   private readonly router = inject(Router);
@@ -243,7 +246,7 @@ export class PlotEditorPage {
         this.initial = this.snapshot();
         this.toasts.show(id ? 'Cambios guardados' : `Parcela añadida: ${saved.name}`);
         this.farm.plotId.set(saved.id);
-        await this.router.navigate(['/campo/parcelas']);
+        await this.router.navigate(this.back());
       },
     );
   }

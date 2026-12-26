@@ -5,7 +5,6 @@ import {
   type ActivityView,
   IRRIGATION_LABELS,
   type Page,
-  PLANTING_LABELS,
   type PlantingView,
   type PlotView,
 } from '@mowapp/shared';
@@ -24,6 +23,7 @@ import { TaskRow } from '../widgets/task-row';
 import { WeatherSource, WeatherWidget } from '../widgets/weather';
 import { amount, summary } from './activity-text';
 import { Editors } from './editors';
+import { PlantingList } from './planting-list';
 
 @Component({
   selector: 'mw-plots',
@@ -32,6 +32,7 @@ import { Editors } from './editors';
     FiguresPanel,
     Icon,
     PlacePicker,
+    PlantingList,
     PlotPlan,
     RouterLink,
     Scene,
@@ -166,40 +167,7 @@ import { Editors } from './editors';
           </div>
           <div class="grid content-start gap-4 md:grid-cols-2">
             <div class="panel p-5 md:col-span-2">
-              <header class="mb-2 flex min-h-11 flex-wrap items-center justify-between gap-2">
-                <h2 class="title">Cultivos</h2>
-                @if (canEdit()) {
-                  <button class="btn btn-quiet" (click)="editors.planting(undefined, p.id)">
-                    <mw-icon name="plus" [size]="18" />Añadir cultivo
-                  </button>
-                }
-              </header>
-              <ul>
-                @for (c of crops(); track c.id) {
-                  <li class="border-line flex min-h-14 items-center gap-3 border-t py-2">
-                    <div class="min-w-0 flex-1 leading-snug">
-                      <p class="font-medium">{{ c.crop }}{{ c.variety ? ', ' + c.variety : '' }}</p>
-                      <p class="text-ink-2 text-sm">{{ plantingDetail(c) }}</p>
-                    </div>
-                    <span class="text-sm" [class]="c.status === 'active' ? 'font-semibold' : 'text-ink-2'">{{
-                      plantingLabels[c.status]
-                    }}</span>
-                    @if (canEdit() && !c.locked) {
-                      <button
-                        class="btn btn-quiet btn-icon"
-                        [attr.aria-label]="'Editar ' + c.crop"
-                        (click)="editors.planting(c, p.id)"
-                      >
-                        <mw-icon name="edit" [size]="18" />
-                      </button>
-                    }
-                  </li>
-                } @empty {
-                  @if (plantings.hasValue()) {
-                    <li class="text-ink-2 border-line border-t py-3">Sin cultivos anotados.</li>
-                  }
-                }
-              </ul>
+              <mw-plantings title="Cultivos" [plotId]="p.id" [list]="plantings.hasValue() ? crops() : null" />
             </div>
             <div class="panel p-5 md:col-span-2">
               <header class="mb-2 flex min-h-11 flex-wrap items-center justify-between gap-2">
@@ -251,6 +219,7 @@ import { Editors } from './editors';
               <h2 class="title text-xl">{{ farm.nameOf(s) }}</h2>
               <p class="text-ink-2">{{ farm.size(s) }}</p>
               <div class="mt-3 flex flex-wrap gap-2">
+                <a class="btn btn-quiet" [routerLink]="['/campo/fincas', s.id]">Ver toda la finca</a>
                 <a class="btn btn-quiet" routerLink="/agenda" [queryParams]="farm.place()">Tareas</a>
                 <a class="btn btn-quiet" routerLink="/labores" [queryParams]="farm.place()">Labores</a>
                 <a class="btn btn-quiet" routerLink="/cosechas" [queryParams]="farm.place()">Cosechas</a>
@@ -298,7 +267,6 @@ export class PlotsPage {
   protected readonly editors = inject(Editors);
   private readonly records = inject(Records);
   protected readonly labels = ACTIVITY_LABELS;
-  protected readonly plantingLabels = PLANTING_LABELS;
   protected readonly longDate = longDate;
   protected readonly num = num;
   protected readonly amount = amount;
@@ -372,17 +340,6 @@ export class PlotsPage {
     return rows.filter(([, value]) => value);
   });
 
-  protected plantingDetail(p: PlantingView) {
-    return [
-      p.campaign,
-      p.plantedAt && `${p.status === 'planned' ? 'previsto para el' : 'desde el'} ${longDate(p.plantedAt)}`,
-      p.finishedAt && `hasta el ${longDate(p.finishedAt)}`,
-      p.plantCount && `${num(p.plantCount)} plantas`,
-      p.spacing && `marco ${p.spacing}`,
-    ]
-      .filter(Boolean)
-      .join(', ');
-  }
   protected async archive(p: PlotView) {
     if (await this.records.archive(`/plots/${p.id}`, p.name)) this.farm.plotId.set(null);
   }

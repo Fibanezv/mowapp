@@ -24,7 +24,7 @@ const OTHER = 'otras';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-wrap items-end gap-3 max-sm:w-full' },
   template: `
-    <label class="basis-56 max-sm:w-full max-sm:basis-full"
+    <label class="max-sm:w-full max-sm:basis-full" [class]="bare() ? 'sm:w-48' : 'basis-56'"
       ><span [class]="bare() ? 'sr-only' : 'mb-1 block text-sm font-semibold'">{{ label() }}</span>
       <select class="field" (change)="choose($event)">
         @for (o of options(); track o.id) {

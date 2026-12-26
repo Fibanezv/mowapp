@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { Farm } from '../core/farm';
 
 /** Elige finca y, dentro de ella, parcela. La finca solo se pregunta si hay más de una. */
@@ -7,11 +15,11 @@ import { Farm } from '../core/farm';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
   template: `
-    @if (farm.many()) {
-      <label class="basis-48 max-sm:flex-1"
-        ><span class="mb-1 block text-sm font-semibold">Finca</span>
+    @if (farm.many() && !fixed()) {
+      <label [class]="bare() ? 'min-w-0 max-sm:flex-auto sm:w-48' : 'basis-48 max-sm:flex-1'"
+        ><span [class]="bare() ? 'sr-only' : 'mb-1 block text-sm font-semibold'">Finca</span>
         <select class="field" (change)="chooseFarm(value($event))">
-          <option value="">Todas</option>
+          <option value="">{{ bare() ? 'Todas las fincas' : 'Todas' }}</option>
           @for (s of farm.sites(); track s.id) {
             <option [value]="s.id" [selected]="s.id === farmId()">{{ s.name }}</option>
           }
@@ -19,10 +27,10 @@ import { Farm } from '../core/farm';
       </label>
     }
     @if (plots()) {
-      <label class="basis-48 max-sm:flex-1"
-        ><span class="mb-1 block text-sm font-semibold">Parcela</span>
+      <label [class]="bare() ? 'min-w-0 max-sm:flex-auto sm:w-48' : 'basis-48 max-sm:flex-1'"
+        ><span [class]="bare() ? 'sr-only' : 'mb-1 block text-sm font-semibold'">Parcela</span>
         <select class="field" (change)="changed.emit({ farmId: farmId(), plotId: value($event) })">
-          <option value="">Todas</option>
+          <option value="">{{ bare() ? 'Todas las parcelas' : 'Todas' }}</option>
           @if (loose() && !farmId()) {
             <option value="none" [selected]="plotId() === 'none'">{{ loose() }}</option>
           }
@@ -48,6 +56,10 @@ export class PlacePicker {
   protected readonly farm = inject(Farm);
   readonly farmId = input('');
   readonly plotId = input('');
+  /** Sin los nombres a la vista, cuando ya se entiende por las opciones. */
+  readonly bare = input(false, { transform: booleanAttribute });
+  /** Solo las parcelas de `farmId`, sin dejar cambiar de finca. */
+  readonly fixed = input(false, { transform: booleanAttribute });
   /** Pregunta también la parcela. */
   readonly plots = input(true);
   /** Nombre de lo que no es de ninguna parcela, si se puede elegir. */

@@ -1,22 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ACTIVITY_KINDS, ACTIVITY_LABELS, type ActivityView, type Page } from '@mowapp/shared';
-import { duration, longDate, money } from '../core/format';
 import { live } from '../core/records';
 import { Session } from '../core/session';
 import { DateRange } from '../ui/date-range';
-import { type Column, DataTable } from '../ui/data-table';
+import { DataTable } from '../ui/data-table';
 import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { Tabs, WORK_TABS } from '../ui/tabs';
 import { PlacePicker } from '../widgets/place';
-import { measure, summary } from './activity-text';
+import { activityColumns } from './activity-list';
 import { Editors } from './editors';
-
-/** Mano de obra y productos. Un guion si no hay nada que valorar. */
-const cost = ({ cost: c }: ActivityView) =>
-  c && c.labourCents + c.inputsCents ? money(c.labourCents + c.inputsCents) : '–';
 
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
@@ -104,25 +99,7 @@ export class ActivitiesPage {
     { id: '', label: 'Todas' },
     ...ACTIVITY_KINDS.map((id) => ({ id: id as string, label: ACTIVITY_LABELS[id] })),
   ];
-  protected readonly columns = computed<Column<ActivityView>[]>(() => [
-    { label: 'Labor', text: summary },
-    { label: 'Tipo', text: (a) => ACTIVITY_LABELS[a.kind] },
-    { label: 'Parcela', sort: 'plot', text: (a) => a.plotName },
-    { label: 'Cultivo', text: (a) => a.crop ?? '–' },
-    { label: 'Fecha', sort: 'date', text: (a) => longDate(a.date) },
-    {
-      label: 'Tiempo',
-      sort: 'minutes',
-      numeric: true,
-      text: (a) => (a.minutes ? duration(a.minutes * (a.people ?? 1)) : '–'),
-    },
-    {
-      label: 'Cantidad',
-      numeric: true,
-      text: (a) => measure(a) || '–',
-    },
-    ...(this.session.can('costs.manage') ? [{ label: 'Coste', numeric: true, text: cost }] : []),
-  ]);
+  protected readonly columns = computed(() => activityColumns(this.session.can('costs.manage')));
 
   protected readonly list = live<Page<ActivityView>>(() => {
     const params: Record<string, string> = {};

@@ -343,7 +343,7 @@ export class CostsEditors {
     });
   }
 
-  expense(row?: ExpenseView, supplierId = '') {
+  expense(row?: ExpenseView, supplierId = '', plotId = '') {
     return this.editors.open<ExpenseInput>(async () => {
       const [suppliers, plantings] = await Promise.all([
         this.suppliers(row),
@@ -363,8 +363,8 @@ export class CostsEditors {
           date: row?.date ?? todayIso(),
           amount: row ? fieldNumber(row.amountCents / 100) : '',
           supplierId: row ? (row.supplierId ?? '') : supplierId,
-          plotId: row?.plotId ?? '',
-          plantingId: row?.plantingId ?? '',
+          plotId: row ? (row.plotId ?? '') : plotId,
+          plantingId: row ? (row.plantingId ?? '') : guess(plotId),
           notes: row?.notes ?? '',
         },
         change: (key, v) => (key === 'plotId' ? { ...v, plantingId: guess(v['plotId']) } : v),

@@ -1,16 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { ActivityView, Page } from '@mowapp/shared';
-import { longDate, num } from '../core/format';
 import { live } from '../core/records';
 import { Session } from '../core/session';
 import { DateRange } from '../ui/date-range';
-import { type Column, DataTable } from '../ui/data-table';
+import { DataTable } from '../ui/data-table';
 import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { HARVEST_TABS, Tabs } from '../ui/tabs';
 import { PlacePicker } from '../widgets/place';
+import { HARVEST_COLUMNS } from './activity-list';
 import { Editors } from './editors';
 
 /** Todas las cosechas anotadas. Los filtros viven en la dirección, como en las labores. */
@@ -102,24 +102,7 @@ export class HarvestsPage {
       !this.list.value().total &&
       ![this.q(), this.farmId(), this.plotId(), this.from(), this.to()].some(Boolean),
   );
-  protected readonly columns: Column<ActivityView>[] = [
-    { label: 'Cultivo', text: (a) => a.crop ?? 'Cosecha' },
-    { label: 'Parcela', sort: 'plot', text: (a) => a.plotName },
-    { label: 'Fecha', sort: 'date', text: (a) => longDate(a.date) },
-    { label: 'Calidad', text: (a) => a.quality ?? '–' },
-    { label: 'Destino', text: (a) => a.destination ?? '–' },
-    {
-      label: 'Cantidad',
-      numeric: true,
-      text: (a) => (a.quantity ? `${num(a.quantity)} ${a.unit ?? ''}` : '–'),
-    },
-    {
-      label: 'En almacén',
-      numeric: true,
-      text: (a) =>
-        !a.stored ? 'No' : a.stored === a.quantity ? 'Entera' : `${num(a.stored, 3)} ${a.unit ?? ''}`,
-    },
-  ];
+  protected readonly columns = HARVEST_COLUMNS;
 
   private timer?: ReturnType<typeof setTimeout>;
   protected search(e: Event) {

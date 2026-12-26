@@ -615,6 +615,6 @@ describe('cifras', () => {
 
   it('no enseña las ventas a quien no puede verlas', async () => {
     const { body } = await as.worker('get', '/figures?from=2026-01-01&to=2026-12-31').expect(200);
-    expect([body.sales, body.owed]).toEqual([null, null]);
+    expect([body.sales, body.costs, body.owed]).toEqual([null, null, null]);
   });
 });

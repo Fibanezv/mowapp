@@ -13,14 +13,16 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
       box-shadow: inset 0 -2px 0 var(--primary);
     }
   `,
-  template: `<nav class="-mb-px flex gap-1 overflow-x-auto" [attr.aria-label]="label()">
+  template: `<nav #nav class="-mb-px flex gap-1 overflow-x-auto" [attr.aria-label]="label()">
     @for (t of tabs(); track t.path) {
       <a
+        #tab
         class="text-ink-2 hover:text-ink flex min-h-11 items-center px-3 font-medium whitespace-nowrap"
         [routerLink]="t.path"
         routerLinkActive="on"
         ariaCurrentWhenActive="page"
         [routerLinkActiveOptions]="exact"
+        (isActiveChange)="$event && reveal(nav, tab)"
         >{{ t.label }}</a
       >
     }
@@ -29,6 +31,14 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 export class Tabs {
   readonly label = input.required<string>();
   readonly tabs = input.required<{ path: string; label: string }[]>();
+  /** En el móvil no caben todas: la que se está viendo no puede quedar fuera. */
+  protected reveal(nav: HTMLElement, tab: HTMLElement) {
+    requestAnimationFrame(() => {
+      const [box, own] = [nav.getBoundingClientRect(), tab.getBoundingClientRect()];
+      if (own.left < box.left || own.right > box.right)
+        nav.scrollLeft += own.left - box.left - (box.width - own.width) / 2;
+    });
+  }
   protected readonly exact = {
     paths: 'exact',
     queryParams: 'ignored',
@@ -40,6 +50,10 @@ export class Tabs {
 export const FIELD_TABS = [
   { path: '/campo', label: 'Resumen' },
   { path: '/campo/detalle', label: 'Detalle' },
+];
+export const FARM_TABS = [
+  { path: '/campo/fincas', label: 'Resumen' },
+  { path: '/campo/fincas/detalle', label: 'Detalle' },
 ];
 export const WORK_TABS = [
   { path: '/labores', label: 'Resumen' },

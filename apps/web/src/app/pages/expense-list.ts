@@ -36,6 +36,7 @@ import { CostsEditors } from './costs-editors';
         [busy]="list.isLoading()"
         [failed]="list.status() === 'error'"
         [editable]="canEdit"
+        [empty]="empty()"
         (edit)="editors.expense($event)"
         (sortChange)="order($event)"
         (go)="page.set($event)"
@@ -47,6 +48,8 @@ import { CostsEditors } from './costs-editors';
 export class ExpenseList {
   /** Los que admite la API: búsqueda, tipo, parcela, proveedor y fechas. */
   readonly filters = input.required<Record<string, string>>();
+  /** Qué decir si no hay ninguno; vacío, que se quiten filtros. */
+  readonly empty = input('');
   protected readonly editors = inject(CostsEditors);
   protected readonly canEdit = (e: ExpenseView) => !e.locked;
   protected readonly sort = signal('-date');

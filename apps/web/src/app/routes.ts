@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import type { CanDeactivateFn, Routes } from '@angular/router';
+import { farmFile } from './pages/farm-tabs';
 import { allowed, passwordPending, signedIn, signedOut } from './core/session';
 import { Confirm } from './ui/confirm';
 
@@ -87,8 +88,20 @@ export const routes: Routes = [
       },
       {
         path: 'campo/fincas',
+        pathMatch: 'full',
         title: 'Fincas · Mowapp',
-        loadComponent: () => import('./pages/farms').then((m) => m.FarmsPage),
+        loadComponent: () => import('./pages/farms-summary').then((m) => m.FarmsSummaryPage),
+      },
+      {
+        path: 'campo/fincas/detalle',
+        title: 'Detalle de Fincas · Mowapp',
+        loadComponent: () => import('./pages/farms-detail').then((m) => m.FarmsDetailPage),
+      },
+      {
+        // Una sola ruta para todas sus pestañas: al cambiar, la ficha no se vuelve a cargar.
+        matcher: farmFile,
+        title: 'Ficha de la finca · Mowapp',
+        loadComponent: () => import('./pages/farm').then((m) => m.FarmPage),
       },
       {
         path: 'labores',

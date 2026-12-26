@@ -2,6 +2,7 @@ import { Controller, Get, Inject, Query } from '@nestjs/common';
 import {
   type ActivityKind,
   can,
+  type CostFigure,
   type Figures,
   type RangeQuery,
   rangeQuery,
@@ -12,6 +13,7 @@ import { isoDate, live } from '../../common/mappers.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
 import type { Prisma } from '../../generated/prisma/client.js';
+import { readCosts } from '../costs/costs.js';
 import { SOLD } from '../sales/orders.js';
 import { today } from '../stock/ledger.js';
 
@@ -51,7 +53,7 @@ function group<T extends { month: string; plotId: string | null; kind?: string }
   return [...groups.values()];
 }
 
-/** Horas, riego, cosecha y ventas por mes y parcela. Con esto cada pantalla suma la finca o la parcela que enseña. */
+/** Horas, riego, cosecha, ventas y costes por mes y parcela. Con esto cada pantalla suma la finca o la parcela que enseña. */
 @Controller('figures')
 @Anyone()
 export class FiguresController {
@@ -65,12 +67,13 @@ export class FiguresController {
     const { organizationId } = who;
     const dates = { gte: new Date(from), lte: new Date(to) };
     const sees = can(who.role, 'sales.view');
-    const [work, sales, owed] = await Promise.all([
+    const [work, sales, costs, owed] = await Promise.all([
       this.work(organizationId, dates),
       sees ? this.sales(organizationId, dates) : null,
+      can(who.role, 'costs.manage') ? this.costs(organizationId, dates) : null,
       sees ? this.owed(organizationId) : null,
     ]);
-    return { work, sales, owed };
+    return { work, sales, costs, owed };
   }
 
   private async work(organizationId: string, performedAt: { gte: Date; lte: Date }) {
@@ -107,6 +110,21 @@ export class FiguresController {
         sum.minutes += row.minutes;
         sum.liters += row.liters;
         sum.harvestKg += row.harvestKg;
+      },
+    );
+  }
+
+  private async costs(organizationId: string, dates: { gte: Date; lte: Date }): Promise<CostFigure[]> {
+    const { entries } = await readCosts(this.db, organizationId, dates);
+    return group(
+      entries.map((e) => ({
+        month: monthOf(e.date),
+        plotId: e.plot?.id ?? null,
+        farmId: e.plot?.farm?.id ?? null,
+        cents: e.cents,
+      })),
+      (sum, row) => {
+        sum.cents += row.cents;
       },
     );
   }

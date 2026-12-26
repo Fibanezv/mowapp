@@ -89,10 +89,15 @@ export interface SalesFigure extends Figure {
   paidCents: number;
   pendingCents: number;
 }
-/** Horas, riego, cosecha y ventas entre dos fechas. Sin permiso para ver las ventas, lo suyo es `null`. */
+/** Lo gastado, con el mismo cálculo que la sección de costes. Sin parcela, los costes generales. */
+export interface CostFigure extends Figure {
+  cents: number;
+}
+/** Horas, riego, cosecha, ventas y costes entre dos fechas. Lo que no se tiene permiso para ver es `null`. */
 export interface Figures {
   work: WorkFigure[];
   sales: SalesFigure[] | null;
+  costs: CostFigure[] | null;
   /** Lo que falta por cobrar de todos los pedidos, sean de las fechas que sean. */
   owed: { pendingCents: number; overdueCents: number } | null;
 }
