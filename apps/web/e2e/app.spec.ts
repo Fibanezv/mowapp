@@ -71,10 +71,19 @@ test('el calendario del panel enseña las tareas de cada día y añade otras', a
 
 test('los resúmenes de labores y ventas llevan a su detalle', async ({ page }) => {
   await page.goto('/labores');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('navigation', { name: 'Labores' }).getByRole('link')).toHaveText([
+    'Resumen',
+    'Detalle',
+  ]);
+  // Todos los tipos, no solo las horas y el riego.
+  await expect(main.getByRole('navigation', { name: 'Tipos de labor' }).getByRole('link')).toHaveCount(5);
+  const calendar = main.getByRole('region', { name: 'Labores por mes' });
+  await expect(calendar.getByRole('rowheader')).toHaveCount(5);
   await page.getByRole('combobox', { name: 'Finca' }).selectOption({ label: 'Las Vegas' });
   await expect(page).toHaveURL(/farmId=/);
   await page.getByRole('link', { name: 'Agua de riego' }).click();
-  await expect(page).toHaveURL(/labores\/todas\?.*kind=riego/);
+  await expect(page).toHaveURL(/labores\/detalle\?.*kind=riego/);
   await expect(page).toHaveURL(/farmId=/);
   await page.goto('/');
   await page
@@ -319,7 +328,7 @@ test('lo que se guarda mientras una lista carga también aparece', async ({ page
     await saved;
     await r.fulfill({ response });
   });
-  await page.goto('/labores/todas');
+  await page.goto('/labores/detalle');
   await page.getByRole('button', { name: 'Anotar labor' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Parcela').selectOption({ label: 'El Llano' });
@@ -487,13 +496,11 @@ test('Campañas tiene su resumen, su detalle y una ficha por campaña', async ({
   await expect(main.getByRole('region', { name: 'Actividad y resultados' })).toHaveCount(0);
   const compare = main.getByRole('region', { name: 'Comparación entre campañas' });
   const legend = compare.getByRole('list', { name: 'Campañas' });
-  await expect(compare.locator('svg path')).toHaveCount(await legend.getByRole('button').count());
+  await expect(legend).toContainText(/\d kg/);
   await compare.getByRole('button', { name: /^Trabajo/ }).click();
   await expect(legend).toContainText(/\d h/);
-  const lines = compare.locator('mw-lines li .sr-only');
-  const total = await lines.last().textContent();
-  await compare.getByRole('button', { name: 'Por mes' }).click();
-  await expect(lines.last()).not.toHaveText(total!);
+  const months = compare.locator('mw-group-bars li .sr-only');
+  await expect(months.first()).toContainText(/2026\/27: .* h/);
   await legend.getByRole('button').first().click();
   await expect(legend.getByRole('button').first()).toHaveAttribute('aria-pressed', 'false');
   // Con un cultivo elegido, la cosecha se reparte por parcelas.
@@ -541,7 +548,7 @@ test('Cultivos tiene su resumen, su detalle y una ficha por cultivo', async ({ p
   const main = page.getByRole('main');
   const tabs = main.getByRole('navigation', { name: 'Cultivos', exact: true }).getByRole('link');
   await expect(tabs).toHaveText(['Resumen', 'Detalle']);
-  await expect(main.getByRole('list', { name: 'Cultivos en curso' })).toContainText('Lavandín');
+  await expect(main.getByRole('list', { name: 'Cultivos' })).toContainText('Lavandín');
   const metrics = main.getByRole('region', { name: 'Actividad y resultados' });
   // Las tarjetas se reparten por cultivos y, con uno elegido, por sus parcelas.
   await expect(metrics.locator('dl').first()).toContainText('Trigo blando');
@@ -606,7 +613,7 @@ test('Cultivos tiene su resumen, su detalle y una ficha por cultivo', async ({ p
   await expect(main).toContainText('Este cultivo no existe');
 });
 
-test('la agenda lleva al lado lo de hoy y la dirección antigua entra en ella', async ({ page }) => {
+test('la agenda lleva arriba lo de hoy y la dirección antigua entra en ella', async ({ page }) => {
   const boxes = async () => {
     const [tasks, today] = [allTasks(page), page.getByRole('region', { name: 'Hoy', exact: true })];
     await expect(today.getByRole('heading', { name: 'Mis tareas' })).toBeVisible();
@@ -616,13 +623,13 @@ test('la agenda lleva al lado lo de hoy y la dirección antigua entra en ella', 
   await page.goto('/hoy');
   await expect(page).toHaveURL(/\/agenda$/);
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Hoy' })).toHaveCount(0);
-  const [wide, side] = await boxes();
-  expect(side.x).toBeGreaterThan(wide.x + wide.width);
-  expect(wide.width / side.width).toBeCloseTo(2, 1);
+  let [tasks, today] = await boxes();
+  expect(today.y + today.height).toBeLessThan(tasks.y);
+  expect(today.width).toBeCloseTo(tasks.width, 0);
 
   // En el móvil va antes lo de hoy, salvo al llegar por un enlace a unas tareas concretas.
   await page.setViewportSize({ width: 390, height: 844 });
-  let [tasks, today] = await boxes();
+  [tasks, today] = await boxes();
   expect(today.y).toBeLessThan(tasks.y);
   await page.goto('/agenda?vista=lista');
   [tasks, today] = await boxes();
@@ -652,7 +659,7 @@ test('si el servidor falla, la tarea vuelve a su estado', async ({ page }) => {
 });
 
 test('las labores se filtran y ordenan desde la dirección', async ({ page }) => {
-  await page.goto('/labores/todas');
+  await page.goto('/labores/detalle');
   await page.getByRole('button', { name: 'Riego', exact: true }).click();
   await expect(page).toHaveURL(/kind=riego/);
   await expect(page.locator('tbody tr').first()).toContainText('Riego');
@@ -682,6 +689,7 @@ test('el buscador rápido lleva a una parcela con el teclado', async ({ page }) 
 
 for (const path of [
   '/',
+  '/avisos',
   '/agenda',
   '/agenda?vista=semana',
   '/agenda?vista=lista',
@@ -697,7 +705,7 @@ for (const path of [
   '/campo/fincas',
   '/campo/fincas/detalle',
   '/labores',
-  '/labores/todas',
+  '/labores/detalle',
   '/campo/cosechas',
   '/campo/cosechas/detalle',
   '/almacen',
@@ -763,4 +771,20 @@ test('una sección vacía se explica centrada, con su dibujo debajo y a todo el 
   const middle = (b: { x: number; width: number }) => b.x + b.width / 2;
   expect(Math.abs(middle(text!) - middle(panel!))).toBeLessThan(2);
   expect(Math.abs(middle(scene!) - middle(panel!))).toBeLessThan(2);
+});
+
+test('los listados van al final y se ven en tarjetas o en lista', async ({ page }) => {
+  await page.goto('/almacen/material');
+  const main = page.getByRole('main');
+  const listing = main.getByRole('region', { name: 'Listado de materiales' });
+  const items = listing.getByRole('list', { name: 'Existencias de material' });
+  await expect(items.getByRole('link').first()).toBeVisible();
+  const stats = await main.getByRole('region', { name: 'Entradas y salidas' }).boundingBox();
+  expect((await listing.boundingBox())!.y).toBeGreaterThan(stats!.y);
+  await listing.getByRole('button', { name: 'Ver en lista' }).click();
+  await page.reload();
+  await expect(listing.getByRole('button', { name: 'Ver en lista' })).toHaveAttribute('aria-pressed', 'true');
+  await items.getByRole('link').first().click();
+  await expect(page).toHaveURL(/almacen\/articulos\//);
+  await expect(page.getByRole('contentinfo')).toContainText(`Copyright © ${new Date().getFullYear()}`);
 });

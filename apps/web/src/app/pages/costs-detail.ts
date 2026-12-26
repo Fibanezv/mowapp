@@ -24,6 +24,7 @@ interface General {
   path: string;
   params: Params;
 }
+const add = <T>(rows: T[], amount: (row: T) => number) => rows.reduce((sum, r) => sum + amount(r), 0);
 const some = (cents: number) => (cents ? money(cents) : '–');
 const whole = <T>(items: T[]): Page<T> => ({
   items,
@@ -82,7 +83,7 @@ const WAYS = [
           <mw-table
             caption="Costes generales"
             openLabel="Ver de qué se compone"
-            [columns]="generalColumns"
+            [columns]="generalColumns()"
             [page]="general()"
             [paged]="false"
             [editable]="always"
@@ -112,28 +113,58 @@ export class CostsDetailPage {
     const rows = this.data.shown()?.data.rows;
     return WAYS.filter((w) => w.id !== 'farm' || this.farm.many()).map((w) => ({
       ...w,
-      columns: this.columns(w.column, w.inside),
-      page: rows ? whole(costGroups(rows, w.id).map((g): Row => ({ ...g, link: this.link(w.id, g) }))) : null,
+      ...this.table(w, rows ? costGroups(rows, w.id) : null),
     }));
   });
   protected readonly general = computed(() => {
     const data = this.data.shown()?.data;
     return data ? whole(data.general.map(({ kind, cents }) => ({ ...this.origin(kind), cents }))) : null;
   });
-  protected readonly generalColumns: Column<General>[] = [
+  protected readonly generalColumns = computed((): Column<General>[] => [
     { label: 'Tipo', text: (g) => g.label },
-    { label: 'Total', numeric: true, text: (g) => money(g.cents) },
-  ];
+    {
+      label: 'Total',
+      numeric: true,
+      text: (g) => money(g.cents),
+      total: money(add(this.general()?.items ?? [], (g) => g.cents)),
+    },
+  ]);
 
-  private columns(name: string, inside: string): Column<Row>[] {
+  private table({ id, column, inside }: (typeof WAYS)[number], groups: CostGroup[] | null) {
+    return {
+      columns: this.columns(column, inside, groups ?? []),
+      page: groups && whole(groups.map((g): Row => ({ ...g, link: this.link(id, g) }))),
+    };
+  }
+  private columns(name: string, inside: string, groups: CostGroup[]): Column<Row>[] {
     const m2 = this.session.view()?.organization.areaUnit === 'm2';
     return [
       { label: name, text: (g) => g.name },
       { label: inside, text: (g) => g.detail || '–' },
-      { label: 'Mano de obra', numeric: true, text: (g) => some(g.labourCents) },
-      { label: 'Material', numeric: true, text: (g) => some(g.inputsCents) },
-      { label: 'Gastos', numeric: true, text: (g) => some(g.expensesCents) },
-      { label: 'Total', numeric: true, text: (g) => money(g.totalCents) },
+      {
+        label: 'Mano de obra',
+        numeric: true,
+        text: (g) => some(g.labourCents),
+        total: some(add(groups, (g) => g.labourCents)),
+      },
+      {
+        label: 'Material',
+        numeric: true,
+        text: (g) => some(g.inputsCents),
+        total: some(add(groups, (g) => g.inputsCents)),
+      },
+      {
+        label: 'Gastos',
+        numeric: true,
+        text: (g) => some(g.expensesCents),
+        total: some(add(groups, (g) => g.expensesCents)),
+      },
+      {
+        label: 'Total',
+        numeric: true,
+        text: (g) => money(g.totalCents),
+        total: money(add(groups, (g) => g.totalCents)),
+      },
       {
         label: m2 ? 'Por m²' : 'Por hectárea',
         numeric: true,

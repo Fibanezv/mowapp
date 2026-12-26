@@ -30,6 +30,7 @@ import { PurchasesController } from './modules/costs/purchases.controller.js';
 import { ExpensesController } from './modules/costs/expenses.controller.js';
 import { CostsController } from './modules/costs/costs.controller.js';
 import { PeopleController } from './modules/people/people.controller.js';
+import { NoticesController } from './modules/notices/notices.controller.js';
 
 @Module({
   controllers: [
@@ -59,6 +60,7 @@ import { PeopleController } from './modules/people/people.controller.js';
     ExpensesController,
     CostsController,
     WeatherController,
+    NoticesController,
   ],
   providers: [
     PrismaService,

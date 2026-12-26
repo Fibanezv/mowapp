@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { ItemView, LotView, Page } from '@mowapp/shared';
-import { quantity } from '../core/format';
+import { expiry, longDate, quantity } from '../core/format';
 import { live } from '../core/records';
 import { Amounts } from '../ui/amounts';
 import { Scene } from '../ui/scene';
@@ -9,15 +9,16 @@ import { LOT_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
 import { StockMetrics } from '../widgets/stock-metrics';
 import { type Check, Checks, expiryChecks } from './checks';
-import { LotCards } from './lot-cards';
+import { type ListItem, Listing } from '../widgets/listing';
+import { PageTitle } from '../shell/page-title';
 
 /** Los lotes que tienen algo, de dónde vienen y cuándo caducan. */
 @Component({
   selector: 'mw-lots-summary',
-  imports: [Amounts, Checks, LotCards, Scene, State, StockMetrics, Tabs, Tile],
+  imports: [Amounts, Checks, Listing, PageTitle, Scene, State, StockMetrics, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="mb-3 flex min-h-11 items-center"><h1 class="title text-2xl">Lotes</h1></header>
+    <header class="mb-3 flex min-h-11 items-center"><h1 mwTitle>Lotes</h1></header>
     <mw-tabs label="Lotes" [tabs]="tabs" />
     @if (failed()) {
       <mw-state
@@ -39,9 +40,6 @@ import { LotCards } from './lot-cards';
         <mw-scene name="harvest" />
       </mw-state>
     } @else {
-      @if (stocked().length) {
-        <mw-lot-cards class="mb-6" label="Lotes con existencias" [lots]="stocked()" />
-      }
       <mw-stock-metrics
         class="mb-4"
         lots
@@ -66,6 +64,9 @@ import { LotCards } from './lot-cards';
         </mw-tile>
         <mw-checks [checks]="checks()" />
       </div>
+      @if (stocked().length) {
+        <mw-listing title="Listado de lotes" label="Lotes con existencias" [items]="cards()" />
+      }
     }
   `,
 })
@@ -83,6 +84,22 @@ export class LotsSummaryPage {
       .value()!
       .items.filter((l) => l.quantity)
       .sort((a, b) => (a.expiresAt ?? '9').localeCompare(b.expiresAt ?? '9') || a.code.localeCompare(b.code)),
+  );
+  protected readonly cards = computed(() =>
+    this.stocked().map((lot): ListItem => {
+      const end = lot.expiresAt ? expiry(lot.expiresAt) : null;
+      const plots = [...new Set(lot.origins.map((o) => o.plotName))].join(', ');
+      return {
+        id: lot.id,
+        name: lot.code,
+        link: ['/almacen/lotes', lot.id],
+        detail: `${lot.item}, ${plots || `desde el ${longDate(lot.createdAt)}`}`,
+        ...(end && { more: end.text, warn: end.warn }),
+        value: quantity(lot.quantity, lot.unit),
+        note: `de ${quantity(lot.entered, lot.unit)}`,
+        art: { goods: [{ ...lot, name: lot.item }] },
+      };
+    }),
   );
   protected readonly tracked = computed(() => this.items.value()!.filter((i) => i.trackLots));
   /** Lo que se cosecha: lo demás no tiene por qué venir de una cosecha. */

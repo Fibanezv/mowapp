@@ -178,6 +178,10 @@
     background: color-mix(in oklab, var(--danger) 9%, var(--surface));
   }
 }
+/* La cabecera y el pie de una tabla llevan fondo: el bloque los recorta con sus esquinas. */
+.panel:has(mw-table) {
+  overflow: hidden;
+}
 /* Botón dentro del pie de un bloque: comparte su borde. */
 @utility stock-action {
   display: flex;

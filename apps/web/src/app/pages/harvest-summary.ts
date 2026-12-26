@@ -9,8 +9,6 @@ import { within } from '../core/place';
 import { live } from '../core/records';
 import { lastYear, readPeriod } from '../core/series';
 import { Session } from '../core/session';
-import { cardColumns } from '../core/stock';
-import { CropTexture } from '../ui/crop-texture';
 import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { type Part, Split } from '../ui/split';
@@ -20,6 +18,8 @@ import { Tile } from '../ui/tile';
 import { Metrics } from '../widgets/metrics';
 import { type Check, Checks } from './checks';
 import { Editors } from './editors';
+import { type ListItem, Listing } from '../widgets/listing';
+import { PageTitle } from '../shell/page-title';
 
 /** Parcelas que se nombran; las demás están en el detalle. */
 const TOP = 8;
@@ -27,11 +27,11 @@ const TOP = 8;
 /** Lo recogido por cultivos, por meses y por parcelas, y a dónde fue. */
 @Component({
   selector: 'mw-harvest-summary',
-  imports: [Checks, CropTexture, Icon, Metrics, RouterLink, Scene, Split, State, Tabs, Tile],
+  imports: [Checks, Icon, Listing, Metrics, PageTitle, RouterLink, Scene, Split, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Cosechas</h1>
+      <h1 mwTitle>Cosechas</h1>
       @if (session.can('activities.register')) {
         <button class="btn btn-primary" (click)="editors.activity(undefined, { kind: 'cosecha' })">
           <mw-icon name="plus" />Anotar cosecha
@@ -40,30 +40,7 @@ const TOP = 8;
     </header>
     <mw-tabs label="Cosechas" [tabs]="tabs" />
     @if (totals.hasValue()) {
-      @if (cards().length) {
-        <ul class="mb-6 grid gap-4 sm:grid-cols-2" [class]="columns()" aria-label="Totales por cultivo">
-          @for (c of cards(); track $index) {
-            <li class="min-w-0">
-              <a
-                class="panel group flex h-full flex-col overflow-hidden"
-                routerLink="/campo/cosechas/detalle"
-                [queryParams]="c.query"
-              >
-                <mw-crop-texture class="h-24 sm:h-28" wide [crop]="c.crop" [scale]="1.6" />
-                <span class="flex flex-1 items-center gap-3 px-4 py-3">
-                  <span class="min-w-0 flex-1 leading-snug"
-                    ><span class="block font-semibold underline-offset-4 group-hover:underline">{{
-                      c.name
-                    }}</span
-                    ><span class="text-ink-2 block text-sm">{{ c.times }}</span></span
-                  >
-                  <span class="figure text-xl whitespace-nowrap">{{ c.total }}</span>
-                </span>
-              </a>
-            </li>
-          }
-        </ul>
-      } @else if (bare()) {
+      @if (!cards().length && bare()) {
         <mw-state
           class="panel mb-6 p-5"
           title="No hay cosechas en los últimos 12 meses"
@@ -128,6 +105,9 @@ const TOP = 8;
             <mw-checks [checks]="checks()" />
           </div>
         </div>
+        @if (cards().length) {
+          <mw-listing title="Listado de cosechas por cultivo" label="Totales por cultivo" [items]="cards()" />
+        }
       }
     } @else if (totals.status() === 'error') {
       <mw-state
@@ -182,20 +162,20 @@ export class HarvestSummaryPage {
     const all = this.year.hasValue() ? this.year.value() : [];
     return [...all]
       .sort((a, b) => b.harvests - a.harvests)
-      .slice(0, 8)
-      .map((t) => {
+      .map((t): ListItem => {
         const id = this.crops.list().find((c) => c.name === t.crop)?.id;
         const query: Params = { ...lastYear(todayIso()), ...(id ? { cropId: id } : {}) };
         return {
-          crop: t.crop,
+          id: `${t.crop} ${t.unit}`,
           name: t.crop ?? 'Sin cultivo indicado',
-          times: `${num(t.harvests)} en 12 meses`,
-          total: this.write(t.quantity, t.unit),
+          link: '/campo/cosechas/detalle',
+          art: { crops: [t.crop] },
+          detail: `${num(t.harvests)} en 12 meses`,
+          value: this.write(t.quantity, t.unit),
           query,
         };
       });
   });
-  protected readonly columns = computed(() => cardColumns(this.cards().length));
 
   protected readonly shown = computed(() =>
     this.totals.value()!.map((t) => ({

@@ -10,6 +10,7 @@ import { type Column, DataTable } from '../ui/data-table';
 import { State } from '../ui/state';
 import { STOCK_TABS, Tabs } from '../ui/tabs';
 import { free } from './editors';
+import { PageTitle } from '../shell/page-title';
 
 const whole = <T>(items: T[]): Page<T> => ({
   items,
@@ -22,10 +23,10 @@ const NONE = '–';
 /** Todo lo de Almacén en una página: los productos, el material y los lotes. */
 @Component({
   selector: 'mw-stock-detail',
-  imports: [DataTable, RouterLink, State, Tabs],
+  imports: [DataTable, PageTitle, RouterLink, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="mb-3 flex min-h-11 items-center"><h1 class="title text-2xl">Almacén</h1></header>
+    <header class="mb-3 flex min-h-11 items-center"><h1 mwTitle>Almacén</h1></header>
     <mw-tabs label="Almacén" [tabs]="tabs" />
 
     <section class="mb-8" aria-labelledby="detalle-productos">

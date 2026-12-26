@@ -1,6 +1,6 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { type Params, Router } from '@angular/router';
-import type { CampaignView, CostFigure, WorkFigure } from '@mowapp/shared';
+import { type CampaignView, type CostFigure, type WorkFigure } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { eur, longDate, num, todayIso } from '../core/format';
@@ -24,6 +24,7 @@ interface Part {
 const TOP = 4;
 const TITLES = {
   all: 'Actividad y resultados',
+  work: 'Labores, horas, riego y coste',
   harvest: 'Lo cosechado',
   accounts: 'Ventas, costes y resultado',
   costs: 'Costes por mes',
@@ -98,7 +99,7 @@ export class Metrics {
   readonly cropId = input('');
   /** Por qué se reparte cada tarjeta. Con una finca o un cultivo elegido, por parcelas. */
   readonly by = input<'farm' | 'plot' | 'crop'>('farm');
-  /** Todo lo de un sitio, solo lo que se recoge en él, sus ventas y costes o los costes por tipo. */
+  /** Todo lo de un sitio, solo lo que se trabaja o se recoge en él, sus ventas y costes o los costes por tipo. */
   readonly show = input<keyof typeof TITLES>('all');
   protected readonly title = computed(() => TITLES[this.show()]);
   /** La finca o la parcela no se puede cambiar: es la de la página. */
@@ -193,7 +194,7 @@ export class Metrics {
       icon: 'water',
       color: 'var(--water)',
       none: 'Sin riegos.',
-      link: '/labores/todas',
+      link: '/labores/detalle',
       query: { ...query, kind: 'riego' },
     });
     const times = only
@@ -207,6 +208,40 @@ export class Metrics {
           }),
         ]
       : [];
+    if (this.show() === 'work') {
+      const own = within(shown.costs ?? [], place).filter((c) => c.kind !== 'expenses');
+      const cost = (kind: CostFigure['kind']) =>
+        own.filter((c) => c.kind === kind).reduce((s, c) => s + c.cents, 0);
+      const link = '/labores/detalle';
+      const color = 'var(--mark)';
+      return [
+        simple((w) => w.count, '', { title: 'Labores', icon: 'work', color, none: 'Sin labores.', link }),
+        simple((w) => w.minutes / 60, 'h', {
+          title: 'Horas de trabajo',
+          icon: 'today',
+          color,
+          none: 'Sin horas anotadas.',
+          link,
+        }),
+        { ...water, title: 'Agua de riego' },
+        ...(shown.costs
+          ? [
+              simpleCard(own, range, (c) => c.cents, eur, {
+                title: 'Coste de las labores',
+                icon: 'payments',
+                color: 'var(--ink-2)',
+                none: 'Sin costes.',
+                link: '/costes/detalle',
+                query: range,
+                parts: [
+                  { name: 'Mano de obra', text: eur(cost('labour')) },
+                  { name: 'Material', text: eur(cost('inputs')) },
+                ],
+              }),
+            ]
+          : []),
+      ];
+    }
     const cards = [
       harvest,
       ...times,
@@ -215,7 +250,7 @@ export class Metrics {
         icon: 'today',
         color: 'var(--mark)',
         none: 'Sin horas anotadas.',
-        link: only ? '/campo/cosechas/detalle' : '/labores/todas',
+        link: only ? '/campo/cosechas/detalle' : '/labores/detalle',
       }),
       ...(only ? [] : [water]),
     ];
@@ -311,7 +346,7 @@ export class Metrics {
         kind: 'labour',
         title: 'Mano de obra',
         icon: 'team',
-        link: '/labores/todas',
+        link: '/labores/detalle',
         none: 'Sin horas con precio.',
       },
       {

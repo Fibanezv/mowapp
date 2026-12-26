@@ -14,6 +14,8 @@ import { Tile } from '../ui/tile';
 import { Archived } from '../widgets/archived';
 import { FarmPlans } from '../widgets/farm-plans';
 import { Metrics } from '../widgets/metrics';
+import { type ListItem, Listing } from '../widgets/listing';
+import { PageTitle } from '../shell/page-title';
 
 /** Parcelas y avisos que se nombran; el resto está en el detalle. */
 const TOP = 10;
@@ -21,11 +23,24 @@ const TOP = 10;
 /** Las parcelas de un vistazo: el plano de cada finca, lo que dan y lo que falta por anotar. */
 @Component({
   selector: 'mw-plots-summary',
-  imports: [Archived, Amounts, FarmPlans, Icon, Metrics, RouterLink, Scene, State, Tabs, Tile],
+  imports: [
+    Amounts,
+    Archived,
+    FarmPlans,
+    Icon,
+    Listing,
+    Metrics,
+    PageTitle,
+    RouterLink,
+    Scene,
+    State,
+    Tabs,
+    Tile,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Parcelas</h1>
+      <h1 mwTitle>Parcelas</h1>
       <div class="flex flex-wrap gap-2">
         <mw-archived path="plots" to="/campo/parcelas/detalle" label="Archivadas" />
         @if (canEdit()) {
@@ -38,7 +53,6 @@ const TOP = 10;
     <mw-tabs label="Parcelas" [tabs]="tabs" />
     @if (farm.data()) {
       @if (farm.plots().length) {
-        <mw-farm-plans class="mb-6" />
         <mw-metrics
           class="mb-4"
           by="plot"
@@ -92,6 +106,8 @@ const TOP = 10;
             }
           </div>
         </div>
+        <mw-farm-plans class="mt-4" />
+        <mw-listing title="Listado de parcelas" label="Parcelas" [items]="cards()" />
       } @else {
         <mw-state
           class="panel p-5"
@@ -129,6 +145,24 @@ export class PlotsSummaryPage {
   protected readonly total = computed(() =>
     this.farm.area(this.farm.plots().reduce((sum, p) => sum + (p.areaHa ?? 0), 0)),
   );
+  protected readonly cards = computed(() => {
+    const shapes = new Map(
+      this.farm.sites().flatMap((s) => s.scene.shapes.map((shape) => [shape.plot.id, shape] as const)),
+    );
+    const names = new Map(this.farm.sites().map((s) => [s.id, s.name]));
+    return this.farm
+      .plots()
+      .map((p): ListItem => ({
+        id: p.id,
+        name: p.name,
+        link: ['/campo/parcelas', p.id],
+        detail: p.crop ?? 'Sin cultivo',
+        ...(this.farm.many() && { more: names.get(p.farmId ?? 'none') ?? 'Sin finca' }),
+        value: p.areaHa ? this.farm.area(p.areaHa) : '',
+        art: shapes.has(p.id) ? { plot: shapes.get(p.id)! } : { crops: [p.crop] },
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
   protected readonly sizes = computed(() =>
     this.farm
       .plots()

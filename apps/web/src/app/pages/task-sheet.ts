@@ -12,10 +12,12 @@ import { Farm } from '../core/farm';
 import { dueLabel, longDate } from '../core/format';
 import { Session } from '../core/session';
 import { Editors } from './editors';
+import { Icon } from '../ui/icon';
 
 /** Ficha de una tarea, con su estado y, para quien organiza el trabajo, la edición. */
 @Component({
   selector: 'mw-task-sheet',
+  imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'bg-surface rounded-plot block max-h-[90dvh] w-lg max-w-[calc(100vw-2rem)] overflow-auto p-6',
@@ -49,7 +51,9 @@ import { Editors } from './editors';
     }
     <div class="mt-5 flex flex-wrap justify-end gap-2">
       @if (session.can('tasks.manage')) {
-        <button class="btn btn-quiet mr-auto" (click)="edit()">Editar</button>
+        <button class="btn btn-edit mr-auto" (click)="edit()">
+          <mw-icon name="edit" [size]="18" />Editar
+        </button>
       }
       <button class="btn btn-quiet" (click)="ref.close()">Cerrar</button>
       @if (session.can('activities.register') && !task.activityId && status() !== 'done') {

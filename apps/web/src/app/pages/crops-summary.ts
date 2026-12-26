@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import type { PlantingView } from '@mowapp/shared';
 import { areaOf } from '../core/areas';
 import { Crops, plotsOf } from '../core/crops';
@@ -8,7 +7,6 @@ import { dayDiff, longDate } from '../core/format';
 import { live } from '../core/records';
 import { Session } from '../core/session';
 import { Amounts } from '../ui/amounts';
-import { CropTexture } from '../ui/crop-texture';
 import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
@@ -18,15 +16,17 @@ import { Archived } from '../widgets/archived';
 import { Metrics } from '../widgets/metrics';
 import { Checks } from './checks';
 import { Editors } from './editors';
+import { type ListItem, Listing } from '../widgets/listing';
+import { PageTitle } from '../shell/page-title';
 
 /** Los cultivos de un vistazo: dónde están, lo que dan y lo que falta por anotar. */
 @Component({
   selector: 'mw-crops-summary',
-  imports: [Checks, Archived, Amounts, CropTexture, Icon, Metrics, RouterLink, Scene, State, Tabs, Tile],
+  imports: [Amounts, Archived, Checks, Icon, Listing, Metrics, PageTitle, Scene, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Cultivos</h1>
+      <h1 mwTitle>Cultivos</h1>
       <div class="flex flex-wrap gap-2">
         <mw-archived path="crops" to="/campo/cultivos/detalle" />
         @if (canEdit()) {
@@ -57,33 +57,6 @@ import { Editors } from './editors';
         <mw-scene name="plots" />
       </mw-state>
     } @else {
-      @if (cards().length) {
-        <ul
-          class="mb-6 grid gap-4 sm:grid-cols-2"
-          [class]="cards().length % 3 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'"
-          aria-label="Cultivos en curso"
-        >
-          @for (c of cards(); track c.crop.id) {
-            <li class="min-w-0">
-              <a
-                class="panel group flex h-full flex-col overflow-hidden"
-                [routerLink]="['/campo/cultivos', c.crop.id]"
-              >
-                <mw-crop-texture class="h-24 sm:h-32" wide [crop]="c.crop.name" [scale]="1.6" />
-                <span class="flex flex-1 items-center gap-3 px-4 py-3">
-                  <span class="min-w-0 flex-1 leading-snug"
-                    ><span class="block font-semibold underline-offset-4 group-hover:underline">{{
-                      c.crop.name
-                    }}</span
-                    ><span class="text-ink-2 block text-sm">{{ c.where }}</span></span
-                  >
-                  <span class="figure text-xl whitespace-nowrap">{{ c.area }}</span>
-                </span>
-              </a>
-            </li>
-          }
-        </ul>
-      }
       <mw-metrics
         class="mb-4"
         by="crop"
@@ -103,6 +76,7 @@ import { Editors } from './editors';
         </mw-tile>
         <mw-checks [checks]="checks()" />
       </div>
+      <mw-listing title="Listado de cultivos" label="Cultivos" [items]="cards()" />
     }
   `,
 })
@@ -127,23 +101,26 @@ export class CropsSummaryPage {
       !this.ready() &&
       [this.crops.resource, this.plantings, this.farm.board].some((r) => r.status() === 'error'),
   );
-  /** Los que hay ahora en el campo, primero los que más ocupan. */
+  /** Primero los que más ocupan ahora. */
   protected readonly cards = computed(() =>
     this.crops
       .list()
       .map((crop) => {
         const plots = plotsOf(crop.id, this.plantings.value()!, this.farm.plots());
-        const ha = areaOf(plots);
-        return {
-          crop,
-          plots,
-          ha,
-          where: plots.length > 2 ? `${plots.length} parcelas` : plots.map((p) => p.name).join(', '),
-          area: ha ? this.farm.area(ha) : '',
-        };
+        return { crop, plots, ha: areaOf(plots) };
       })
-      .filter((c) => c.plots.length)
-      .sort((a, b) => b.ha - a.ha || a.crop.name.localeCompare(b.crop.name)),
+      .sort((a, b) => b.ha - a.ha || a.crop.name.localeCompare(b.crop.name))
+      .map(({ crop, plots, ha }): ListItem => ({
+        id: crop.id,
+        name: crop.name,
+        link: ['/campo/cultivos', crop.id],
+        detail:
+          plots.length > 2
+            ? `${plots.length} parcelas`
+            : plots.map((p) => p.name).join(', ') || 'En ninguna parcela',
+        value: ha ? this.farm.area(ha) : '',
+        art: { crops: [crop.name] },
+      })),
   );
   protected readonly varieties = computed(() => {
     const plots = this.farm.plots();

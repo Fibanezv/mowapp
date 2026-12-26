@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { Icon } from '../ui/icon';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Icon, type IconName } from '../ui/icon';
 import { Menu } from './menu';
 
 /** Título de una página con el icono que tiene en el menú. */
@@ -19,7 +19,10 @@ import { Menu } from './menu';
 })
 export class PageTitle {
   private readonly menu = inject(Menu);
+  /** Para las páginas que no están en el menú. */
+  readonly own = input<IconName | ''>('', { alias: 'mwTitle' });
   protected readonly icon = computed(() => {
+    if (this.own()) return this.own() as IconName;
     const path = this.menu.current();
     return this.menu
       .sections()

@@ -14,13 +14,14 @@ import { Mark } from '../ui/mark';
 import { reveal } from '../ui/tabs';
 import { TipOutlet } from '../ui/tip';
 import { ToastOutlet } from '../ui/toasts';
+import { Bell } from './bell';
 import { Menu } from './menu';
 import { PaletteLauncher } from './palette';
 import { UserMenu } from './user-menu';
 
 @Component({
   selector: 'mw-root',
-  imports: [RouterOutlet, RouterLink, Icon, Mark, ToastOutlet, TipOutlet, UserMenu],
+  imports: [Bell, RouterOutlet, RouterLink, Icon, Mark, ToastOutlet, TipOutlet, UserMenu],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'shortcut($event)' },
   styles: `
@@ -57,8 +58,9 @@ import { UserMenu } from './user-menu';
         >
           <mw-mark />Mowapp
         </a>
+        <mw-bell class="max-md:ml-auto md:ml-5" />
         <button
-          class="field text-ink-2 hidden max-w-xl min-w-0 flex-1 cursor-pointer items-center gap-3 text-left md:ml-8 md:flex"
+          class="field text-ink-2 hidden max-w-xl min-w-0 flex-1 cursor-pointer items-center gap-3 text-left md:flex"
           aria-label="Buscar"
           (click)="palette.open()"
         >
@@ -69,7 +71,7 @@ import { UserMenu } from './user-menu';
             >Ctrl K</kbd
           >
         </button>
-        <div class="ml-auto flex items-center gap-1">
+        <div class="flex items-center gap-1 md:ml-auto">
           <button class="btn btn-icon hover:bg-sunken md:hidden" aria-label="Buscar" (click)="palette.open()">
             <mw-icon name="search" />
           </button>
@@ -138,10 +140,10 @@ import { UserMenu } from './user-menu';
           >
             @for (p of menu.siblings(); track p.path) {
               <a
-                class="panel text-ink-2 flex min-h-11 items-center px-3 text-sm font-medium whitespace-nowrap"
+                class="panel text-ink-2 flex min-h-11 items-center gap-2 px-3 text-sm font-medium whitespace-nowrap"
                 [routerLink]="p.path"
                 [attr.aria-current]="menu.current() === p.path ? 'page' : null"
-                >{{ p.label }}</a
+                ><mw-icon [name]="p.icon" [size]="18" />{{ p.label }}</a
               >
             }
           </nav>
@@ -151,10 +153,9 @@ import { UserMenu } from './user-menu';
       @if (session.ready()) {
         <!-- En el móvil la barra de abajo está fija: el pie le deja sitio. -->
         <footer
-          class="bg-surface border-line text-ink-2 mb-[calc(4rem+env(safe-area-inset-bottom))] flex min-h-14 flex-wrap items-center justify-between gap-x-6 border-t px-4 py-2 text-sm md:mb-0 md:px-8"
+          class="bg-surface border-line text-ink-2 mb-[calc(4rem+env(safe-area-inset-bottom))] flex min-h-14 items-center justify-center border-t px-4 py-2 text-center text-sm md:mb-0 md:px-8"
         >
-          <p>Copyright {{ year }}</p>
-          <p>Desarrollado por fibanezv</p>
+          <p>Copyright © {{ year }}. Desarrollado por fibanezv</p>
         </footer>
       }
     </div>

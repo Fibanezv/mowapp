@@ -16,15 +16,16 @@ import { State } from '../ui/state';
 import { FARM_TABS, Tabs } from '../ui/tabs';
 import { Archived } from '../widgets/archived';
 import { Editors } from './editors';
+import { PageTitle } from '../shell/page-title';
 
 /** Cada finca con todos sus datos. Aquí se editan y se archivan. */
 @Component({
   selector: 'mw-farms-detail',
-  imports: [Archived, Icon, PlotDrawing, RouterLink, Scene, State, Tabs],
+  imports: [Archived, Icon, PageTitle, PlotDrawing, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Fincas</h1>
+      <h1 mwTitle>Fincas</h1>
       <div class="flex flex-wrap gap-2">
         <mw-archived
           path="farms"
@@ -66,7 +67,7 @@ import { Editors } from './editors';
               </div>
               @if (canEdit()) {
                 <button class="btn btn-quiet" [attr.aria-label]="'Recuperar ' + r.name" (click)="restore(r)">
-                  Recuperar
+                  <mw-icon name="undo" [size]="18" />Recuperar
                 </button>
               }
             </li>
@@ -114,18 +115,18 @@ import { Editors } from './editors';
                   @if (canEdit()) {
                     <div class="flex gap-2">
                       <button
-                        class="btn btn-quiet"
+                        class="btn btn-edit"
                         [attr.aria-label]="'Editar ' + view.name"
                         (click)="editors.farmForm(view)"
                       >
-                        Editar
+                        <mw-icon name="edit" [size]="18" />Editar
                       </button>
                       <button
-                        class="btn btn-quiet"
+                        class="btn btn-archive"
                         [attr.aria-label]="'Archivar ' + view.name"
                         (click)="archive(view)"
                       >
-                        Archivar
+                        <mw-icon name="archive" [size]="18" />Archivar
                       </button>
                     </div>
                   }

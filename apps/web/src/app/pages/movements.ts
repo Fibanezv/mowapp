@@ -8,15 +8,16 @@ import { Icon } from '../ui/icon';
 import { STOCK_TABS, Tabs } from '../ui/tabs';
 import { Editors } from './editors';
 import { MovementList } from './movement-list';
+import { PageTitle } from '../shell/page-title';
 
 /** Los filtros viven en la dirección, como en las labores. */
 @Component({
   selector: 'mw-movements-page',
-  imports: [DateRange, Icon, MovementList, Tabs],
+  imports: [DateRange, Icon, MovementList, PageTitle, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Almacén</h1>
+      <h1 mwTitle>Almacén</h1>
       @if (session.can('stock.manage')) {
         <button class="btn btn-primary" (click)="editors.movement()">
           <mw-icon name="plus" />Anotar movimiento

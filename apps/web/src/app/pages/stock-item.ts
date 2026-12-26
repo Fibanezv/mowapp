@@ -46,12 +46,16 @@ import { ITEM_PAGES } from './place-tabs';
           @if (canEdit()) {
             <div class="flex flex-wrap gap-2">
               @if (i.archived) {
-                <button class="btn btn-primary" (click)="restore(i)">Recuperar</button>
+                <button class="btn btn-primary" (click)="restore(i)">
+                  <mw-icon name="undo" [size]="18" />Recuperar
+                </button>
               } @else {
-                <button class="btn btn-quiet" (click)="edit(i)">
+                <button class="btn btn-edit" (click)="edit(i)">
                   <mw-icon name="edit" [size]="18" />Editar artículo
                 </button>
-                <button class="btn btn-quiet" (click)="archive(i)">Archivar</button>
+                <button class="btn btn-archive" (click)="archive(i)">
+                  <mw-icon name="archive" [size]="18" />Archivar
+                </button>
               }
             </div>
           }

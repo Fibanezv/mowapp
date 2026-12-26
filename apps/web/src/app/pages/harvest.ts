@@ -35,7 +35,7 @@ import { MovementList } from './movement-list';
             </div>
           </div>
           @if (h.editable) {
-            <button class="btn btn-quiet" (click)="edit(h)">
+            <button class="btn btn-edit" (click)="edit(h)">
               <mw-icon name="edit" [size]="18" />Editar cosecha
             </button>
           }

@@ -20,12 +20,6 @@ export function align(periods: Period[]) {
 export const place = (values: (number | null)[], shift: number, length: number) =>
   Array.from({ length }, (_, i) => values[i - shift] ?? null);
 
-/** Lo que se lleva sumado en cada mes. */
-export function running(values: (number | null)[]) {
-  let sum = 0;
-  return values.map((v) => (v === null ? null : (sum += v)));
-}
-
 /** Marcas redondas de un eje que abarca el cero y todos los valores. */
 export function ticks(values: number[]) {
   const [low, high] = [Math.min(0, ...values), Math.max(0, ...values)];

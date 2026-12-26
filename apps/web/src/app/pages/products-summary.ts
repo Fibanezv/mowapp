@@ -15,16 +15,31 @@ import { Archived } from '../widgets/archived';
 import { StockMetrics } from '../widgets/stock-metrics';
 import { type Check, Checks, expiryChecks, lowChecks } from './checks';
 import { Editors } from './editors';
-import { ItemCards } from './item-cards';
+import { Listing } from '../widgets/listing';
+import { itemCards } from './item-cards';
+import { PageTitle } from '../shell/page-title';
 
 /** Lo que se guarda para vender: cuánto queda, qué entra y sale y de qué parcelas viene. */
 @Component({
   selector: 'mw-products-summary',
-  imports: [Amounts, Archived, Checks, Icon, ItemCards, RouterLink, Scene, State, StockMetrics, Tabs, Tile],
+  imports: [
+    Amounts,
+    Archived,
+    Checks,
+    Icon,
+    Listing,
+    PageTitle,
+    RouterLink,
+    Scene,
+    State,
+    StockMetrics,
+    Tabs,
+    Tile,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Productos</h1>
+      <h1 mwTitle>Productos</h1>
       <div class="flex flex-wrap gap-2">
         <mw-archived path="items" to="/almacen/productos/detalle" group="harvest" />
         @if (canEdit()) {
@@ -55,7 +70,6 @@ import { ItemCards } from './item-cards';
         <mw-scene name="harvest" />
       </mw-state>
     } @else {
-      <mw-item-cards class="mb-6" label="Existencias de productos" [items]="items()" />
       <mw-stock-metrics
         class="mb-4"
         group="harvest"
@@ -90,6 +104,7 @@ import { ItemCards } from './item-cards';
         </mw-tile>
         <mw-checks [checks]="checks()" />
       </div>
+      <mw-listing title="Listado de productos" label="Existencias de productos" [items]="cards()" />
     }
   `,
 })
@@ -121,6 +136,7 @@ export class ProductsSummaryPage {
       return rows.length ? [{ id: item.id, name: item.name, rows }] : [];
     }),
   );
+  protected readonly cards = computed(() => itemCards(this.items()));
   protected readonly checks = computed((): Check[] => {
     const own = new Set(this.items().map((i) => i.id));
     const lots = this.lots.hasValue() ? this.lots.value().items.filter((l) => own.has(l.itemId)) : [];

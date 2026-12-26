@@ -7,6 +7,7 @@ import { dayName, monthName, num, shortDate, todayIso } from '../core/format';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
+import { Pager } from '../ui/pager';
 import { State } from '../ui/state';
 import { apiMessage } from '../ui/form';
 import { Toasts } from '../ui/toasts';
@@ -14,6 +15,7 @@ import { PlacePicker } from '../widgets/place';
 import { TaskRow } from '../widgets/task-row';
 import { Today } from '../widgets/today';
 import { Editors } from './editors';
+import { PageTitle } from '../shell/page-title';
 
 type View = 'mes' | 'semana' | 'lista';
 const VIEWS: { id: View; label: string }[] = [
@@ -23,10 +25,10 @@ const VIEWS: { id: View; label: string }[] = [
 ];
 const PER_PAGE = 30;
 
-/** Tareas en calendario o en lista, y al lado lo del día. La vista, la fecha y los filtros viven en la dirección. */
+/** Lo del día y debajo, a todo el ancho, las tareas en calendario o en lista. La vista, la fecha y los filtros viven en la dirección. */
 @Component({
   selector: 'mw-agenda',
-  imports: [DragDropModule, Icon, PlacePicker, State, TaskRow, Today],
+  imports: [DragDropModule, Icon, PageTitle, Pager, PlacePicker, State, TaskRow, Today],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .cdk-drag-preview {
@@ -40,8 +42,9 @@ const PER_PAGE = 30;
     }
   `,
   template: `
-    <h1 class="title mb-4 text-2xl">Agenda</h1>
-    <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <h1 mwTitle class="mb-4">Agenda</h1>
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-6">
+      <mw-today [class.max-md:order-last]="tasksFirst" />
       <section class="min-w-0" aria-label="Todas las tareas">
         <div class="mb-4 flex flex-wrap items-end gap-3">
           <div class="flex max-w-100 min-w-0 grow basis-60 gap-3">
@@ -113,38 +116,28 @@ const PER_PAGE = 30;
         } @else if (!data()) {
           <mw-state kind="loading" />
         } @else if (view() === 'lista') {
-          <ul class="panel px-2 py-1" aria-label="Tareas" [attr.aria-busy]="list.isLoading()">
-            @for (t of data()!.items; track t.id) {
-              <li class="border-line border-b last:border-0"><mw-task-row [task]="t" /></li>
-            } @empty {
-              <li class="p-3">
-                <mw-state [title]="hechas() ? 'Todavía no hay tareas hechas' : 'No hay tareas pendientes'" />
-              </li>
+          <div class="panel overflow-hidden">
+            <ul class="px-2 py-1" aria-label="Tareas" [attr.aria-busy]="list.isLoading()">
+              @for (t of data()!.items; track t.id) {
+                <li class="border-line border-b last:border-0"><mw-task-row [task]="t" /></li>
+              } @empty {
+                <li class="p-3">
+                  <mw-state
+                    [title]="hechas() ? 'Todavía no hay tareas hechas' : 'No hay tareas pendientes'"
+                  />
+                </li>
+              }
+            </ul>
+            @if (data()!.total) {
+              <mw-pager
+                class="border-line border-t"
+                [page]="page()"
+                [pageSize]="perPage"
+                [total]="data()!.total"
+                (go)="go({ pagina: $event })"
+              />
             }
-          </ul>
-          @if (pages() > 1) {
-            <nav class="mt-3 flex items-center justify-between gap-3" aria-label="Páginas">
-              <p class="text-ink-2">Página {{ page() }} de {{ pages() }}, {{ num(data()!.total) }} tareas</p>
-              <div class="flex gap-2">
-                <button
-                  class="btn btn-quiet btn-icon"
-                  aria-label="Página anterior"
-                  [disabled]="page() <= 1"
-                  (click)="go({ pagina: page() - 1 })"
-                >
-                  <mw-icon name="left" />
-                </button>
-                <button
-                  class="btn btn-quiet btn-icon"
-                  aria-label="Página siguiente"
-                  [disabled]="page() >= pages()"
-                  (click)="go({ pagina: page() + 1 })"
-                >
-                  <mw-icon name="right" />
-                </button>
-              </div>
-            </nav>
-          }
+          </div>
         } @else {
           @if (data()!.total > data()!.items.length) {
             <p class="text-warning mb-3 font-medium">
@@ -153,7 +146,10 @@ const PER_PAGE = 30;
             </p>
           }
           <div class="panel overflow-hidden" cdkDropListGroup>
-            <div class="border-line grid grid-cols-7 border-b text-sm font-semibold" aria-hidden="true">
+            <div
+              class="border-line bg-sunken text-ink-2 grid grid-cols-7 border-b text-sm font-semibold"
+              aria-hidden="true"
+            >
               @for (d of ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']; track d) {
                 <span class="py-2 text-center md:px-2 md:text-left">{{ d }}</span>
               }
@@ -216,7 +212,7 @@ const PER_PAGE = 30;
                         [cdkDragData]="t"
                         [cdkDragDisabled]="!canManage()"
                         [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
-                        class="bg-surface border-line hover:border-ink-2 w-full rounded-[6px] border px-1.5 py-1 text-left text-sm leading-tight wrap-break-word hyphens-auto xl:max-2xl:px-1 xl:max-2xl:text-[13px]"
+                        class="bg-surface border-line hover:border-ink-2 w-full rounded-[6px] border px-1.5 py-1 text-left text-sm leading-tight wrap-break-word hyphens-auto"
                         [class.truncate]="view() === 'mes'"
                         [class]="
                           t.status === 'done' ? 'text-ink-2' : isLate(t) ? 'text-danger font-medium' : ''
@@ -260,7 +256,7 @@ const PER_PAGE = 30;
               }
             </ul>
             @if (canManage()) {
-              <button class="btn btn-quiet mt-3" (click)="editors.task(undefined, { dueAt: day() })">
+              <button class="btn btn-primary mt-3" (click)="editors.task(undefined, { dueAt: day() })">
                 <mw-icon name="plus" [size]="18" />Añadir a este día
               </button>
             }
@@ -272,7 +268,6 @@ const PER_PAGE = 30;
           }
         }
       </section>
-      <mw-today [class]="tasksFirst ? '' : 'max-xl:order-first'" />
     </div>
   `,
 })
@@ -292,13 +287,14 @@ export class AgendaPage {
   private readonly toasts = inject(Toasts);
   private readonly session = inject(Session);
   /**
-   * Con una sola columna va antes lo del día, salvo si se llega por un enlace a unas tareas concretas.
+   * En el móvil va antes lo del día, salvo si se llega por un enlace a unas tareas concretas.
    * Se decide al entrar, para que nada cambie de sitio al filtrar.
    */
   protected readonly tasksFirst = ['vista', 'dia', 'farmId', 'plotId'].some((key) =>
     this.route.queryParamMap.has(key),
   );
   protected readonly views = VIEWS;
+  protected readonly perPage = PER_PAGE;
   protected readonly num = num;
   protected readonly canManage = computed(() => this.session.can('tasks.manage'));
 
@@ -341,7 +337,6 @@ export class AgendaPage {
     computation: (source, before) =>
       source.now ?? (before && before.source.view === source.view ? before.value : null),
   });
-  protected readonly pages = computed(() => Math.ceil((this.data()?.total ?? 0) / PER_PAGE));
   protected readonly ofDay = computed(() => (this.data()?.items ?? []).filter((t) => t.dueAt === this.day()));
 
   protected readonly cells = computed(() => {

@@ -3,14 +3,14 @@ import { Router } from '@angular/router';
 import type { CampaignView } from '@mowapp/shared';
 import { areaOf } from '../core/areas';
 import { progressOf } from '../core/campaigns';
-import { align, place, running } from '../core/compare';
+import { align, place } from '../core/compare';
 import { Crops } from '../core/crops';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { eur, num, todayIso } from '../core/format';
 import { cents, type Place, within } from '../core/place';
 import { monthly, readPeriod } from '../core/series';
-import { type Line, Lines, STROKES } from '../ui/lines';
+import { FILLS, type Group, GroupBars } from '../ui/group-bars';
 import { State } from '../ui/state';
 import { Tip } from '../ui/tip';
 import { CropPicker } from '../widgets/crop';
@@ -37,10 +37,10 @@ const MEASURES: Measure[] = [
 ];
 const add = (values: (number | null)[]) => values.reduce<number>((sum, v) => sum + (v ?? 0), 0);
 
-/** Las campañas superpuestas, mes sobre mes, y lo que se cosechó en cada una. */
+/** El total de cada campaña, sus meses unos al lado de otros y lo que se cosechó en cada una. */
 @Component({
   selector: 'mw-campaign-comparison',
-  imports: [CropPicker, Lines, PlacePicker, State, Tip],
+  imports: [CropPicker, GroupBars, PlacePicker, State, Tip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -90,58 +90,67 @@ const add = (values: (number | null)[]) => values.reduce<number>((sum, v) => sum
             </button>
           }
         </div>
-        <div class="p-5">
-          <div class="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <ul class="flex flex-wrap gap-x-2 gap-y-1" aria-label="Campañas">
-              @for (l of legend(); track l.id) {
+        <div class="grid lg:grid-cols-[1fr_2.4fr]">
+          <div class="border-line p-5 max-lg:border-b lg:border-r">
+            <h3 class="title">Total de cada campaña</h3>
+            <p class="text-ink-2 mb-3 text-sm">
+              {{
+                until()
+                  ? 'En color intenso, hasta ' + until() + '; en suave, la campaña entera.'
+                  : 'De principio a fin.'
+              }}
+            </p>
+            <ul class="flex flex-col gap-1" aria-label="Campañas">
+              @for (t of totals(); track t.id) {
                 <li>
                   <button
-                    class="hover:bg-sunken rounded-plot flex min-h-11 items-center gap-2 px-2 text-sm"
-                    [class.opacity-60]="l.hidden"
-                    [attr.aria-pressed]="!l.hidden"
-                    [attr.title]="l.hidden ? 'Mostrar' : 'Ocultar'"
-                    (click)="toggle(l.id)"
+                    class="hover:bg-sunken rounded-plot -mx-2 block w-[calc(100%+1rem)] px-2 py-2 text-left"
+                    [class.opacity-55]="t.hidden"
+                    [attr.aria-pressed]="!t.hidden"
+                    [attr.title]="t.hidden ? 'Mostrar en el gráfico' : 'Quitar del gráfico'"
+                    (click)="toggle(t.id)"
                   >
-                    <svg width="26" height="8" aria-hidden="true">
-                      <line
-                        x1="2"
-                        y1="4"
-                        x2="24"
-                        y2="4"
-                        stroke-linecap="round"
-                        [attr.stroke]="l.color"
-                        [attr.stroke-width]="l.width"
-                        [attr.stroke-dasharray]="l.dash || null"
-                      />
-                    </svg>
-                    <span class="font-medium" [class.line-through]="l.hidden">{{ l.name }}</span>
-                    <span class="text-ink-2 tabular-nums">{{ l.total }}</span>
+                    <span class="flex items-baseline justify-between gap-3">
+                      <span class="flex items-center gap-2 font-medium"
+                        ><i class="size-3 rounded-[2px]" [style.background]="t.fill"></i
+                        ><span [class.line-through]="t.hidden">{{ t.name }}</span></span
+                      >
+                      <span class="font-semibold whitespace-nowrap tabular-nums">{{ t.total }}</span>
+                    </span>
+                    <span class="relative mt-1.5 block h-3" aria-hidden="true">
+                      <span
+                        class="absolute inset-y-0 min-w-0.5 rounded-[3px] opacity-35"
+                        [style.background]="t.fill"
+                        [style.left.%]="t.whole.left"
+                        [style.width.%]="t.whole.width"
+                      ></span>
+                      <span
+                        class="absolute inset-y-0 min-w-0.5 rounded-[3px]"
+                        [style.background]="t.fill"
+                        [style.left.%]="t.part.left"
+                        [style.width.%]="t.part.width"
+                      ></span>
+                    </span>
+                    @if (t.note) {
+                      <span class="text-ink-2 mt-1 block text-sm tabular-nums">{{ t.note }}</span>
+                    }
                   </button>
                 </li>
               }
             </ul>
-            <div class="flex gap-1" role="group" aria-label="Cómo sumar">
-              @for (o of modes; track o.label) {
-                <button
-                  class="rounded-plot min-h-11 px-3 text-sm font-medium"
-                  [class]="summed() === o.on ? 'bg-primary text-on-primary' : 'hover:bg-sunken'"
-                  [attr.aria-pressed]="summed() === o.on"
-                  (click)="summed.set(o.on)"
-                >
-                  {{ o.label }}
-                </button>
-              }
-            </div>
           </div>
-          <mw-lines
-            [lines]="lines()"
-            [labels]="axis().labels"
-            [write]="measure().write"
-            [color]="color()"
-            none="Ninguna campaña tiene datos de esto."
-          />
-          <p class="text-ink-2 mt-4 text-sm">{{ note() }}</p>
+          <div class="min-w-0 p-5">
+            <h3 class="title">{{ measure().name }} por mes</h3>
+            <p class="text-ink-2 mb-5 text-sm">Cada mes, junto al mismo mes de las demás campañas.</p>
+            <mw-group-bars
+              [groups]="groups()"
+              [labels]="axis().labels"
+              [write]="measure().write"
+              none="Ninguna campaña tiene datos de esto."
+            />
+          </div>
         </div>
+        <p class="border-line text-ink-2 border-t px-5 py-3 text-sm">{{ note() }}</p>
       </section>
       <div class="grid items-start gap-4 lg:grid-cols-2">
         <section class="panel @container h-full p-5" [attr.aria-label]="'Cosecha por ' + part()">
@@ -167,7 +176,6 @@ const add = (values: (number | null)[]) => values.reduce<number>((sum, v) => sum
                         <div
                           class="h-full rounded-[3px]"
                           [style.background]="c.color"
-                          [style.opacity]="c.fade"
                           [style.width.%]="c.share"
                         ></div>
                       </div>
@@ -232,12 +240,6 @@ export class CampaignComparison {
   private readonly router = inject(Router);
 
   protected readonly picked = signal<MeasureId>('harvest');
-  /** Lo que se lleva sumado o lo de cada mes. */
-  protected readonly summed = signal(true);
-  protected readonly modes = [
-    { label: 'Acumulado', on: true },
-    { label: 'Por mes', on: false },
-  ];
   private readonly hidden = signal<ReadonlySet<string>>(new Set());
 
   private readonly shown = computed(() =>
@@ -321,25 +323,49 @@ export class CampaignComparison {
       };
     });
   });
-  protected readonly color = computed(() =>
-    this.measure().id === 'water' ? 'var(--water)' : STROKES[0]!.color,
+  /** Cada campaña conserva su color aunque se oculten otras. */
+  private readonly fill = (i: number) => (!i && this.measure().id === 'water' ? 'var(--water)' : FILLS[i]!);
+  /** Último mes con datos de la campaña más reciente. */
+  private readonly last = computed(() =>
+    this.data()[0]!.values[this.measure().id].findLastIndex((v) => v !== null),
   );
-  protected readonly legend = computed(() =>
-    this.data().map((c, i) => ({
-      ...STROKES[i]!,
-      color: i ? STROKES[i]!.color : this.color(),
+  /** Si la más reciente va a medias, el mes hasta el que se compara. */
+  protected readonly until = computed(() => {
+    const partial = this.data()
+      .slice(1)
+      .some((c) => c.values[this.measure().id].slice(this.last() + 1).some((v) => v !== null));
+    return partial ? this.axis().labels[this.last()]! : '';
+  });
+  protected readonly totals = computed(() => {
+    const { id, write } = this.measure();
+    const rows = this.data().map((c) => ({
+      whole: add(c.values[id]),
+      part: add(c.values[id].slice(0, this.last() + 1)),
+    }));
+    const all = rows.flatMap((r) => [r.whole, r.part]);
+    const [low, high] = [Math.min(0, ...all), Math.max(0, ...all)];
+    // Desde el cero, que no está a la izquierda si algún resultado es negativo.
+    const bar = (value: number) => ({
+      left: ((Math.min(0, value) - low) / (high - low || 1)) * 100,
+      width: (Math.abs(value) / (high - low || 1)) * 100,
+    });
+    return this.data().map((c, i) => ({
       id: c.id,
       name: c.name,
       hidden: this.hidden().has(c.id),
-      total: this.measure().write(add(c.values[this.measure().id])),
-    })),
-  );
-  protected readonly lines = computed(() =>
-    this.data().flatMap((c, stroke): Line[] => {
-      if (this.hidden().has(c.id)) return [];
-      const values = c.values[this.measure().id];
-      return [{ name: c.name, stroke, values: this.summed() ? running(values) : values }];
-    }),
+      fill: this.fill(i),
+      total: write(rows[i]!.whole),
+      whole: bar(rows[i]!.whole),
+      part: bar(rows[i]!.part),
+      note: i && this.until() ? `${write(rows[i]!.part)} hasta ${this.until()}` : '',
+    }));
+  });
+  protected readonly groups = computed(() =>
+    this.data().flatMap((c, i): Group[] =>
+      this.hidden().has(c.id)
+        ? []
+        : [{ name: c.name, fill: this.fill(i), values: c.values[this.measure().id] }],
+    ),
   );
   protected readonly note = computed(() => {
     const going = this.shown().flatMap((c) => {
@@ -383,8 +409,7 @@ export class CampaignComparison {
               kg: totals[i] ? kg(totals[i]) : '–',
               yield: cut.length ? this.farm.perArea(add(weighed.map((w) => w.harvestKg)), areaOf(cut)) : '',
               share: (totals[i]! / top) * 100,
-              color: STROKES[i]!.color,
-              fade: i ? 1 - i * 0.22 : 1,
+              color: FILLS[i]!,
               when: p.months.flatMap((v, m) => (v ? [`${labels[m]} ${kg(v)}`] : [])).join(', ') || 'Nada',
               cells: p.months.map((v, m) => ({
                 pending: v === null,

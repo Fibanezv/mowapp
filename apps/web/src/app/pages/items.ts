@@ -13,17 +13,18 @@ import { State } from '../ui/state';
 import { MATERIAL_TABS, PRODUCT_TABS, Tabs } from '../ui/tabs';
 import { Archived } from '../widgets/archived';
 import { Editors, free } from './editors';
+import { PageTitle } from '../shell/page-title';
 
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Cada artículo con sus datos: el material o los productos cosechados, según la ruta. Aquí se editan y se archivan. */
 @Component({
   selector: 'mw-items',
-  imports: [Archived, Icon, RouterLink, Scene, State, Tabs, Goods],
+  imports: [Archived, Goods, Icon, PageTitle, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">{{ text().title }}</h1>
+      <h1 mwTitle>{{ text().title }}</h1>
       <div class="flex flex-wrap gap-2">
         <mw-archived path="items" [to]="text().path" [open]="archived()" [group]="group()" />
         @if (canEdit()) {
@@ -104,7 +105,7 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
                         [attr.aria-label]="'Recuperar ' + r.item.name"
                         (click)="restore(r.item)"
                       >
-                        Recuperar
+                        <mw-icon name="undo" [size]="18" />Recuperar
                       </button>
                     } @else {
                       <button
@@ -123,18 +124,18 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
                         Salida
                       </button>
                       <button
-                        class="btn btn-quiet"
+                        class="btn btn-edit"
                         [attr.aria-label]="'Editar ' + r.item.name"
                         (click)="editors.item(r.item)"
                       >
-                        Editar
+                        <mw-icon name="edit" [size]="18" />Editar
                       </button>
                       <button
-                        class="btn btn-quiet"
+                        class="btn btn-archive"
                         [attr.aria-label]="'Archivar ' + r.item.name"
                         (click)="archive(r.item)"
                       >
-                        Archivar
+                        <mw-icon name="archive" [size]="18" />Archivar
                       </button>
                     }
                   </div>

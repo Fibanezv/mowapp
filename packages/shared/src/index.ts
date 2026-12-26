@@ -10,3 +10,4 @@ export * from './work.js';
 export * from './contracts.js';
 export * from './permissions.js';
 export * from './account.js';
+export * from './notices.js';

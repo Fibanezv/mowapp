@@ -7,7 +7,6 @@ import { live } from '../core/records';
 import { Session } from '../core/session';
 import type { Site } from '../core/sites';
 import { Icon } from '../ui/icon';
-import { PlotDrawing } from '../ui/plot-drawing';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FARM_TABS, Tabs } from '../ui/tabs';
@@ -16,6 +15,8 @@ import { Archived } from '../widgets/archived';
 import { CropStrip } from '../widgets/crop-strip';
 import { Metrics } from '../widgets/metrics';
 import { Editors } from './editors';
+import { type ListItem, Listing } from '../widgets/listing';
+import { PageTitle } from '../shell/page-title';
 
 interface Check {
   site: Site;
@@ -29,11 +30,11 @@ interface Check {
 /** Las fincas de un vistazo: su plano, lo que hacen y lo que llevan plantado. */
 @Component({
   selector: 'mw-farms-summary',
-  imports: [Archived, CropStrip, Metrics, Icon, PlotDrawing, RouterLink, Scene, State, Tabs, Tile],
+  imports: [Archived, CropStrip, Icon, Listing, Metrics, PageTitle, RouterLink, Scene, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Fincas</h1>
+      <h1 mwTitle>Fincas</h1>
       <div class="flex flex-wrap gap-2">
         <mw-archived path="farms" to="/campo/fincas/detalle" label="Archivadas" />
         @if (canEdit()) {
@@ -46,47 +47,6 @@ interface Check {
     <mw-tabs label="Fincas" [tabs]="tabs" />
     @if (farm.data(); as data) {
       @if (data.farms.length) {
-        <ul
-          class="mb-4 grid gap-4"
-          [class]="
-            cards().length > 2 ? 'sm:grid-cols-2 xl:grid-cols-3' : cards().length > 1 ? 'sm:grid-cols-2' : ''
-          "
-          aria-label="Tus fincas"
-        >
-          @for (c of cards(); track c.site.id) {
-            <li class="min-w-0">
-              <a
-                class="panel group flex h-full flex-col overflow-hidden"
-                [routerLink]="['/campo/fincas', c.site.id]"
-              >
-                <span
-                  class="border-line flex h-40 items-center justify-center border-b bg-(--land) p-4 sm:h-52"
-                  aria-hidden="true"
-                >
-                  @if (c.site.scene.shapes.length) {
-                    <svg class="h-full w-full" [attr.viewBox]="'-1 -1 102 ' + (c.site.scene.height + 2)">
-                      @for (shape of c.site.scene.shapes; track shape.plot.id) {
-                        <g [mwPlot]="shape" [scale]="1.4" />
-                      }
-                    </svg>
-                  } @else {
-                    <span class="text-ink-2">Sin parcelas dibujadas</span>
-                  }
-                </span>
-                <span class="flex flex-1 flex-wrap items-center gap-x-6 gap-y-2 px-4 py-4 sm:px-5">
-                  <span class="min-w-0 flex-1 basis-40 leading-snug"
-                    ><span class="block text-lg font-semibold underline-offset-4 group-hover:underline">{{
-                      c.site.name
-                    }}</span
-                    ><span class="text-ink-2 block text-sm">{{ c.note }}</span></span
-                  >
-                  <span class="figure text-3xl whitespace-nowrap">{{ c.area }}</span>
-                  <mw-icon class="text-ink-2 max-sm:hidden" name="right" [size]="18" />
-                </span>
-              </a>
-            </li>
-          }
-        </ul>
         @if (farm.plots().length) {
           <mw-metrics
             class="mb-4"
@@ -132,6 +92,7 @@ interface Check {
             }
           </div>
         }
+        <mw-listing title="Listado de fincas" label="Tus fincas" [items]="cards()" />
       } @else {
         <mw-state
           class="panel p-5"
@@ -168,13 +129,16 @@ export class FarmsSummaryPage {
 
   protected readonly cards = computed(() => {
     const farms = this.farms.hasValue() ? this.farms.value() : [];
-    return this.farm.sites().map((site) => {
+    return this.farm.sites().map((site): ListItem => {
       const n = site.plots.length;
       const plots = n === 1 ? '1 parcela' : `${n || 'Sin'} parcelas`;
       return {
-        site,
-        area: this.farm.area(site.plots.reduce((sum, p) => sum + (p.areaHa ?? 0), 0)),
-        note: [farms.find((f) => f.id === site.id)?.location, plots].filter(Boolean).join(', '),
+        id: site.id,
+        name: site.name,
+        link: ['/campo/fincas', site.id],
+        art: { site },
+        value: this.farm.area(site.plots.reduce((sum, p) => sum + (p.areaHa ?? 0), 0)),
+        detail: [farms.find((f) => f.id === site.id)?.location, plots].filter(Boolean).join(', '),
       };
     });
   });

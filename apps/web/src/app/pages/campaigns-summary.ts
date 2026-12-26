@@ -17,15 +17,29 @@ import { CampaignComparison } from './campaign-comparison';
 import { CampaignProgress } from './campaign-progress';
 import { Checks } from './checks';
 import { Editors } from './editors';
+import { type ListItem, Listing } from '../widgets/listing';
+import { PageTitle } from '../shell/page-title';
 
 /** Las campañas de un vistazo: la actual, lo que ha dado cada una y lo que falta por anotar. */
 @Component({
   selector: 'mw-campaigns-summary',
-  imports: [Checks, CampaignComparison, CampaignProgress, CropStrip, Icon, RouterLink, Scene, State, Tabs],
+  imports: [
+    CampaignComparison,
+    CampaignProgress,
+    Checks,
+    CropStrip,
+    Icon,
+    Listing,
+    PageTitle,
+    RouterLink,
+    Scene,
+    State,
+    Tabs,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Campañas</h1>
+      <h1 mwTitle>Campañas</h1>
       @if (canEdit()) {
         <button class="btn btn-primary" (click)="editors.campaign()">
           <mw-icon name="plus" />Nueva campaña
@@ -92,6 +106,7 @@ import { Editors } from './editors';
           Para comparar campañas hacen falta sus dos fechas, con dos años como mucho entre ellas.
         </p>
       }
+      <mw-listing title="Listado de campañas" label="Campañas" [items]="cards()" />
     }
   `,
 })
@@ -121,6 +136,25 @@ export class CampaignsSummaryPage {
       this.plantings.value()!.filter((p) => p.campaignId === this.current()?.id),
       this.farm.plots(),
     ),
+  );
+
+  protected readonly cards = computed(() =>
+    this.all().map((c): ListItem => {
+      const state = stateOf(c, todayIso());
+      const own = sown(
+        this.plantings.value()!.filter((p) => p.campaignId === c.id),
+        this.farm.plots(),
+      );
+      return {
+        id: c.id,
+        name: c.name,
+        link: ['/campo/campanas', c.id],
+        detail: datesOf(c),
+        more: state.label,
+        warn: state.warn,
+        art: { crops: own.length ? own.map((o) => o.crop) : [null] },
+      };
+    }),
   );
 
   /** Se comparan las que tienen fechas y ya han empezado. */

@@ -17,15 +17,16 @@ import { State } from '../ui/state';
 import { CROP_TABS, Tabs } from '../ui/tabs';
 import { Archived } from '../widgets/archived';
 import { Editors } from './editors';
+import { PageTitle } from '../shell/page-title';
 
 /** Cada cultivo con sus datos. Aquí se editan y se archivan. */
 @Component({
   selector: 'mw-crops-detail',
-  imports: [Archived, CropTexture, Icon, RouterLink, Scene, State, Tabs],
+  imports: [Archived, CropTexture, Icon, PageTitle, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Cultivos</h1>
+      <h1 mwTitle>Cultivos</h1>
       <div class="flex flex-wrap gap-2">
         <mw-archived
           path="crops"
@@ -63,7 +64,7 @@ import { Editors } from './editors';
             </div>
             @if (canEdit()) {
               <button class="btn btn-quiet" [attr.aria-label]="'Recuperar ' + c.name" (click)="restore(c)">
-                Recuperar
+                <mw-icon name="undo" [size]="18" />Recuperar
               </button>
             }
           </li>
@@ -100,18 +101,18 @@ import { Editors } from './editors';
               @if (canEdit()) {
                 <div class="mt-auto flex gap-2">
                   <button
-                    class="btn btn-quiet"
+                    class="btn btn-edit"
                     [attr.aria-label]="'Editar ' + r.crop.name"
                     (click)="editors.crop(r.crop)"
                   >
-                    Editar
+                    <mw-icon name="edit" [size]="18" />Editar
                   </button>
                   <button
-                    class="btn btn-quiet"
+                    class="btn btn-archive"
                     [attr.aria-label]="'Archivar ' + r.crop.name"
                     (click)="archive(r.crop)"
                   >
-                    Archivar
+                    <mw-icon name="archive" [size]="18" />Archivar
                   </button>
                 </div>
               }

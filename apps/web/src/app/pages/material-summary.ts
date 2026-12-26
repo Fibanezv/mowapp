@@ -14,16 +14,18 @@ import { Archived } from '../widgets/archived';
 import { StockMetrics } from '../widgets/stock-metrics';
 import { type Check, Checks, lowChecks } from './checks';
 import { Editors } from './editors';
-import { ItemCards } from './item-cards';
+import { Listing } from '../widgets/listing';
+import { itemCards } from './item-cards';
+import { PageTitle } from '../shell/page-title';
 
 /** Lo que se compra para trabajar: consumibles y herramientas, cuánto queda y dónde se gasta. */
 @Component({
   selector: 'mw-material-summary',
-  imports: [Archived, Checks, Icon, ItemCards, Scene, State, StockMetrics, Tabs, Tile],
+  imports: [Archived, Checks, Icon, Listing, PageTitle, Scene, State, StockMetrics, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Materiales</h1>
+      <h1 mwTitle>Materiales</h1>
       <div class="flex flex-wrap gap-2">
         <mw-archived path="items" to="/almacen/material/detalle" group="material" />
         @if (canEdit()) {
@@ -54,7 +56,6 @@ import { ItemCards } from './item-cards';
         <mw-scene name="store" />
       </mw-state>
     } @else {
-      <mw-item-cards class="mb-6" label="Existencias de material" [items]="items()" />
       <mw-stock-metrics
         class="mb-4"
         group="material"
@@ -91,6 +92,7 @@ import { ItemCards } from './item-cards';
         </mw-tile>
         <mw-checks [checks]="checks()" />
       </div>
+      <mw-listing title="Listado de materiales" label="Existencias de material" [items]="cards()" />
     }
   `,
 })
@@ -128,6 +130,7 @@ export class MaterialSummaryPage {
         what: [...items].map(([name, i]) => `${name}: ${quantity(+i.n.toFixed(3), i.unit)}`).join(', '),
       }));
   });
+  protected readonly cards = computed(() => itemCards(this.items()));
   protected readonly checks = computed((): Check[] => [
     ...lowChecks(this.items()),
     ...this.items()

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { align, place, running, ticks } from './compare';
+import { align, place, ticks } from './compare';
 
 describe('comparación entre campañas', () => {
   it('pone cada mes encima del mismo mes', () => {
@@ -21,9 +21,6 @@ describe('comparación entre campañas', () => {
     expect(labels).toHaveLength(14);
     expect(labels[0]).toBe('ago');
     expect(place([5, 6], 4, 7)).toEqual([null, null, null, null, 5, 6, null]);
-  });
-  it('acumula hasta donde hay datos', () => {
-    expect(running([1, 0, 3, null])).toEqual([1, 1, 4, null]);
   });
   it('da marcas redondas y siempre con el cero', () => {
     expect(ticks([0, 3725])).toEqual([0, 1000, 2000, 3000, 4000]);

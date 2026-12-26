@@ -15,14 +15,28 @@ import { StockMetrics } from '../widgets/stock-metrics';
 import { Checks, expiryChecks, lowChecks } from './checks';
 import { ItemList } from './item-list';
 import { MovementList } from './movement-list';
+import { PageTitle } from '../shell/page-title';
 
 /** Todo lo que tiene la empresa guardado: entradas a sus páginas, movimiento y existencias. */
 @Component({
   selector: 'mw-stock-summary',
-  imports: [Checks, Icon, ItemList, MovementList, RouterLink, Scene, State, StockMetrics, Tabs, Goods, Tile],
+  imports: [
+    Checks,
+    Goods,
+    Icon,
+    ItemList,
+    MovementList,
+    PageTitle,
+    RouterLink,
+    Scene,
+    State,
+    StockMetrics,
+    Tabs,
+    Tile,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="mb-3 flex min-h-11 items-center"><h1 class="title text-2xl">Almacén</h1></header>
+    <header class="mb-3 flex min-h-11 items-center"><h1 mwTitle>Almacén</h1></header>
     <mw-tabs label="Almacén" [tabs]="tabs" />
     @if (ready()) {
       <nav class="mb-4 grid gap-4 sm:grid-cols-3" aria-label="Páginas de Almacén">

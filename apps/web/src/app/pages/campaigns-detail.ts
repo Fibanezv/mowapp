@@ -9,15 +9,16 @@ import { State } from '../ui/state';
 import { CAMPAIGN_TABS, Tabs } from '../ui/tabs';
 import { CampaignCard } from './campaign-card';
 import { Editors } from './editors';
+import { PageTitle } from '../shell/page-title';
 
 /** Cada campaña con sus siembras y sus cifras. Aquí se editan, se cierran y se reabren. */
 @Component({
   selector: 'mw-campaigns-detail',
-  imports: [CampaignCard, Icon, Scene, State, Tabs],
+  imports: [CampaignCard, Icon, PageTitle, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Campañas</h1>
+      <h1 mwTitle>Campañas</h1>
       @if (canEdit()) {
         <button class="btn btn-primary" (click)="editors.campaign()">
           <mw-icon name="plus" />Nueva campaña

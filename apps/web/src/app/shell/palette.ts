@@ -105,7 +105,7 @@ export class Palette {
         ['Detalle de Cultivos', '/campo/cultivos/detalle'],
         ['Detalle de Campañas', '/campo/campanas/detalle'],
         ['Detalle de Cosechas', '/campo/cosechas/detalle'],
-        ['Todas las labores', '/labores/todas'],
+        ['Detalle de Labores', '/labores/detalle'],
         ['Detalle de Almacén', '/almacen/detalle'],
         ['Movimientos', '/almacen/movimientos'],
         ['Detalle de Productos', '/almacen/productos/detalle'],
@@ -127,6 +127,7 @@ export class Palette {
           : []),
         ...(this.session.can('team.manage') ? ([['Detalle de Equipo', '/equipo/detalle']] as const) : []),
         ...(this.session.can('sales.view') ? ([['Detalle de Empresa', '/empresa/detalle']] as const) : []),
+        ['Avisos', '/avisos'],
         ['Datos de la empresa', '/empresa/datos'],
       ] as const
     ).map(([label, path]) => ({

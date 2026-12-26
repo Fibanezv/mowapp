@@ -13,15 +13,16 @@ import { CropPicker } from '../widgets/crop';
 import { PlacePicker } from '../widgets/place';
 import { activityColumns } from './activity-list';
 import { Editors } from './editors';
+import { PageTitle } from '../shell/page-title';
 
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
   selector: 'mw-activities',
-  imports: [CropPicker, DataTable, DateRange, Icon, PlacePicker, Scene, State, Tabs],
+  imports: [CropPicker, DataTable, DateRange, Icon, PageTitle, PlacePicker, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Labores</h1>
+      <h1 mwTitle>Labores</h1>
       @if (session.can('activities.register')) {
         <button class="btn btn-primary" (click)="editors.activity()">
           <mw-icon name="plus" />Anotar labor

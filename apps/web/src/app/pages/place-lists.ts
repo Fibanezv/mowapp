@@ -136,7 +136,7 @@ export class PlaceLists {
             run: () => this.editors.activity(undefined, { plotId }),
           }),
           more: 'Buscar por texto, tipo o fecha',
-          link: '/labores/todas',
+          link: '/labores/detalle',
           query,
         };
       case 'cosechas':

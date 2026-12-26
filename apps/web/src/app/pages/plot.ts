@@ -72,10 +72,12 @@ import { Recent } from './recent';
           </div>
           @if (canEdit()) {
             <div class="flex gap-2">
-              <a class="btn btn-quiet" [routerLink]="base() + '/editar'">
+              <a class="btn btn-edit" [routerLink]="base() + '/editar'">
                 <mw-icon name="edit" [size]="18" />Editar parcela
               </a>
-              <button class="btn btn-quiet" (click)="archive(p)">Archivar</button>
+              <button class="btn btn-archive" (click)="archive(p)">
+                <mw-icon name="archive" [size]="18" />Archivar
+              </button>
             </div>
           }
         </header>
@@ -113,8 +115,8 @@ import { Recent } from './recent';
                       <p class="text-sm whitespace-pre-line">{{ p.notes }}</p>
                     }
                     @if (removable()) {
-                      <button class="btn text-danger mt-2 -ml-4 self-start" (click)="remove(p)">
-                        Eliminar parcela
+                      <button class="btn btn-danger mt-2 self-start" (click)="remove(p)">
+                        <mw-icon name="trash" [size]="18" />Eliminar parcela
                       </button>
                     }
                   </div>
@@ -171,7 +173,9 @@ import { Recent } from './recent';
         <div class="panel p-5">
           <mw-state title="Esta parcela está archivada" text="Recupérala para volver a ver su ficha." />
           @if (canEdit()) {
-            <button class="btn btn-primary mt-4" (click)="restore(r)">Recuperar</button>
+            <button class="btn btn-primary mt-4" (click)="restore(r)">
+              <mw-icon name="undo" [size]="18" />Recuperar
+            </button>
           }
         </div>
       } @else {

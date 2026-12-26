@@ -51,13 +51,15 @@ import { Recent } from './recent';
           </div>
           <div class="flex flex-wrap gap-2">
             @if (canEdit() && !c.closed) {
-              <button class="btn btn-quiet" (click)="edit(c)">
+              <button class="btn btn-edit" (click)="edit(c)">
                 <mw-icon name="edit" [size]="18" />Editar campaña
               </button>
               <button class="btn btn-quiet" (click)="actions.close(c)">Cerrar</button>
             }
             @if (c.closed && session.can('campaign.reopen')) {
-              <button class="btn btn-quiet" (click)="actions.reopen(c)">Reabrir</button>
+              <button class="btn btn-quiet" (click)="actions.reopen(c)">
+                <mw-icon name="undo" [size]="18" />Reabrir
+              </button>
             }
           </div>
         </header>

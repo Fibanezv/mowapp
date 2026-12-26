@@ -18,6 +18,7 @@ import { State } from '../ui/state';
 import { FIELD_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
 import { Metrics } from '../widgets/metrics';
+import { PageTitle } from '../shell/page-title';
 
 interface Access {
   label: string;
@@ -42,8 +43,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
     Amounts,
     CropTexture,
     Goods,
-    Metrics,
     Icon,
+    Metrics,
+    PageTitle,
     PlotDrawing,
     PlotPlan,
     RouterLink,
@@ -55,7 +57,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center">
-      <h1 class="title text-2xl">Campo</h1>
+      <h1 mwTitle>Campo</h1>
     </header>
     <mw-tabs label="Campo" [tabs]="tabs" />
     @if (farm.data()) {

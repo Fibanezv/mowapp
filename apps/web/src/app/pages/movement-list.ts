@@ -94,7 +94,7 @@ import { State } from '../ui/state';
             <div class="text-right max-sm:col-span-2 max-sm:empty:hidden" [class.hidden]="brief()">
               @if (m.reversible && !brief()) {
                 <button
-                  class="btn btn-quiet px-3"
+                  class="btn btn-danger px-3"
                   [attr.aria-label]="'Anular ' + m.reason + ', ' + quantity(abs(m.delta), m.unit)"
                   (click)="reverse(m)"
                 >

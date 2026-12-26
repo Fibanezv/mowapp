@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
 import type { Month } from '../core/series';
 import { Bars } from './bars';
@@ -48,7 +48,7 @@ export interface MetricCard {
             </a>
           </h3>
           <p class="figure mt-3 text-3xl whitespace-nowrap">{{ c.total }}</p>
-          <div class="text-ink-2 mt-1.5 mb-5 flex flex-col text-sm sm:min-h-15">
+          <div class="text-ink-2 mt-1.5 mb-5 flex flex-col text-sm" [class.sm:min-h-15]="tall()">
             @for (l of c.legend; track l.label) {
               <p class="flex items-center gap-1.5">
                 <i
@@ -87,4 +87,6 @@ export interface MetricCard {
 })
 export class MetricCards {
   readonly cards = input.required<MetricCard[]>();
+  /** Si alguna lleva varias líneas, todas dejan el mismo sitio y los gráficos quedan a la par. */
+  protected readonly tall = computed(() => this.cards().some((c) => c.legend.length));
 }

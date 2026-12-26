@@ -70,7 +70,7 @@ export function costChecks({ activities, items }: CostSummary['missing'], canPri
             id: 'horas',
             name: 'Horas sin precio',
             text: `En ${activities === 1 ? 'una labor' : `${activities} labores`}`,
-            link: canPrice ? '/empresa/datos' : '/labores/todas',
+            link: canPrice ? '/empresa/datos' : '/labores/detalle',
             warn: false,
           },
         ]

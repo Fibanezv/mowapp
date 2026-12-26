@@ -7,7 +7,6 @@ import type {
   MemberView,
   OrderFigures,
   OrderView,
-  OrganizationView,
   Page,
   PurchaseView,
   SupplierFigures,
@@ -29,7 +28,6 @@ import { Initials } from '../ui/initials';
 import { MiniBars } from '../ui/mini-bars';
 import { State } from '../ui/state';
 import { COMPANY_TABS, Tabs } from '../ui/tabs';
-import { Tile } from '../ui/tile';
 import { Metrics } from '../widgets/metrics';
 import { SalesMetrics } from '../widgets/sales-metrics';
 import { Checks, costChecks, deliveryChecks, overdueChecks, purchaseChecks } from './checks';
@@ -68,7 +66,6 @@ const items = <T>(page: { hasValue(): boolean; value(): Page<T> | undefined }) =
     SalesMetrics,
     State,
     Tabs,
-    Tile,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -144,26 +141,12 @@ const items = <T>(page: { hasValue(): boolean; value(): Page<T> | undefined }) =
           [to]="to() ?? ''"
         />
       }
-      <div class="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
+      <div class="grid items-start gap-4" [class]="checks().length ? 'lg:grid-cols-[1.7fr_1fr]' : ''">
         <mw-owed
           [owed]="y.owed ?? { pendingCents: 0, overdueCents: 0 }"
           [customers]="customers.hasValue() ? customers.value() : []"
         />
-        <div class="grid min-w-0 gap-4">
-          <mw-checks [checks]="checks()" />
-          @if (organization.hasValue()) {
-            <mw-tile title="Datos de la empresa" link="/empresa/datos">
-              <dl class="text-sm">
-                @for (f of facts(); track f[0]) {
-                  <div class="border-line flex justify-between gap-4 border-b py-2.5 last:border-0">
-                    <dt class="text-ink-2 shrink-0">{{ f[0] }}</dt>
-                    <dd class="min-w-0 text-right font-medium break-words">{{ f[1] || 'Sin anotar' }}</dd>
-                  </div>
-                }
-              </dl>
-            </mw-tile>
-          }
-        </div>
+        <mw-checks [checks]="checks()" />
       </div>
     } @else if (year.failed()) {
       <mw-state
@@ -194,7 +177,6 @@ export class CompanySummaryPage {
   private readonly ifCosts = (url: string) => () => (this.seesCosts ? url : undefined);
 
   protected readonly year = figures(() => lastYear(todayIso()));
-  protected readonly organization = live<OrganizationView>(() => '/api/v1/organization');
   protected readonly customers = live<CustomerView[]>(() => '/api/v1/customers');
   private readonly suppliers = live<SupplierView[]>(this.ifCosts('/api/v1/suppliers'));
   private readonly members = live<MemberView[]>(() => (this.seesTeam ? '/api/v1/team' : undefined));
@@ -303,13 +285,4 @@ export class CompanySummaryPage {
       this.session.can('organization.edit'),
     ),
   ]);
-  protected readonly facts = computed(() => {
-    const o = this.organization.value()!;
-    return [
-      ['Nombre', o.name],
-      ['NIF', o.taxId],
-      ['Teléfono', o.phone],
-      ['Dirección', o.address],
-    ] as const;
-  });
 }

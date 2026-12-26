@@ -109,7 +109,7 @@ test('de la compra al coste de la parcela', async ({ page }) => {
   await page.getByRole('link', { name: 'Ver compra' }).click();
 
   // Una labor gasta parte, con horas a su precio.
-  await page.goto('/labores/todas');
+  await page.goto('/labores/detalle');
   await page.getByRole('button', { name: 'Anotar labor' }).click();
   await dialog.getByLabel('Tipo').selectOption({ label: 'Tratamiento' });
   await dialog.getByLabel('Parcela').selectOption({ label: plot.name });
@@ -252,7 +252,7 @@ test('quien trabaja en el campo no ve los costes', async ({ page, browser }) => 
     await other.goto(`/${path}`);
     await expect(other).not.toHaveURL(new RegExp(path));
   }
-  await other.goto('/labores/todas');
+  await other.goto('/labores/detalle');
   await expect(other.locator('tbody tr').first()).toBeVisible();
   await expect(other.getByRole('columnheader', { name: 'Coste' })).toHaveCount(0);
   await other.getByRole('button', { name: 'Anotar labor' }).click();

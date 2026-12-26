@@ -73,7 +73,7 @@ export class TeamMetrics {
           );
     const work = this.base()
       ? { link: `${this.base()}/labores`, query: {} }
-      : { link: '/labores/todas', query: { ...range } };
+      : { link: '/labores/detalle', query: { ...range } };
     return [
       simpleCard(own, range, (r) => r.minutes, hours, {
         title: 'Horas anotadas',

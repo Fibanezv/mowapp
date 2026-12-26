@@ -71,7 +71,7 @@ export const CAMPAIGN_TABS = [
 ];
 export const WORK_TABS = [
   { path: '/labores', label: 'Resumen' },
-  { path: '/labores/todas', label: 'Todas' },
+  { path: '/labores/detalle', label: 'Detalle' },
 ];
 export const HARVEST_TABS = [
   { path: '/campo/cosechas', label: 'Resumen' },
@@ -79,7 +79,7 @@ export const HARVEST_TABS = [
 ];
 export const SALES_TABS = [
   { path: '/ventas', label: 'Resumen' },
-  { path: '/ventas/pedidos', label: 'Pedidos' },
+  { path: '/ventas/pedidos', label: 'Detalle' },
 ];
 export const COSTS_TABS = [
   { path: '/costes', label: 'Resumen' },
@@ -99,8 +99,8 @@ export const TEAM_TABS = [
 ];
 export const COMPANY_TABS = [
   { path: '/empresa', label: 'Resumen' },
-  { path: '/empresa/detalle', label: 'Detalle' },
   { path: '/empresa/datos', label: 'Datos' },
+  { path: '/empresa/detalle', label: 'Detalle' },
 ];
 export const STOCK_TABS = [
   { path: '/almacen', label: 'Resumen' },

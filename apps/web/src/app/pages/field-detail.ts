@@ -19,6 +19,7 @@ import { type Column, DataTable } from '../ui/data-table';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FIELD_TABS, Tabs } from '../ui/tabs';
+import { PageTitle } from '../shell/page-title';
 
 interface PlotRow {
   plot: PlotView;
@@ -49,11 +50,11 @@ const NONE = '–';
 /** Todo lo de Campo en una página: cada finca con sus parcelas, los cultivos, las campañas y las cosechas. */
 @Component({
   selector: 'mw-field-detail',
-  imports: [DataTable, RouterLink, Scene, State, Tabs],
+  imports: [DataTable, PageTitle, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center">
-      <h1 class="title text-2xl">Campo</h1>
+      <h1 mwTitle>Campo</h1>
     </header>
     <mw-tabs label="Campo" [tabs]="tabs" />
 

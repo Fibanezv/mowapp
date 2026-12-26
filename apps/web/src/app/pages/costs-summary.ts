@@ -106,13 +106,18 @@ import { PageTitle } from '../shell/page-title';
   styles: `
     .all {
       display: flex;
-      min-height: 3rem;
       align-items: center;
+      min-height: 3rem;
       margin-top: auto;
       padding-inline: 1.25rem;
-      font-weight: 500;
-      text-decoration: underline;
+      border-top: 1px solid var(--line);
+      background: var(--sunken);
+      font-size: 0.875rem;
+      font-weight: 600;
       text-underline-offset: 4px;
+    }
+    .all:hover {
+      text-decoration: underline;
     }
   `,
 })

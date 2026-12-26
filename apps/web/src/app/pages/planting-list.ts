@@ -17,7 +17,7 @@ import { Editors } from './editors';
       <h2 class="title">{{ title() }}</h2>
       @if (canEdit() && !campaign()?.closed) {
         <button
-          class="btn btn-quiet"
+          class="btn btn-primary"
           [attr.aria-label]="label()"
           (click)="
             editors.planting(undefined, plotId(), {

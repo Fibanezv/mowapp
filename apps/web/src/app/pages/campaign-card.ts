@@ -60,11 +60,11 @@ import { Editors } from './editors';
     <div class="mt-auto flex flex-wrap gap-2">
       @if (session.can('field.edit') && !campaign().closed) {
         <button
-          class="btn btn-quiet"
+          class="btn btn-edit"
           [attr.aria-label]="'Editar ' + campaign().name"
           (click)="editors.campaign(campaign())"
         >
-          Editar
+          <mw-icon name="edit" [size]="18" />Editar
         </button>
         <button
           class="btn btn-quiet"
@@ -80,7 +80,7 @@ import { Editors } from './editors';
           [attr.aria-label]="'Reabrir ' + campaign().name"
           (click)="actions.reopen(campaign())"
         >
-          Reabrir
+          <mw-icon name="undo" [size]="18" />Reabrir
         </button>
       }
     </div>

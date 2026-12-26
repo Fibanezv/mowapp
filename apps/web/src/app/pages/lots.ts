@@ -7,14 +7,15 @@ import { type Column, DataTable } from '../ui/data-table';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { LOT_TABS, Tabs } from '../ui/tabs';
+import { PageTitle } from '../shell/page-title';
 
 /** Los lotes se crean al entrar el producto; aquí se buscan y se abren. */
 @Component({
   selector: 'mw-lots-page',
-  imports: [DataTable, Scene, State, Tabs],
+  imports: [DataTable, PageTitle, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="mb-3 flex min-h-11 items-center"><h1 class="title text-2xl">Lotes</h1></header>
+    <header class="mb-3 flex min-h-11 items-center"><h1 mwTitle>Lotes</h1></header>
     <mw-tabs label="Lotes" [tabs]="tabs" />
     <div class="mb-4 flex flex-wrap items-end gap-3">
       <label class="basis-64"

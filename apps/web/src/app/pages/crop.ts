@@ -41,10 +41,12 @@ import { Recent } from './recent';
           </div>
           @if (canEdit()) {
             <div class="flex gap-2">
-              <button class="btn btn-quiet" (click)="edit(c)">
+              <button class="btn btn-edit" (click)="edit(c)">
                 <mw-icon name="edit" [size]="18" />Editar cultivo
               </button>
-              <button class="btn btn-quiet" (click)="archive(c)">Archivar</button>
+              <button class="btn btn-archive" (click)="archive(c)">
+                <mw-icon name="archive" [size]="18" />Archivar
+              </button>
             </div>
           }
         </header>
@@ -161,7 +163,9 @@ import { Recent } from './recent';
         <div class="panel p-5">
           <mw-state title="Este cultivo está archivado" text="Recupéralo para volver a ver su ficha." />
           @if (canEdit()) {
-            <button class="btn btn-primary mt-4" (click)="restore(r)">Recuperar</button>
+            <button class="btn btn-primary mt-4" (click)="restore(r)">
+              <mw-icon name="undo" [size]="18" />Recuperar
+            </button>
           }
         </div>
       } @else {

@@ -51,6 +51,11 @@ export const routes: Routes = [
       // Lo que había en «Más» está en el menú de cada sección.
       { path: 'mas', redirectTo: 'empresa' },
       {
+        path: 'avisos',
+        title: 'Avisos · Mowapp',
+        loadComponent: () => import('./pages/notices').then((m) => m.NoticesPage),
+      },
+      {
         path: 'agenda',
         title: 'Agenda · Mowapp',
         loadComponent: () => import('./pages/agenda').then((m) => m.AgendaPage),
@@ -168,12 +173,13 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/work-summary').then((m) => m.WorkSummaryPage),
       },
       {
-        path: 'labores/todas',
-        title: 'Todas las labores · Mowapp',
+        path: 'labores/detalle',
+        title: 'Detalle de Labores · Mowapp',
         loadComponent: () => import('./pages/activities').then((m) => m.ActivitiesPage),
       },
       // Direcciones antiguas.
       { path: 'labores/resumen', redirectTo: 'labores' },
+      { path: 'labores/todas', redirectTo: 'labores/detalle' },
       { path: 'labores/cosechas', redirectTo: 'campo/cosechas' },
       { path: 'cosechas', pathMatch: 'full', redirectTo: 'campo/cosechas' },
       { path: 'cosechas/todas', redirectTo: 'campo/cosechas/detalle' },

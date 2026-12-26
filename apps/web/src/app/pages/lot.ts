@@ -45,7 +45,7 @@ import { LOT_PAGES } from './place-tabs';
             </div>
           </div>
           @if (session.can('stock.manage')) {
-            <button class="btn btn-quiet" (click)="editors.lot(l)">
+            <button class="btn btn-edit" (click)="editors.lot(l)">
               <mw-icon name="edit" [size]="18" />Editar lote
             </button>
           }

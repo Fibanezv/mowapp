@@ -55,10 +55,12 @@ import { Recent } from './recent';
         @if (view(); as v) {
           @if (canEdit()) {
             <div class="flex gap-2">
-              <button class="btn btn-quiet" (click)="edit(v)">
+              <button class="btn btn-edit" (click)="edit(v)">
                 <mw-icon name="edit" [size]="18" />Editar finca
               </button>
-              <button class="btn btn-quiet" (click)="archive(v)">Archivar</button>
+              <button class="btn btn-archive" (click)="archive(v)">
+                <mw-icon name="archive" [size]="18" />Archivar
+              </button>
             </div>
           }
         }
@@ -160,18 +162,18 @@ import { Recent } from './recent';
                   @if (canEdit()) {
                     <div class="flex gap-2 max-sm:col-span-2">
                       <a
-                        class="btn btn-quiet"
+                        class="btn btn-edit"
                         [attr.aria-label]="'Editar ' + p.name"
                         [routerLink]="['/campo/parcelas', p.id, 'editar']"
                         [queryParams]="{ finca: s.id }"
-                        >Editar</a
+                        ><mw-icon name="edit" [size]="18" />Editar</a
                       >
                       <button
-                        class="btn btn-quiet"
+                        class="btn btn-archive"
                         [attr.aria-label]="'Archivar ' + p.name"
                         (click)="archivePlot(p)"
                       >
-                        Archivar
+                        <mw-icon name="archive" [size]="18" />Archivar
                       </button>
                     </div>
                   }
@@ -196,7 +198,7 @@ import { Recent } from './recent';
                         [attr.aria-label]="'Recuperar ' + p.name"
                         (click)="restorePlot(p)"
                       >
-                        Recuperar
+                        <mw-icon name="undo" [size]="18" />Recuperar
                       </button>
                     }
                   </li>
@@ -263,7 +265,9 @@ import { Recent } from './recent';
       <div class="panel p-5">
         <mw-state title="Esta finca está archivada" text="Recupérala para volver a ver su ficha." />
         @if (canEdit()) {
-          <button class="btn btn-primary mt-4" (click)="restore(v)">Recuperar</button>
+          <button class="btn btn-primary mt-4" (click)="restore(v)">
+            <mw-icon name="undo" [size]="18" />Recuperar
+          </button>
         }
       </div>
     } @else {

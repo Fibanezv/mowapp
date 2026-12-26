@@ -38,6 +38,7 @@ model Organization {
   purchases   Purchase[]
   expenses    Expense[]
   auditEvents AuditEvent[]
+  noticeReads NoticeRead[]
 
   @@map("organizations")
 }
@@ -59,8 +60,22 @@ model User {
   returns             OrderReturn[]
   purchases           Purchase[]
   expenses            Expense[]
+  noticeReads         NoticeRead[]
 
   @@map("users")
+}
+
+/// Avisos que ha leído cada persona. Los avisos no se guardan: salen de los datos de cada momento.
+model NoticeRead {
+  userId         String       @map("user_id") @db.Char(36)
+  organizationId String       @map("organization_id") @db.Char(36)
+  notice         String       @db.VarChar(120)
+  readAt         DateTime     @default(now()) @map("read_at")
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, organizationId, notice])
+  @@map("notice_reads")
 }
 
 model Membership {
