@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { CampaignView } from '@mowapp/shared';
+import { TONE } from '../core/tones';
 import { areaOf } from '../core/areas';
 import { progressOf } from '../core/campaigns';
 import { align, place } from '../core/compare';
@@ -27,6 +28,15 @@ interface Measure {
 }
 const unit = (name: string) => (n: number) => `${num(n, Math.abs(n) < 10 ? 1 : 0)} ${name}`;
 const kg = unit('kg');
+/** La campaña más reciente lleva el color de lo que se compara. */
+const COLORS = {
+  harvest: TONE.harvest,
+  work: TONE.work,
+  water: TONE.water,
+  sales: TONE.sales,
+  costs: TONE.material,
+  result: TONE.sales,
+};
 const MEASURES: Measure[] = [
   { id: 'harvest', name: 'Cosecha', write: kg },
   { id: 'work', name: 'Trabajo', write: unit('h') },
@@ -190,7 +200,7 @@ const add = (values: (number | null)[]) => values.reduce<number>((sum, v) => sum
         </section>
         <section class="panel h-full p-5" aria-label="Calendario de cosecha">
           <h3 class="title">Calendario de cosecha</h3>
-          <p class="text-ink-2 mb-4 text-sm">Cuanto más intenso el verde, más kilos ese mes.</p>
+          <p class="text-ink-2 mb-4 text-sm">Cuanto más intenso el color, más kilos ese mes.</p>
           @if (harvest().length) {
             <div class="grid grid-cols-[4.5rem_1fr] gap-x-3 gap-y-1 text-sm">
               @for (r of harvest(); track r.name) {
@@ -324,7 +334,7 @@ export class CampaignComparison {
     });
   });
   /** Cada campaña conserva su color aunque se oculten otras. */
-  private readonly fill = (i: number) => (!i && this.measure().id === 'water' ? 'var(--water)' : FILLS[i]!);
+  private readonly fill = (i: number) => (i ? FILLS[i]! : COLORS[this.measure().id]);
   /** Último mes con datos de la campaña más reciente. */
   private readonly last = computed(() =>
     this.data()[0]!.values[this.measure().id].findLastIndex((v) => v !== null),
@@ -409,13 +419,13 @@ export class CampaignComparison {
               kg: totals[i] ? kg(totals[i]) : '–',
               yield: cut.length ? this.farm.perArea(add(weighed.map((w) => w.harvestKg)), areaOf(cut)) : '',
               share: (totals[i]! / top) * 100,
-              color: FILLS[i]!,
+              color: i ? FILLS[i]! : TONE.harvest,
               when: p.months.flatMap((v, m) => (v ? [`${labels[m]} ${kg(v)}`] : [])).join(', ') || 'Nada',
               cells: p.months.map((v, m) => ({
                 pending: v === null,
                 tip: `${labels[m]}, ${p.name}\n${v === null ? 'Sin datos' : kg(v)}`,
                 fill: v
-                  ? `color-mix(in oklab, var(--mark) ${Math.round(25 + (v / peak) * 75)}%, var(--sunken))`
+                  ? `color-mix(in oklab, var(--harvest) ${Math.round(25 + (v / peak) * 75)}%, var(--sunken))`
                   : v === null
                     ? 'transparent'
                     : 'var(--sunken)',

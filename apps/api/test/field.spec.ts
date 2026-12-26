@@ -114,11 +114,37 @@ describe('filtros por finca', () => {
     expect(loose.map((t: { id: string }) => t.id)).not.toContain(general);
     expect(await read(`/activities/harvests?farmId=${farm}`)).toEqual([]);
     await as.viewer('get', '/tasks?farmId=otra').expect(422);
-    expect((await read('/dashboard')).farms).toContainEqual({ id: farm, name: 'La de los filtros' });
+    expect((await read('/dashboard')).farms).toContainEqual({
+      id: farm,
+      name: 'La de los filtros',
+      design: null,
+    });
   });
 });
 
 describe('cultivos y campañas', () => {
+  it('guarda el diseño elegido y rechaza los que no existen', async () => {
+    const { crop, plot } = samples('', '');
+    const id = await create('crops', { ...crop, name: 'Con diseño', design: 'terrazas' });
+    const read = async () =>
+      ((await as.viewer('get', '/crops').expect(200)).body as { id: string; design: string | null }[]).find(
+        (c) => c.id === id,
+      )!;
+    expect((await read()).design).toBe('terrazas');
+    await as
+      .manager('patch', `/crops/${id}`)
+      .send({ ...crop, name: 'Con diseño' })
+      .expect(200);
+    expect((await read()).design).toBeNull();
+    await as
+      .manager('post', '/crops')
+      .send({ ...crop, name: 'Otro', design: 'cajas' })
+      .expect(422);
+    await as
+      .manager('post', '/plots')
+      .send({ ...plot, name: 'Otra', design: 'naves' })
+      .expect(422);
+  });
   it('no repite nombres en el catálogo', async () => {
     await create('crops', { ...forms.crop, name: 'Olivo' });
     const res = await as

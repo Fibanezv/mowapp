@@ -23,7 +23,7 @@ describe('plano de parcelas', () => {
     };
     const { shapes, height } = aerial([{ ...plot, location: null, center: null, ring }]);
     expect(height).toBeCloseTo(50, 0);
-    expect(shapes[0]).toMatchObject({ family: 'cereal', width: 100 });
+    expect(shapes[0]).toMatchObject({ cover: 'cereal', width: 100 });
     expect(Math.abs(shapes[0]!.angle) % 180).toBe(0);
   });
   it('no falla sin parcelas', () => expect(aerial([]).shapes).toEqual([]));

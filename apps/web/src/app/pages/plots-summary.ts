@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { IRRIGATION_LABELS, type PlotView } from '@mowapp/shared';
+import { IRRIGATION_LABELS } from '@mowapp/shared';
+import { TONE } from '../core/tones';
 import { areaBy } from '../core/areas';
 import { Farm } from '../core/farm';
-import { dayDiff, num } from '../core/format';
+import { num } from '../core/format';
+import { coverOf } from '../core/series';
 import { Session } from '../core/session';
 import { Amounts } from '../ui/amounts';
 import { Icon } from '../ui/icon';
@@ -17,8 +19,8 @@ import { Metrics } from '../widgets/metrics';
 import { type ListItem, Listing } from '../widgets/listing';
 import { PageTitle } from '../shell/page-title';
 
-/** Parcelas y avisos que se nombran; el resto está en el detalle. */
-const TOP = 10;
+/** Parcelas que se nombran; el resto está en el detalle. */
+const TOP = 6;
 
 /** Las parcelas de un vistazo: el plano de cada finca, lo que dan y lo que falta por anotar. */
 @Component({
@@ -73,37 +75,9 @@ const TOP = 10;
             }
           </mw-tile>
           <div class="grid min-w-0 gap-4">
-            <mw-tile title="Superficie por riego"><mw-amounts [items]="irrigation()" /></mw-tile>
-            @if (checks().length) {
-              <mw-tile title="Por revisar">
-                <ul>
-                  @for (c of checks().slice(0, top); track c.plot.id) {
-                    <li class="border-line border-t">
-                      <a
-                        class="group flex min-h-11 items-center justify-between gap-3 py-2"
-                        [routerLink]="['/campo/parcelas', c.plot.id]"
-                        ><span class="min-w-0 leading-snug"
-                          ><span class="block font-medium underline-offset-4 group-hover:underline">{{
-                            c.plot.name
-                          }}</span
-                          ><span class="text-sm">
-                            @if (c.late) {
-                              <span class="text-danger font-medium">{{ c.late }}</span>{{
-                                c.text ? ', ' : ''
-                              }}
-                            }
-                            <span class="text-ink-2">{{ c.text }}</span></span
-                          ></span
-                        ><mw-icon class="text-ink-2" name="right" [size]="16"
-                      /></a>
-                    </li>
-                  }
-                </ul>
-                @if (checks().length > top) {
-                  <p class="text-ink-2 mt-2 text-sm">Y {{ checks().length - top }} más.</p>
-                }
-              </mw-tile>
-            }
+            <mw-tile title="Superficie por riego"
+              ><mw-amounts [color]="tone.water" [items]="irrigation()"
+            /></mw-tile>
           </div>
         </div>
         <mw-farm-plans class="mt-4" />
@@ -132,6 +106,7 @@ const TOP = 10;
   `,
 })
 export class PlotsSummaryPage {
+  protected readonly tone = TONE;
   readonly from = input<string>();
   readonly to = input<string>();
   readonly farmId = input<string>();
@@ -159,7 +134,7 @@ export class PlotsSummaryPage {
         detail: p.crop ?? 'Sin cultivo',
         ...(this.farm.many() && { more: names.get(p.farmId ?? 'none') ?? 'Sin finca' }),
         value: p.areaHa ? this.farm.area(p.areaHa) : '',
-        art: shapes.has(p.id) ? { plot: shapes.get(p.id)! } : { crops: [p.crop] },
+        art: shapes.has(p.id) ? { plot: shapes.get(p.id)! } : { land: coverOf(p), crops: [null] },
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
   });
@@ -186,28 +161,4 @@ export class PlotsSummaryPage {
       }),
     ),
   );
-  /** Las que tienen algo atrasado o por anotar; antes, las que más tareas atrasadas tienen. */
-  protected readonly checks = computed(() => {
-    const tasks = this.farm.data()?.tasks ?? [];
-    const late = (p: PlotView) =>
-      tasks.filter((t) => t.plotId === p.id && t.status !== 'done' && t.dueAt && dayDiff(t.dueAt) < 0).length;
-    return this.farm
-      .plots()
-      .map((plot) => {
-        const n = late(plot);
-        const missing = [
-          !plot.crop && 'sin cultivo',
-          !plot.ring.length && 'sin dibujar',
-          !plot.areaHa && 'sin superficie',
-        ].filter(Boolean);
-        return {
-          plot,
-          n,
-          late: n ? `${n} ${n === 1 ? 'tarea atrasada' : 'tareas atrasadas'}` : '',
-          text: n ? missing.join(', ') : missing.join(', ').replace(/^s/, 'S'),
-        };
-      })
-      .filter((c) => c.n || c.text)
-      .sort((a, b) => b.n - a.n || a.plot.name.localeCompare(b.plot.name));
-  });
 }

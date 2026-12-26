@@ -136,6 +136,27 @@
   --art-monte-pale: #b9b689;
   --art-monte-leaf: #4b6340;
   --art-monte-light: #72895a;
+
+  --art-flores-red: #b8604a;
+  --art-flores-pale: #f1ecdc;
+  --art-flores-yellow: #d9b757;
+
+  --art-arrozal-ground: #7d9ea6;
+  --art-arrozal-pale: #a9c1c4;
+  --art-arrozal-leaf: #7f9a52;
+
+  --art-terrazas-wall: #9a8f7c;
+  --art-terrazas-stone: #c4b9a4;
+  --art-citricos-fruit: #d08a3e;
+
+  /* Estilo sencillo: tintas planas. */
+  --art-flat-pale: #ece6d3;
+  --art-flat-sand: #ddcfa9;
+  --art-flat-ochre: #cdb272;
+  --art-flat-earth: #a57e5b;
+  --art-flat-green: #93a873;
+  --art-flat-leaf: #5c7a52;
+  --art-flat-stone: #a7aa9f;
 }
 :root[data-theme='dark'] {
   --art-dim: 0.42;

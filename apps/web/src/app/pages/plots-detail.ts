@@ -8,6 +8,7 @@ import { cents, within } from '../core/place';
 import { live, Records } from '../core/records';
 import { lastYear } from '../core/series';
 import { Session } from '../core/session';
+import { CropTexture } from '../ui/crop-texture';
 import { Icon } from '../ui/icon';
 import { PlotPlan } from '../ui/plot-drawing';
 import { Scene } from '../ui/scene';
@@ -26,7 +27,7 @@ interface Fact {
 /** Cada parcela con sus datos. Aquí se editan y se archivan. */
 @Component({
   selector: 'mw-plots-detail',
-  imports: [Archived, Icon, PageTitle, PlacePicker, PlotPlan, RouterLink, Scene, State, Tabs],
+  imports: [CropTexture, Archived, Icon, PageTitle, PlacePicker, PlotPlan, RouterLink, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -95,19 +96,20 @@ interface Fact {
         @for (r of rows(); track r.plot.id) {
           <li class="panel grid min-w-0 overflow-hidden sm:grid-cols-[11rem_minmax(0,1fr)]">
             <div
-              class="border-line flex h-40 items-center justify-center bg-(--land) p-4 max-sm:border-b sm:h-auto sm:border-r"
+              class="border-line relative flex h-40 items-center justify-center overflow-hidden bg-(--land) p-4 max-sm:border-b sm:h-auto sm:border-r"
               aria-hidden="true"
             >
               @if (farm.shapes().get(r.plot.id); as shape) {
                 <mw-plot-plan class="h-full max-h-36 w-full" [shape]="shape" [scale]="1.6" />
               } @else {
-                <span class="text-ink-2 text-sm">Sin dibujar</span>
+                <mw-crop-texture class="absolute inset-0" [crop]="r.plot.crop" [design]="r.plot.design" />
+                <span class="bg-surface text-ink-2 relative rounded-md px-2 py-1 text-sm">Sin dibujar</span>
               }
             </div>
             <div class="flex min-w-0 flex-col p-4 sm:p-5">
               <h2 class="title text-lg">
                 <a
-                  class="-my-2 inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
+                  class="-my-2 inline-flex items-center gap-1 py-2 underline-offset-4 hover:underline"
                   [routerLink]="['/campo/parcelas', r.plot.id]"
                   >{{ r.plot.name }}<mw-icon name="right" [size]="18"
                 /></a>

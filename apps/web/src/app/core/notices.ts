@@ -15,6 +15,8 @@ export class Notices {
   private readonly toasts = inject(Toasts);
   readonly list = live<NoticeView[]>(() => (this.session.ready() ? '/api/v1/notices' : undefined));
   readonly all = computed(() => (this.list.hasValue() ? this.list.value() : []));
+  /** Los que piden hacer algo. */
+  readonly pending = computed(() => this.all().filter((n) => n.state === 'pending'));
   readonly unread = computed(() => this.all().filter((n) => !n.read));
 
   constructor() {

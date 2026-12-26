@@ -1,13 +1,18 @@
 import { type CdkDragDrop, DragDropModule } from '@angular/cdk/drag-drop';
+import { httpResource } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import type { Page, TaskView } from '@mowapp/shared';
+import type { Page, TaskView, Weather } from '@mowapp/shared';
 import { addDays, addMonths, monthOf, weekOf } from '../core/calendar';
 import { dayName, monthName, num, shortDate, todayIso } from '../core/format';
+import { Farm } from '../core/farm';
+import { placeOf, whole } from '../core/weather';
+import { SKY_LABELS, SkyIcon } from '../ui/sky-icon';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { Icon } from '../ui/icon';
 import { Pager } from '../ui/pager';
+import { PageNotices } from '../widgets/page-notices';
 import { State } from '../ui/state';
 import { apiMessage } from '../ui/form';
 import { Toasts } from '../ui/toasts';
@@ -28,7 +33,7 @@ const PER_PAGE = 30;
 /** Lo del día y debajo, a todo el ancho, las tareas en calendario o en lista. La vista, la fecha y los filtros viven en la dirección. */
 @Component({
   selector: 'mw-agenda',
-  imports: [DragDropModule, Icon, PageTitle, Pager, PlacePicker, State, TaskRow, Today],
+  imports: [PageNotices, DragDropModule, Icon, SkyIcon, PageTitle, Pager, PlacePicker, State, TaskRow, Today],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .cdk-drag-preview {
@@ -42,7 +47,10 @@ const PER_PAGE = 30;
     }
   `,
   template: `
-    <h1 mwTitle class="mb-4">Agenda</h1>
+    <header class="mb-4 flex min-h-11 items-center justify-between gap-3">
+      <h1 mwTitle>Agenda</h1>
+      <mw-page-notices path="/agenda" />
+    </header>
     <div class="grid grid-cols-[minmax(0,1fr)] gap-6">
       <mw-today [class.max-md:order-last]="tasksFirst" />
       <section class="min-w-0" aria-label="Todas las tareas">
@@ -195,6 +203,21 @@ const PER_PAGE = 30;
                       [class]="c.today ? 'bg-primary text-on-primary font-semibold' : 'text-ink-2'"
                       >{{ c.number }}</span
                     >
+                    @if (forecast().get(c.day); as f) {
+                      <span
+                        class="text-ink-2 mr-auto ml-1 flex min-w-0 items-center gap-0.5 text-xs whitespace-nowrap"
+                        [title]="f.label"
+                        ><span class="sr-only">{{ f.label }}</span
+                        ><mw-sky aria-hidden="true" [sky]="f.sky" [size]="20" /><span
+                          class="font-medium max-lg:hidden"
+                          aria-hidden="true"
+                          >{{ f.range }}</span
+                        >
+                        @if (f.frost) {
+                          <mw-icon class="text-warning" name="frost" [size]="13" />
+                        }
+                      </span>
+                    }
                     @if (canManage()) {
                       <button
                         class="hover:bg-sunken grid size-7 place-items-center rounded-[6px] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
@@ -248,6 +271,11 @@ const PER_PAGE = 30;
           </div>
           <section class="mt-4 md:hidden" [attr.aria-label]="'Tareas del ' + dayTitle()">
             <h2 class="title mb-2">{{ dayTitle() }}</h2>
+            @if (forecast().get(day()); as f) {
+              <p class="text-ink-2 mb-2 flex items-center gap-1.5 text-sm">
+                <mw-sky aria-hidden="true" [sky]="f.sky" [size]="22" />{{ f.label }}
+              </p>
+            }
             <ul class="panel px-2 py-1">
               @for (t of ofDay(); track t.id) {
                 <li class="border-line border-b last:border-0"><mw-task-row [task]="t" /></li>
@@ -264,6 +292,9 @@ const PER_PAGE = 30;
           @if (canManage()) {
             <p class="text-ink-2 mt-3 hidden text-sm md:block">
               Arrastra una tarea para cambiarla de día, o ábrela y edita su fecha.
+              @if (forecast().size) {
+                Previsión en {{ farm.nameOf(site()!) }}.
+              }
             </p>
           }
         }
@@ -281,6 +312,7 @@ export class AgendaPage {
   readonly plotId = input<string>();
 
   protected readonly editors = inject(Editors);
+  protected readonly farm = inject(Farm);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute).snapshot;
   private readonly records = inject(Records);
@@ -363,6 +395,34 @@ export class AgendaPage {
         label: `${name}, ${open === 1 ? '1 tarea pendiente' : `${open || 'sin'} tareas pendientes`}`,
       };
     });
+  });
+
+  /** El tiempo de los próximos días, en la finca elegida o en la primera que tenga plano. */
+  protected readonly site = computed(() => {
+    const sites = this.farm.sites();
+    return sites.find((s) => s.id === this.farmId()) ?? sites.find((s) => placeOf(s)) ?? null;
+  });
+  private readonly weather = httpResource<Weather>(() => {
+    const plot = this.site() && placeOf(this.site()!);
+    return plot ? `/api/v1/weather/${plot.id}` : undefined;
+  });
+  protected readonly forecast = computed(() => {
+    const days = this.weather.hasValue() ? this.weather.value().days : [];
+    return new Map(
+      days.map((d) => {
+        const [min, max] = [whole(d.min), whole(d.max)];
+        const rain = d.rainMm >= 0.1 ? `, ${num(d.rainMm)} mm de lluvia` : '';
+        return [
+          d.date,
+          {
+            sky: d.sky,
+            range: `${max}° ${min}°`,
+            frost: d.min <= 0,
+            label: `${SKY_LABELS[d.sky]}, entre ${min} y ${max} grados${rain}${d.min <= 0 ? ', helada' : ''}`,
+          },
+        ];
+      }),
+    );
   });
 
   protected isLate(t: TaskView) {

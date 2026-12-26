@@ -13,6 +13,7 @@ import { Session } from '../core/session';
 import { apiMessage, Field, Form } from '../ui/form';
 import { Icon } from '../ui/icon';
 import { PasswordForm } from '../ui/password-form';
+import { PageTitle } from '../shell/page-title';
 import { State } from '../ui/state';
 import { Toasts } from '../ui/toasts';
 
@@ -20,18 +21,18 @@ const time = new Intl.DateTimeFormat('es-ES', { hour: 'numeric', minute: '2-digi
 
 @Component({
   selector: 'mw-account',
-  imports: [Field, Icon, PasswordForm, State],
+  imports: [Field, Icon, PageTitle, PasswordForm, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block max-w-5xl' },
+  host: { class: 'block' },
   template: `
     <header class="mb-5 flex min-h-11 flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="title text-2xl">Mi cuenta</h1>
-        <p class="text-ink-2">{{ role() }} en {{ session.view()?.organization?.name }}</p>
+        <h1 mwTitle="person">Mi cuenta</h1>
+        <p class="text-ink-2 mt-1">{{ role() }} en {{ session.view()?.organization?.name }}</p>
       </div>
       <button class="btn btn-quiet" (click)="session.exit()"><mw-icon name="exit" />Cerrar sesión</button>
     </header>
-    <div class="grid items-start gap-4 lg:grid-cols-2">
+    <div class="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
       <section class="panel p-5" aria-labelledby="datos">
         <h2 id="datos" class="title mb-4">Datos personales</h2>
         <form class="grid gap-4" novalidate (submit)="submit($event)">
@@ -64,7 +65,7 @@ const time = new Intl.DateTimeFormat('es-ES', { hour: 'numeric', minute: '2-digi
         <h2 id="clave" class="title mb-4">Contraseña</h2>
         <mw-password-form (changed)="passwordChanged()" />
       </section>
-      <section class="panel p-5 lg:col-span-2" aria-labelledby="sesiones">
+      <section class="panel p-5 lg:max-2xl:col-span-2" aria-labelledby="sesiones">
         <div class="mb-2 flex min-h-11 flex-wrap items-center justify-between gap-3">
           <h2 id="sesiones" class="title">Sesiones abiertas</h2>
           @if (list().length > 1) {

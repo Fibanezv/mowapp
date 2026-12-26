@@ -10,8 +10,9 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { ACTIVITY_LABELS, type ActivityView, type Page } from '@mowapp/shared';
+import { everything } from '../core/sheet';
 import { duration, longDate, money, num } from '../core/format';
-import { live } from '../core/records';
+import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { type Column, DataTable } from '../ui/data-table';
 import { measure, summary } from './activity-text';
@@ -29,16 +30,27 @@ export const activityColumns = (withCost: boolean): Column<ActivityView>[] => [
   { label: 'Fecha', sort: 'date', text: (a) => longDate(a.date) },
   {
     label: 'Tiempo',
+    raw: (a) => (a.minutes ? +((a.minutes * (a.people ?? 1)) / 60).toFixed(2) : null),
     sort: 'minutes',
     numeric: true,
     text: (a) => (a.minutes ? duration(a.minutes * (a.people ?? 1)) : '–'),
   },
   {
     label: 'Cantidad',
+    main: true,
     numeric: true,
     text: (a) => measure(a) || '–',
   },
-  ...(withCost ? [{ label: 'Coste', numeric: true, text: cost }] : []),
+  ...(withCost
+    ? [
+        {
+          label: 'Coste',
+          numeric: true,
+          text: cost,
+          raw: (a: ActivityView) => (a.cost ? (a.cost.labourCents + a.cost.inputsCents) / 100 : null),
+        },
+      ]
+    : []),
 ];
 export const HARVEST_COLUMNS: Column<ActivityView>[] = [
   { label: 'Cultivo', text: (a) => a.crop ?? 'Cosecha' },
@@ -48,6 +60,7 @@ export const HARVEST_COLUMNS: Column<ActivityView>[] = [
   { label: 'Destino', text: (a) => a.destination ?? '–' },
   {
     label: 'Cantidad',
+    main: true,
     numeric: true,
     text: (a) => (a.quantity ? `${num(a.quantity)} ${a.unit ?? ''}` : '–'),
   },
@@ -67,6 +80,8 @@ export const HARVEST_COLUMNS: Column<ActivityView>[] = [
   host: { class: 'block' },
   template: `
     <mw-table
+      [file]="harvests() ? 'Cosechas' : 'Labores'"
+      [every]="every"
       [caption]="harvests() ? 'Cosechas' : 'Labores'"
       [columns]="columns()"
       [page]="data()"
@@ -106,6 +121,13 @@ export class ActivityList {
       page: this.page(),
     },
   }));
+  private readonly records = inject(Records);
+  protected readonly every = () =>
+    everything<ActivityView>(this.records, '/activities', {
+      ...this.filters(),
+      ...(this.harvests() && { kind: 'cosecha' }),
+      sort: this.sort(),
+    });
   /** Mantiene la página anterior a la vista mientras llega la siguiente. */
   protected readonly data = linkedSignal<Page<ActivityView> | null, Page<ActivityView> | null>({
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),

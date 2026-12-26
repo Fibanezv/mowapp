@@ -7,6 +7,7 @@ import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { CropTexture } from '../ui/crop-texture';
 import { Icon } from '../ui/icon';
+import { ListArtwork } from '../ui/list-art';
 import { PlotPlan } from '../ui/plot-drawing';
 import { Slides } from '../ui/slides';
 import { State } from '../ui/state';
@@ -29,6 +30,7 @@ import { Recent } from './recent';
     FarmPlan,
     Forecast,
     Icon,
+    ListArtwork,
     Metrics,
     PlaceLists,
     PlantingList,
@@ -48,9 +50,17 @@ import { Recent } from './recent';
     >
     @if (site(); as s) {
       <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-        <div class="min-w-0">
-          <h1 class="title text-2xl break-words">{{ farm.nameOf(s) }}</h1>
-          <p class="text-ink-2">{{ subtitle() }}</p>
+        <div class="flex min-w-0 items-center gap-3">
+          <mw-list-art
+            class="rounded-plot size-12 shrink-0"
+            small
+            [name]="farm.nameOf(s)"
+            [art]="{ site: s }"
+          />
+          <div class="min-w-0">
+            <h1 class="title text-2xl break-words">{{ farm.nameOf(s) }}</h1>
+            <p class="text-ink-2">{{ subtitle() }}</p>
+          </div>
         </div>
         @if (view(); as v) {
           @if (canEdit()) {

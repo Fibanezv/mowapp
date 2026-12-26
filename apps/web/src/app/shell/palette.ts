@@ -105,7 +105,7 @@ export class Palette {
         ['Detalle de Cultivos', '/campo/cultivos/detalle'],
         ['Detalle de Campañas', '/campo/campanas/detalle'],
         ['Detalle de Cosechas', '/campo/cosechas/detalle'],
-        ['Detalle de Labores', '/labores/detalle'],
+        ['Detalle de Labores', '/campo/labores/detalle'],
         ['Detalle de Almacén', '/almacen/detalle'],
         ['Movimientos', '/almacen/movimientos'],
         ['Detalle de Productos', '/almacen/productos/detalle'],

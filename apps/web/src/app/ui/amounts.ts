@@ -25,15 +25,19 @@ export interface Amount {
             <span class="font-medium">{{ r.text }}</span></span
           >
         </p>
-        <div class="bg-sunken mt-1 h-2.5 rounded-[3px]" aria-hidden="true">
-          <div class="h-full rounded-[3px]" style="background: var(--mark)" [style.width.%]="r.share"></div>
-        </div>
+        @if (rows().length > 1) {
+          <div class="bg-sunken mt-1 h-2.5 rounded-[3px]" aria-hidden="true">
+            <div class="h-full rounded-[3px]" [style.background]="color()" [style.width.%]="r.share"></div>
+          </div>
+        }
       </li>
     }
   </ul>`,
 })
 export class Amounts {
   readonly items = input.required<Amount[]>();
+  /** El del concepto que se mide. */
+  readonly color = input('var(--mark)');
   protected readonly rows = computed(() => {
     const max = Math.max(1e-9, ...this.items().map((i) => i.value));
     return this.items().map((i) => ({ ...i, share: (i.value / max) * 100 }));

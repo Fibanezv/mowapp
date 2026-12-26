@@ -1,19 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { ItemView, LotView, Page } from '@mowapp/shared';
+import type { ItemView } from '@mowapp/shared';
 import { quantity } from '../core/format';
 import { live } from '../core/records';
 import { Session } from '../core/session';
 import { stockYear } from '../core/stock-figures';
-import { Amounts } from '../ui/amounts';
+import { Shares } from '../ui/shares';
 import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { PRODUCT_TABS, Tabs } from '../ui/tabs';
+import { topParts } from '../core/shares';
 import { Tile } from '../ui/tile';
 import { Archived } from '../widgets/archived';
 import { StockMetrics } from '../widgets/stock-metrics';
-import { type Check, Checks, expiryChecks, lowChecks } from './checks';
 import { Editors } from './editors';
 import { Listing } from '../widgets/listing';
 import { itemCards } from './item-cards';
@@ -22,20 +22,7 @@ import { PageTitle } from '../shell/page-title';
 /** Lo que se guarda para vender: cuánto queda, qué entra y sale y de qué parcelas viene. */
 @Component({
   selector: 'mw-products-summary',
-  imports: [
-    Amounts,
-    Archived,
-    Checks,
-    Icon,
-    Listing,
-    PageTitle,
-    RouterLink,
-    Scene,
-    State,
-    StockMetrics,
-    Tabs,
-    Tile,
-  ],
+  imports: [Shares, Archived, Icon, Listing, PageTitle, RouterLink, Scene, State, StockMetrics, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -78,31 +65,25 @@ import { PageTitle } from '../shell/page-title';
         [from]="from() ?? ''"
         [to]="to() ?? ''"
       />
-      <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="checks().length">
+      <div class="grid gap-4">
         <mw-tile title="De qué parcelas viene" note="Últimos 12 meses">
-          <div class="grid gap-x-10 gap-y-6 2xl:grid-cols-2">
-            @for (g of origins(); track g.id) {
-              <section [attr.aria-label]="g.name">
-                <h3 class="text-ink-2 mb-3 text-sm font-semibold">{{ g.name }}</h3>
-                <mw-amounts [items]="g.rows" />
-              </section>
-            } @empty {
-              <p class="text-ink-2">
-                {{
-                  year.failed()
-                    ? 'No se han podido cargar los movimientos.'
-                    : 'Ninguna cosecha ha entrado en el almacén. Al anotar una se puede guardar aquí.'
-                }}
-              </p>
-            }
-          </div>
+          @if (origins().length) {
+            <mw-shares single="Todo de" [items]="origins()" />
+          } @else {
+            <p class="text-ink-2">
+              {{
+                year.failed()
+                  ? 'No se han podido cargar los movimientos.'
+                  : 'Ninguna cosecha ha entrado en el almacén. Al anotar una se puede guardar aquí.'
+              }}
+            </p>
+          }
           <a
             class="mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
             routerLink="/campo/cosechas"
             >Ver cosechas</a
           >
         </mw-tile>
-        <mw-checks [checks]="checks()" />
       </div>
       <mw-listing title="Listado de productos" label="Existencias de productos" [items]="cards()" />
     }
@@ -117,7 +98,6 @@ export class ProductsSummaryPage {
   protected readonly tabs = PRODUCT_TABS;
   protected readonly canEdit = computed(() => this.session.can('stock.manage'));
   protected readonly list = live<ItemView[]>(() => '/api/v1/items');
-  private readonly lots = live<Page<LotView>>(() => '/api/v1/lots?pageSize=100');
   protected readonly year = stockYear();
   protected readonly items = computed(() =>
     (this.list.hasValue() ? this.list.value() : []).filter((i) => i.category === 'cosecha'),
@@ -133,25 +113,19 @@ export class ProductsSummaryPage {
       const rows = [...plots]
         .map(([name, value]) => ({ name, value, text: quantity(+value.toFixed(3), item.unit) }))
         .sort((a, b) => b.value - a.value);
-      return rows.length ? [{ id: item.id, name: item.name, rows }] : [];
+      const write = (n: number) => quantity(+n.toFixed(3), item.unit);
+      return rows.length
+        ? [
+            {
+              id: item.id,
+              name: item.name,
+              link: ['/almacen/articulos', item.id],
+              total: write(rows.reduce((s, r) => s + r.value, 0)),
+              parts: topParts(rows, 4, write),
+            },
+          ]
+        : [];
     }),
   );
   protected readonly cards = computed(() => itemCards(this.items()));
-  protected readonly checks = computed((): Check[] => {
-    const own = new Set(this.items().map((i) => i.id));
-    const lots = this.lots.hasValue() ? this.lots.value().items.filter((l) => own.has(l.itemId)) : [];
-    return [
-      ...expiryChecks(lots),
-      ...lowChecks(this.items()),
-      ...this.items()
-        .filter((i) => !i.cropId)
-        .map((i) => ({
-          id: `cultivo-${i.id}`,
-          name: i.name,
-          text: 'Sin cultivo: no se propondrá al cosechar',
-          link: ['/almacen/articulos', i.id],
-          warn: false,
-        })),
-    ];
-  });
 }

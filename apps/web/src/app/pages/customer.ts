@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { CustomerView, OrderView, Page } from '@mowapp/shared';
+import { type Action, More } from '../ui/more';
 import { longDate, money, num } from '../core/format';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
@@ -17,7 +18,7 @@ import { SalesEditors } from './sales-editors';
 /** Ficha de un cliente: lo que debe, sus datos, lo que compra y sus pedidos. */
 @Component({
   selector: 'mw-customer',
-  imports: [Icon, Initials, OrderList, RouterLink, SalesMetrics, Split, State, Tabs],
+  imports: [More, Icon, Initials, OrderList, RouterLink, SalesMetrics, Split, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a
@@ -45,12 +46,10 @@ import { SalesEditors } from './sales-editors';
                 <button class="btn btn-edit" (click)="edit(c)">
                   <mw-icon name="edit" [size]="18" />Editar
                 </button>
-                <button class="btn btn-archive" (click)="archive(c)">
-                  <mw-icon name="archive" [size]="18" />Archivar
-                </button>
                 <button class="btn btn-primary" (click)="editors.order(undefined, c.id)">
                   <mw-icon name="plus" />Nuevo pedido
                 </button>
+                <mw-more [name]="c.name" [actions]="more(c)" />
               }
             </div>
           }
@@ -206,6 +205,9 @@ export class CustomerPage {
     const left = await this.records.get<CustomerView>(`/customers/${c.id}`).catch(() => null);
     if (!left) await this.router.navigate(['/clientes']);
   }
+  protected readonly more = (c: CustomerView): Action[] => [
+    { label: 'Archivar', icon: 'archive', run: () => this.archive(c) },
+  ];
   protected async archive(c: CustomerView) {
     if (await this.records.archive(`/customers/${c.id}`, c.name)) await this.router.navigate(['/clientes']);
   }

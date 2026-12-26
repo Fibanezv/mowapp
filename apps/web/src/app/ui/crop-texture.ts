@@ -1,6 +1,7 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { cropFamily } from '@mowapp/shared';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import type { LandDesign } from '@mowapp/shared';
 import { field } from '../art/field';
+import { Crops } from '../core/crops';
 import { Drawing } from './drawing';
 
 /** Un cultivo visto desde arriba, sin lindes: llena todo el hueco. */
@@ -20,6 +21,9 @@ import { Drawing } from './drawing';
 export class CropTexture {
   /** Nombre del cultivo; `null`, tierra sin sembrar. */
   readonly crop = input.required<string | null>();
+  /** Lo elegido a mano, por delante del cultivo. */
+  readonly design = input<LandDesign | null>(null);
+  private readonly crops = inject(Crops);
   readonly scale = input(1.6);
   /** Para franjas alargadas: abarca más terreno. */
   readonly wide = input(false, { transform: booleanAttribute });
@@ -31,7 +35,7 @@ export class CropTexture {
         [46, 46],
         [-14, 46],
       ],
-      cropFamily(this.crop()),
+      this.design() ?? this.crops.coverOf(this.crop()),
       -12,
       this.scale(),
     ),

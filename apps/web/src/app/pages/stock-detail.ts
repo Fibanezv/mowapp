@@ -6,18 +6,12 @@ import { live } from '../core/records';
 import { Session } from '../core/session';
 import { inGroup, type StockGroup } from '../core/stock';
 import { stockYear } from '../core/stock-figures';
-import { type Column, DataTable } from '../ui/data-table';
+import { type Column, DataTable, whole } from '../ui/data-table';
 import { State } from '../ui/state';
 import { STOCK_TABS, Tabs } from '../ui/tabs';
 import { free } from './editors';
 import { PageTitle } from '../shell/page-title';
 
-const whole = <T>(items: T[]): Page<T> => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: Math.max(1, items.length),
-});
 const NONE = '–';
 
 /** Todo lo de Almacén en una página: los productos, el material y los lotes. */
@@ -39,6 +33,7 @@ const NONE = '–';
           <mw-state class="p-5" title="Todavía no hay productos" />
         } @else {
           <mw-table
+            file="Productos"
             caption="Productos"
             [columns]="itemColumns()"
             [page]="products()"
@@ -63,6 +58,7 @@ const NONE = '–';
           <mw-state class="p-5" title="No hay lotes con existencias" />
         } @else {
           <mw-table
+            file="Lotes con existencias"
             caption="Lotes con existencias"
             [columns]="lotColumns"
             [page]="lots.hasValue() ? lots.value() : null"
@@ -90,6 +86,7 @@ const NONE = '–';
           <mw-state class="p-5" title="Todavía no hay material" />
         } @else {
           <mw-table
+            file="Materiales"
             caption="Materiales"
             [columns]="itemColumns()"
             [page]="material()"
@@ -140,8 +137,10 @@ export class StockDetailPage {
     { label: 'Tipo', text: (i) => i.crop ?? ITEM_CATEGORY_LABELS[i.category] },
     {
       label: 'Hay',
+      main: true,
       numeric: true,
       text: (i) => quantity(i.quantity, i.unit) + (isLow(i) ? ', bajo mínimo' : ''),
+      tag: (i) => (isLow(i) ? 'warn' : null),
     },
     { label: 'Mínimo', numeric: true, text: (i) => (i.min ? quantity(i.min, i.unit) : NONE) },
     { label: 'Libre', numeric: true, text: (i) => quantity(free(i), i.unit) },

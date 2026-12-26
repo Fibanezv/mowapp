@@ -1,19 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { CostSummary, Page, PurchaseView } from '@mowapp/shared';
+import type { CostSummary } from '@mowapp/shared';
+import { TONE } from '../core/tones';
 import { costGroups } from '../core/cost-groups';
 import { eur, money, todayIso } from '../core/format';
 import { ranged } from '../core/ranged';
-import { live } from '../core/records';
 import { lastYear } from '../core/series';
 import { Session } from '../core/session';
+import { Shares } from '../ui/shares';
 import { Amounts } from '../ui/amounts';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
 import { COSTS_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
 import { Metrics } from '../widgets/metrics';
-import { Checks, costChecks, purchaseChecks } from './checks';
 import { CostsEditors } from './costs-editors';
 import { ExpenseList } from './expense-list';
 import { generalName } from './general-costs';
@@ -25,7 +25,7 @@ import { PageTitle } from '../shell/page-title';
   selector: 'mw-costs-summary',
   imports: [
     Amounts,
-    Checks,
+    Shares,
     ExpenseList,
     Icon,
     Metrics,
@@ -75,10 +75,10 @@ import { PageTitle } from '../shell/page-title';
           }
         </section>
       </div>
-      <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="general().length">
+      <div class="grid items-start gap-4" [class.lg:grid-cols-2]="general().length">
         <mw-tile title="Costes por cultivo" note="Últimos 12 meses">
           @if (crops().length) {
-            <mw-amounts [items]="crops()" />
+            <mw-shares single="Todo es" [items]="crops()" />
           } @else {
             <p class="text-ink-2">Sin costes de parcelas en los últimos 12 meses.</p>
           }
@@ -86,11 +86,10 @@ import { PageTitle } from '../shell/page-title';
         @if (general().length) {
           <mw-tile title="Costes generales" note="Últimos 12 meses">
             <p class="text-ink-2 -mt-1 mb-4 text-sm">No son de ninguna parcela y no se reparten.</p>
-            <mw-amounts [items]="general()" />
+            <mw-amounts [color]="tone.expense" [items]="general()" />
           </mw-tile>
         }
       </div>
-      <mw-checks class="mt-4" [checks]="checks()" />
     } @else if (year.failed()) {
       <mw-state
         class="panel p-5"
@@ -122,6 +121,7 @@ import { PageTitle } from '../shell/page-title';
   `,
 })
 export class CostsSummaryPage {
+  protected readonly tone = TONE;
   readonly from = input<string>();
   readonly to = input<string>();
   readonly farmId = input<string>();
@@ -132,29 +132,31 @@ export class CostsSummaryPage {
   /** Los últimos, sin filtrar. */
   protected readonly none = {};
   protected readonly year = ranged<CostSummary>('/api/v1/costs', () => lastYear(todayIso()));
-  private readonly pending = live<Page<PurchaseView>>(
-    () => '/api/v1/purchases?status=pending&sort=date&pageSize=100',
-  );
   private readonly data = computed(() => this.year.shown()!.data);
   protected readonly crops = computed(() => {
     const m2 = this.session.view()?.organization.areaUnit === 'm2';
     return costGroups(this.data().rows, 'crop')
       .filter((g) => g.totalCents)
-      .map((g) => ({
-        name: g.name,
-        value: g.totalCents,
-        text: eur(g.totalCents),
-        detail:
-          g.perHaCents === null ? '' : m2 ? `${money(g.perHaCents / 10_000)}/m²` : `${eur(g.perHaCents)}/ha`,
-      }));
+      .map((g) => {
+        const each =
+          g.perHaCents === null ? '' : m2 ? `${money(g.perHaCents / 10_000)}/m²` : `${eur(g.perHaCents)}/ha`;
+        return {
+          id: g.key,
+          name: g.name,
+          total: [each, eur(g.totalCents)].filter(Boolean).join(' · '),
+          parts: [
+            { name: 'Mano de obra', value: g.labourCents, fill: TONE.work },
+            { name: 'Material', value: g.inputsCents, fill: TONE.material },
+            { name: 'Gastos', value: g.expensesCents, fill: TONE.expense },
+          ]
+            .filter((p) => p.value)
+            .map((p) => ({ ...p, text: eur(p.value) })),
+        };
+      });
   });
   protected readonly general = computed(() =>
     this.data()
       .general.map((g) => ({ name: generalName(g.kind), value: g.cents, text: eur(g.cents) }))
       .sort((a, b) => b.value - a.value),
   );
-  protected readonly checks = computed(() => [
-    ...costChecks(this.data().missing, this.session.can('organization.edit')),
-    ...purchaseChecks(this.pending.hasValue() ? this.pending.value().items : []),
-  ]);
 }

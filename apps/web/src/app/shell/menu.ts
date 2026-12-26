@@ -21,7 +21,7 @@ const SECTIONS: MenuSection[] = [
     path: '/agenda',
     label: 'Agenda',
     icon: 'agenda',
-    pages: [{ path: '/labores', label: 'Labores', icon: 'work' }],
+    pages: [],
   },
   {
     path: '/campo',
@@ -33,6 +33,7 @@ const SECTIONS: MenuSection[] = [
       { path: '/campo/cultivos', label: 'Cultivos', icon: 'crop' },
       { path: '/campo/campanas', label: 'Campañas', icon: 'repeat' },
       { path: '/campo/cosechas', label: 'Cosechas', icon: 'harvest' },
+      { path: '/campo/labores', label: 'Labores', icon: 'work' },
     ],
   },
   {

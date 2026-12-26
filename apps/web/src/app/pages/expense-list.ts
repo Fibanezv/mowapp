@@ -9,8 +9,9 @@ import {
   signal,
 } from '@angular/core';
 import { EXPENSE_CATEGORY_LABELS, type ExpenseView, type Page } from '@mowapp/shared';
+import { everything } from '../core/sheet';
 import { longDate, money } from '../core/format';
-import { live } from '../core/records';
+import { live, Records } from '../core/records';
 import { type Column, DataTable } from '../ui/data-table';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
@@ -32,6 +33,8 @@ import { CostsEditors } from './costs-editors';
       /></mw-state>
     } @else {
       <mw-table
+        [file]="brief() ? '' : 'Gastos'"
+        [every]="every"
         caption="Gastos"
         [columns]="columns()"
         [page]="data()"
@@ -76,7 +79,13 @@ export class ExpenseList {
       { label: 'Parcela', text: (e) => [e.plotName ?? 'General', e.crop].filter(Boolean).join(', ') },
     ];
     if (!this.filters()['supplierId']) list.push({ label: 'Proveedor', text: (e) => e.supplier ?? '–' });
-    list.push({ label: 'Importe', sort: 'amount', numeric: true, text: (e) => money(e.amountCents) });
+    list.push({
+      label: 'Importe',
+      sort: 'amount',
+      numeric: true,
+      text: (e) => money(e.amountCents),
+      raw: (e) => e.amountCents / 100,
+    });
     return list;
   });
   protected readonly list = live<Page<ExpenseView>>(() => ({
@@ -88,6 +97,9 @@ export class ExpenseList {
       ...(this.brief() && { pageSize: 5 }),
     },
   }));
+  private readonly records = inject(Records);
+  protected readonly every = () =>
+    everything<ExpenseView>(this.records, '/expenses', { ...this.filters(), sort: this.sort() });
   /** Mantiene la página anterior a la vista mientras llega la siguiente. */
   protected readonly data = linkedSignal<Page<ExpenseView> | null, Page<ExpenseView> | null>({
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { type Params, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import type { CampaignView, CropView } from '@mowapp/shared';
 import type { Good } from '../art/goods';
 import { areaBy, currentCampaign } from '../core/areas';
@@ -10,6 +10,7 @@ import { live } from '../core/records';
 import { lastYear } from '../core/series';
 import { Amounts } from '../ui/amounts';
 import { CropTexture } from '../ui/crop-texture';
+import { FarmArt } from '../ui/farm-art';
 import { Goods } from '../ui/goods';
 import { Icon } from '../ui/icon';
 import { PlotDrawing, PlotPlan } from '../ui/plot-drawing';
@@ -26,14 +27,6 @@ interface Access {
   note: string;
   link: string;
 }
-interface Check {
-  label: string;
-  count: number;
-  link: string;
-  query?: Params;
-  warn?: boolean;
-}
-
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Campo de un vistazo: entradas a sus páginas, reparto de la superficie y actividad. */
@@ -42,6 +35,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
   imports: [
     Amounts,
     CropTexture,
+    FarmArt,
     Goods,
     Icon,
     Metrics,
@@ -61,21 +55,22 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
     </header>
     <mw-tabs label="Campo" [tabs]="tabs" />
     @if (farm.data()) {
-      <nav class="mb-4 grid grid-cols-2 gap-4 xl:grid-cols-5" aria-label="Páginas de Campo">
+      <nav class="mb-4 grid grid-cols-2 gap-4 md:grid-cols-3 2xl:grid-cols-6" aria-label="Páginas de Campo">
         @for (a of accesses(); track a.link) {
-          <a
-            class="panel group flex min-w-0 flex-col overflow-hidden last:max-xl:col-span-2"
-            [routerLink]="a.link"
-          >
+          <a class="panel group flex min-w-0 flex-col overflow-hidden" [routerLink]="a.link">
             <span class="border-line flex h-24 items-stretch border-b bg-(--land) sm:h-28" aria-hidden="true">
               @switch (a.link) {
                 @case ('/campo/fincas') {
                   @for (s of plans(); track s.id) {
-                    <svg class="min-w-0 flex-1 p-3" [attr.viewBox]="'-1 -1 102 ' + (s.scene.height + 2)">
-                      @for (shape of s.scene.shapes; track shape.plot.id) {
-                        <g [mwPlot]="shape" [scale]="2.2" />
-                      }
-                    </svg>
+                    @if (s.design) {
+                      <mw-farm-art class="min-w-0 flex-1" [design]="s.design" />
+                    } @else {
+                      <svg class="min-w-0 flex-1 p-3" [attr.viewBox]="'-1 -1 102 ' + (s.scene.height + 2)">
+                        @for (shape of s.scene.shapes; track shape.plot.id) {
+                          <g [mwPlot]="shape" [scale]="2.2" />
+                        }
+                      </svg>
+                    }
                   }
                 }
                 @case ('/campo/parcelas') {
@@ -94,6 +89,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
                   @for (g of picked(); track g.name) {
                     <mw-goods class="min-w-0 flex-1" [item]="g" />
                   }
+                }
+                @case ('/campo/labores') {
+                  <mw-scene class="min-w-0 flex-1" fill name="work" />
                 }
                 @default {
                   @if (progress(); as p) {
@@ -116,7 +114,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
                 }}</span
                 ><span class="text-ink-2 block text-sm">{{ a.note }}</span></span
               >
-              <mw-icon class="text-ink-2 max-sm:hidden xl:max-2xl:hidden" name="right" [size]="18" />
+              <mw-icon class="text-ink-2 max-sm:hidden 2xl:hidden" name="right" [size]="18" />
             </span>
           </a>
         }
@@ -129,9 +127,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
           [farmId]="farmId() ?? ''"
           [plotId]="plotId() ?? ''"
         />
-        <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="farm.many() || checks().length">
+        <div class="grid gap-4">
           <mw-tile title="Superficie por cultivo" [note]="total()">
-            <ul class="grid gap-x-10 2xl:grid-cols-2">
+            <ul class="grid gap-x-10 lg:grid-cols-2">
               @for (c of byCrop(); track c.name) {
                 <li class="border-line flex items-center gap-4 border-t py-2.5">
                   <mw-crop-texture class="size-12 shrink-0 rounded-md" [crop]="c.crop" [scale]="2.2" />
@@ -151,32 +149,9 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
               }
             </ul>
           </mw-tile>
-          <div class="grid min-w-0 gap-4">
-            @if (farm.many()) {
-              <mw-tile title="Superficie por finca" [note]="total()"
-                ><mw-amounts [items]="byFarm()"
-              /></mw-tile>
-            }
-            @if (checks().length) {
-              <mw-tile title="Por revisar">
-                <ul>
-                  @for (c of checks(); track c.label) {
-                    <li class="border-line border-t">
-                      <a
-                        class="flex min-h-11 items-center justify-between gap-3 underline-offset-4 hover:underline"
-                        [routerLink]="c.link"
-                        [queryParams]="c.query"
-                        ><span>{{ c.label }}</span
-                        ><span class="font-medium tabular-nums" [class.text-danger]="c.warn">{{
-                          c.count
-                        }}</span></a
-                      >
-                    </li>
-                  }
-                </ul>
-              </mw-tile>
-            }
-          </div>
+          @if (farm.many()) {
+            <mw-tile title="Superficie por finca" [note]="total()"><mw-amounts [items]="byFarm()" /></mw-tile>
+          }
         </div>
       } @else {
         <mw-state
@@ -245,7 +220,7 @@ export class FieldSummaryPage {
   protected readonly plans = computed(() =>
     this.farm
       .sites()
-      .filter((s) => s.scene.shapes.length)
+      .filter((s) => s.design || s.scene.shapes.length)
       .slice(0, 2),
   );
   protected readonly samples = computed(() =>
@@ -310,30 +285,12 @@ export class FieldSummaryPage {
         note: 'En 12 meses',
         link: '/campo/cosechas',
       },
-    ];
-  });
-
-  protected readonly checks = computed<Check[]>(() => {
-    const plots = this.farm.plots();
-    const late = this.farm.sites().reduce((sum, s) => sum + this.farm.late(s), 0);
-    const all: Check[] = [
-      { label: 'Tareas atrasadas', count: late, link: '/agenda', query: { vista: 'lista' }, warn: true },
       {
-        label: 'Parcelas sin cultivo',
-        count: plots.filter((p) => !p.crop).length,
-        link: '/campo/parcelas',
-      },
-      {
-        label: 'Parcelas sin dibujar en el mapa',
-        count: plots.filter((p) => !p.ring.length).length,
-        link: '/campo/parcelas',
-      },
-      {
-        label: 'Parcelas sin superficie',
-        count: plots.filter((p) => !p.areaHa).length,
-        link: '/campo/parcelas',
+        label: 'Labores',
+        value: this.year.shown() ? num(this.year.shown()!.work.reduce((sum, w) => sum + w.count, 0)) : '–',
+        note: 'En 12 meses',
+        link: '/campo/labores',
       },
     ];
-    return all.filter((c) => c.count);
   });
 }

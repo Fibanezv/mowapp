@@ -2,6 +2,8 @@ import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject,
 import { Router } from '@angular/router';
 import type { StockFigure, StockFlow } from '@mowapp/shared';
 import { longDate, num, price, quantity, todayIso } from '../core/format';
+import { asBefore, versus, yearBefore } from '../core/metric';
+import { TONE } from '../core/tones';
 import { lastYear, monthly, type Period, readPeriod } from '../core/series';
 import { inGroup, type StockGroup, stockLevels } from '../core/stock';
 import { stockFigures } from '../core/stock-figures';
@@ -97,6 +99,7 @@ export class StockMetrics {
       : ({} as { itemId?: string; lotId?: string }),
   );
   protected readonly data = stockFigures(() => ({ ...this.range(), ...this.own() }));
+  private readonly before = stockFigures(() => ({ ...yearBefore(this.range()), ...this.own() }));
   /** Lo movido después de esas fechas, para saber cuánto había al acabarlas. */
   private readonly later = computed((): Period | null => {
     const { to } = this.range();
@@ -129,6 +132,8 @@ export class StockMetrics {
     const mine = (r: StockFigure) =>
       (this.lots() ? !!r.lotId : inGroup(r.category, this.group())) && (!item || r.itemId === item.id);
     const rows = all.filter(mine);
+    const old = this.before.shown();
+    const prior = asBefore(old, range) ? old!.rows.filter(mine) : [];
     const later = this.later() ? this.after.shown()!.rows.filter(mine) : [];
     const items = item ? [item] : this.items();
     const units = new Set([
@@ -144,6 +149,7 @@ export class StockMetrics {
       flows: StockFlow[],
       none: string,
       kind: string,
+      color: string,
     ): MetricCard => {
       const own = rows.filter((r) => flows.includes(r.flow));
       const amount = (r: StockFigure) => (unit ? r.quantity : r.count);
@@ -167,7 +173,12 @@ export class StockMetrics {
         months,
         extra: [],
         beside: [],
-        color: 'var(--mark)',
+        color,
+        before: versus(
+          total,
+          prior.filter((r) => flows.includes(r.flow)).reduce((s, r) => s + amount(r), 0),
+          write,
+        ),
         none,
         describe: write,
         parts: this.share(own, !!item),
@@ -175,17 +186,23 @@ export class StockMetrics {
         query: this.fixed() ? {} : { ...query, kind },
       };
     };
-    const sale = flow('Ventas', 'sales', ['sale'], 'Sin ventas.', 'salida');
+    const sale = flow('Ventas', 'sales', ['sale'], 'Sin ventas.', 'salida', TONE.sales);
     const outs: Record<StockGroup, () => MetricCard[]> = {
-      all: () => [sale, flow('Labores y otras salidas', 'work', ['work', 'other'], 'Sin salidas.', 'salida')],
-      material: () => [
-        flow('Uso en labores', 'work', ['work'], 'Nada gastado en labores.', 'salida'),
-        flow('Otras salidas', 'exit', ['other', 'sale'], 'Sin otras salidas.', 'salida'),
+      all: () => [
+        sale,
+        flow('Labores y otras salidas', 'work', ['work', 'other'], 'Sin salidas.', 'salida', TONE.work),
       ],
-      harvest: () => [sale, flow('Otras salidas', 'exit', ['other', 'work'], 'Sin otras salidas.', 'salida')],
+      material: () => [
+        flow('Uso en labores', 'work', ['work'], 'Nada gastado en labores.', 'salida', TONE.work),
+        flow('Otras salidas', 'exit', ['other', 'sale'], 'Sin otras salidas.', 'salida', TONE.expense),
+      ],
+      harvest: () => [
+        sale,
+        flow('Otras salidas', 'exit', ['other', 'work'], 'Sin otras salidas.', 'salida', TONE.expense),
+      ],
     };
     return [
-      flow('Entradas', 'plus', ['in'], 'Sin entradas.', 'entrada'),
+      flow('Entradas', 'plus', ['in'], 'Sin entradas.', 'entrada', TONE.harvest),
       ...outs[this.group()](),
       this.left(items, rows, later, range, unit),
     ];
@@ -238,7 +255,7 @@ export class StockMetrics {
       months,
       extra: [],
       beside: [],
-      color: 'var(--ink-2)',
+      color: TONE.material,
       none: 'Sin existencias.',
       describe: write,
       parts:

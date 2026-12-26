@@ -50,7 +50,7 @@ import { PageTitle } from '../shell/page-title';
                 <div class="min-w-0 flex-1">
                   <h2 class="title min-w-0 text-lg">
                     <a
-                      class="-my-2 inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
+                      class="-my-2 inline-flex items-center gap-1 py-2 underline-offset-4 hover:underline"
                       [routerLink]="['/equipo', r.member.id]"
                       ><span class="min-w-0 break-words"
                         >{{ r.member.name }}{{ r.member.self ? ' (tú)' : '' }}</span

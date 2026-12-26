@@ -1,10 +1,11 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { TeamFigure } from '@mowapp/shared';
 import { num, todayIso } from '../core/format';
-import { simpleCard, spanText } from '../core/metric';
+import { asBefore, simpleCard, spanText, yearBefore } from '../core/metric';
 import { share, sums } from '../core/parts';
 import { ranged } from '../core/ranged';
 import { lastYear, readPeriod } from '../core/series';
+import { TONE } from '../core/tones';
 import type { MetricCard } from '../ui/metric-cards';
 import { MetricBlock } from './metric-block';
 
@@ -49,6 +50,9 @@ export class TeamMetrics {
     '/api/v1/team/figures',
     () => readPeriod(this.from(), this.to()) ?? lastYear(todayIso()),
   );
+  private readonly before = ranged<TeamFigure[]>('/api/v1/team/figures', () =>
+    yearBefore(readPeriod(this.from(), this.to()) ?? lastYear(todayIso())),
+  );
   protected readonly info = computed(() => {
     const range = this.data.shown()?.range;
     const name = this.fixed()
@@ -63,6 +67,8 @@ export class TeamMetrics {
     const { data, range } = shown;
     const one = this.userId();
     const own = data.filter((r) => !one || r.userId === one);
+    const old = this.before.shown();
+    const prior = asBefore(old, range) ? old!.data.filter((r) => !one || r.userId === one) : [];
     const names = new Map(this.people().map((p) => [p.id, p.name]));
     const parts = (amount: (r: TeamFigure) => number, write: (n: number) => string) =>
       one
@@ -73,32 +79,56 @@ export class TeamMetrics {
           );
     const work = this.base()
       ? { link: `${this.base()}/labores`, query: {} }
-      : { link: '/labores/detalle', query: { ...range } };
+      : { link: '/campo/labores/detalle', query: { ...range } };
     return [
-      simpleCard(own, range, (r) => r.minutes, hours, {
-        title: 'Horas anotadas',
-        icon: 'today',
-        none: 'Sin horas anotadas.',
-        parts: parts((r) => r.minutes, hours),
-        ...work,
-      }),
-      simpleCard(own, range, (r) => r.activities, count, {
-        describe: activities,
-        title: 'Labores anotadas',
-        icon: 'work',
-        none: 'Sin labores anotadas.',
-        parts: parts((r) => r.activities, count),
-        ...work,
-      }),
-      simpleCard(own, range, (r) => r.tasks, count, {
-        describe: tasks,
-        title: 'Tareas hechas',
-        icon: 'check',
-        none: 'Sin tareas hechas.',
-        parts: parts((r) => r.tasks, count),
-        link: this.base() ? `${this.base()}/tareas` : '/agenda',
-        query: this.base() ? {} : { vista: 'lista' },
-      }),
+      simpleCard(
+        own,
+        range,
+        (r) => r.minutes,
+        hours,
+        {
+          title: 'Horas anotadas',
+          icon: 'today',
+          color: TONE.work,
+          none: 'Sin horas anotadas.',
+          parts: parts((r) => r.minutes, hours),
+          ...work,
+        },
+        prior,
+      ),
+      simpleCard(
+        own,
+        range,
+        (r) => r.activities,
+        count,
+        {
+          describe: activities,
+          title: 'Labores anotadas',
+          icon: 'work',
+          color: TONE.sales,
+          none: 'Sin labores anotadas.',
+          parts: parts((r) => r.activities, count),
+          ...work,
+        },
+        prior,
+      ),
+      simpleCard(
+        own,
+        range,
+        (r) => r.tasks,
+        count,
+        {
+          describe: tasks,
+          title: 'Tareas hechas',
+          icon: 'check',
+          color: TONE.harvest,
+          none: 'Sin tareas hechas.',
+          parts: parts((r) => r.tasks, count),
+          link: this.base() ? `${this.base()}/tareas` : '/agenda',
+          query: this.base() ? {} : { vista: 'lista' },
+        },
+        prior,
+      ),
     ];
   });
 }

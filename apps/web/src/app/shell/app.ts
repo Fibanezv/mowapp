@@ -7,6 +7,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
+import { OpenFromLink } from '../core/open-from-link';
 import { Session } from '../core/session';
 import { ThemeService } from '../core/theme';
 import { Icon } from '../ui/icon';
@@ -58,9 +59,8 @@ import { UserMenu } from './user-menu';
         >
           <mw-mark />Mowapp
         </a>
-        <mw-bell class="max-md:ml-auto md:ml-5" />
         <button
-          class="field text-ink-2 hidden max-w-xl min-w-0 flex-1 cursor-pointer items-center gap-3 text-left md:flex"
+          class="field text-ink-2 ml-5 hidden max-w-xl min-w-0 flex-1 cursor-pointer items-center gap-3 text-left md:flex"
           aria-label="Buscar"
           (click)="palette.open()"
         >
@@ -71,7 +71,7 @@ import { UserMenu } from './user-menu';
             >Ctrl K</kbd
           >
         </button>
-        <div class="flex items-center gap-1 md:ml-auto">
+        <div class="ml-auto flex items-center gap-1">
           <button class="btn btn-icon hover:bg-sunken md:hidden" aria-label="Buscar" (click)="palette.open()">
             <mw-icon name="search" />
           </button>
@@ -83,6 +83,7 @@ import { UserMenu } from './user-menu';
           >
             <mw-icon [name]="theme.theme() === 'dark' ? 'sun' : 'moon'" />
           </button>
+          <mw-bell />
           <mw-user-menu />
         </div>
       </header>
@@ -135,7 +136,7 @@ import { UserMenu } from './user-menu';
         @if (session.ready() && menu.siblings().length) {
           <nav
             #pages
-            class="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 md:hidden"
+            class="relative -mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 pb-1 md:hidden"
             [attr.aria-label]="'Páginas de ' + menu.section()!.label"
           >
             @for (p of menu.siblings(); track p.path) {
@@ -166,6 +167,7 @@ import { UserMenu } from './user-menu';
 export class App {
   private readonly pages = viewChild<ElementRef<HTMLElement>>('pages');
   constructor() {
+    inject(OpenFromLink).listen();
     // En el móvil no caben todas las páginas: la que se está viendo no puede quedar fuera.
     afterRenderEffect(() => {
       const nav = this.pages()?.nativeElement;

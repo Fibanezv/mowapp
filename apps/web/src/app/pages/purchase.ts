@@ -1,17 +1,26 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { PURCHASE_STATUS_LABELS, type PurchaseDetail, type PurchaseLineView } from '@mowapp/shared';
+import {
+  type Page,
+  PURCHASE_STATUS_LABELS,
+  type PurchaseDetail,
+  type PurchaseLineView,
+  type PurchaseView,
+  type SupplierView,
+} from '@mowapp/shared';
 import { longDate, money, num, price, quantity } from '../core/format';
 import { live, Records } from '../core/records';
 import { Confirm } from '../ui/confirm';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
+import { type Step, Steps } from '../ui/steps';
+import { Contact } from '../widgets/contact';
 import { CostsEditors } from './costs-editors';
 
 /** Ficha de una compra. Recibirla mete sus artículos en el almacén. */
 @Component({
   selector: 'mw-purchase',
-  imports: [Icon, RouterLink, State],
+  imports: [Contact, Icon, RouterLink, State, Steps],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -47,29 +56,42 @@ import { CostsEditors } from './costs-editors';
           }
         </div>
       </header>
+      <mw-steps class="panel mb-4 px-5 py-4" [steps]="steps()" />
       <div class="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
-        <section class="panel p-5" aria-label="Situación">
-          <p class="text-ink-2 text-sm">Total</p>
-          <p class="figure text-3xl">{{ money(p.totalCents) }}</p>
-          <p class="text-ink-2 mt-1">
-            {{
-              p.status === 'pending'
-                ? 'Todavía no ha entrado en el almacén.'
-                : 'Los artículos ya están en el almacén.'
-            }}
-          </p>
-          <dl class="mt-4 text-sm">
-            @for (f of facts(); track f[0]) {
-              <div class="border-line flex justify-between gap-4 border-t py-2">
-                <dt class="text-ink-2">{{ f[0] }}</dt>
-                <dd class="min-w-0 text-right font-medium break-words">{{ f[1] }}</dd>
-              </div>
+        <div class="contents min-w-0 gap-4 lg:grid">
+          <section class="panel p-5" aria-label="Situación">
+            <p class="text-ink-2 text-sm">Total</p>
+            <p class="figure text-3xl">{{ money(p.totalCents) }}</p>
+            <p class="text-ink-2 mt-1">
+              {{
+                p.status === 'pending'
+                  ? 'Todavía no ha entrado en el almacén.'
+                  : 'Los artículos ya están en el almacén.'
+              }}
+            </p>
+            <dl class="mt-4 text-sm">
+              @for (f of facts(); track f[0]) {
+                <div class="border-line flex justify-between gap-4 border-t py-2">
+                  <dt class="text-ink-2">{{ f[0] }}</dt>
+                  <dd class="min-w-0 text-right font-medium break-words">{{ f[1] }}</dd>
+                </div>
+              }
+            </dl>
+            @if (p.notes) {
+              <p class="border-line border-t pt-3 text-sm whitespace-pre-line">{{ p.notes }}</p>
             }
-          </dl>
-          @if (p.notes) {
-            <p class="border-line border-t pt-3 text-sm whitespace-pre-line">{{ p.notes }}</p>
+          </section>
+          @if (supplier(); as s) {
+            <mw-contact
+              class="max-lg:order-last"
+              title="Proveedor"
+              [party]="s"
+              [link]="['/proveedores', s.id]"
+              othersTitle="Otras compras"
+              [others]="others()"
+            />
           }
-        </section>
+        </div>
         <section class="panel min-w-0" aria-labelledby="articulos">
           <h2 id="articulos" class="title border-line border-b px-5 py-4">Artículos</h2>
           <ul>
@@ -130,6 +152,38 @@ export class PurchasePage {
   protected readonly price = price;
   protected readonly resource = live<PurchaseDetail>(() => `/api/v1/purchases/${this.id()}`);
   protected readonly purchase = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
+  protected readonly steps = computed((): Step[] => {
+    const p = this.purchase()!;
+    return [
+      { label: 'Pedida', note: longDate(p.date), done: true },
+      {
+        label: 'Recibida',
+        note: p.receivedAt ? longDate(p.receivedAt) : 'Al recibirla entra en el almacén',
+        done: p.status === 'received',
+      },
+    ];
+  });
+  private readonly party = live<SupplierView>(() => {
+    const id = this.purchase()?.supplierId;
+    return id ? `/api/v1/suppliers/${id}` : undefined;
+  });
+  protected readonly supplier = computed(() => (this.party.hasValue() ? this.party.value() : null));
+  private readonly history = live<Page<PurchaseView>>(() => {
+    const supplierId = this.purchase()?.supplierId;
+    return supplierId ? { url: '/api/v1/purchases', params: { supplierId, pageSize: 5 } } : undefined;
+  });
+  protected readonly others = computed(() =>
+    (this.history.hasValue() ? this.history.value().items : [])
+      .filter((p) => p.id !== this.id())
+      .slice(0, 4)
+      .map((p) => ({
+        id: p.id,
+        link: ['/costes/compras', p.id],
+        name: p.reference ?? 'Sin factura ni albarán',
+        detail: `${longDate(p.date)}, ${PURCHASE_STATUS_LABELS[p.status].toLowerCase()}`,
+        total: money(p.totalCents),
+      })),
+  );
   protected readonly facts = computed(() => {
     const p = this.purchase();
     if (!p) return [];

@@ -60,11 +60,33 @@ export async function nextNumber(tx: Tx, organizationId: string) {
   return (await tx.orderCounter.findUniqueOrThrow({ where: { organizationId } })).lastNumber;
 }
 
+/** Parcelas de la empresa que se pueden elegir: las que están en uso y las que ya estaban puestas. */
+export async function usablePlots(
+  tx: Tx,
+  organizationId: string,
+  lines: { plotId: string | null }[],
+  current: string[],
+) {
+  const wanted = lines.flatMap((l) => l.plotId ?? []);
+  if (!wanted.length) return new Set<string>();
+  const rows = await tx.plot.findMany({ where: { organizationId, id: { in: wanted } } });
+  return new Set(rows.filter((p) => !p.archivedAt || current.includes(p.id)).map((p) => p.id));
+}
+
 /** Líneas listas para guardar. Los artículos tienen que estar ya bloqueados. */
-export async function buildLines(tx: Tx, items: Items, lines: OrderLineInput[], current: string[] = []) {
+export async function buildLines(
+  tx: Tx,
+  organizationId: string,
+  items: Items,
+  lines: OrderLineInput[],
+  current: { items: string[]; plots: string[] } = { items: [], plots: [] },
+) {
+  const plots = await usablePlots(tx, organizationId, lines, current.plots);
   const rows = [];
   for (const [position, l] of lines.entries()) {
-    const item = l.itemId ? pickItem(items, l.itemId, `lines.${position}.itemId`, current) : null;
+    const item = l.itemId ? pickItem(items, l.itemId, `lines.${position}.itemId`, current.items) : null;
+    if (l.plotId && !plots.has(l.plotId))
+      throw fieldError(`lines.${position}.plotId`, 'Elige una parcela de la lista');
     rows.push({
       position,
       description: l.description ?? item!.name,
@@ -73,6 +95,7 @@ export async function buildLines(tx: Tx, items: Items, lines: OrderLineInput[], 
       totalCents: lineCents(l.quantity, l.unitPrice),
       inventoryItemId: item?.id ?? null,
       lotId: item && l.lotId ? await pickLot(tx, item, l.lotId, `lines.${position}.lotId`) : null,
+      plotId: l.lotId ? null : l.plotId,
       unit: item?.unit ?? null,
     });
   }

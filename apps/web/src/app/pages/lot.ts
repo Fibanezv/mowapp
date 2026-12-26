@@ -33,7 +33,7 @@ import { LOT_PAGES } from './place-tabs';
             <mw-goods
               class="rounded-plot size-12 shrink-0"
               close
-              [item]="{ name: l.item, category: l.category, unit: l.unit, crop: l.crop }"
+              [item]="{ name: l.item, category: l.category, unit: l.unit, crop: l.crop, design: l.design }"
             />
             <div class="min-w-0">
               <h1 class="title text-2xl break-words">Lote {{ l.code }}</h1>

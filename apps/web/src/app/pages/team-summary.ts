@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { type MemberView, ROLE_LABELS } from '@mowapp/shared';
+import { TONE } from '../core/tones';
 import { Farm } from '../core/farm';
 import { dayDiff, num } from '../core/format';
 import { live } from '../core/records';
@@ -11,7 +12,6 @@ import { State } from '../ui/state';
 import { TEAM_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
 import { TeamMetrics } from '../widgets/team-metrics';
-import { type Check, Checks } from './checks';
 import { TeamActions } from './team-actions';
 import { type ListItem, Listing } from '../widgets/listing';
 import { PageTitle } from '../shell/page-title';
@@ -21,7 +21,7 @@ const late = (n: number) => `${num(n)} ${n === 1 ? 'tarea atrasada' : 'tareas at
 /** El equipo de un vistazo: quién es quién, el trabajo de cada persona y lo que tiene pendiente. */
 @Component({
   selector: 'mw-team-summary',
-  imports: [Amounts, Checks, Icon, Listing, PageTitle, RouterLink, Scene, State, Tabs, TeamMetrics, Tile],
+  imports: [Amounts, Icon, Listing, PageTitle, RouterLink, Scene, State, Tabs, TeamMetrics, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -56,10 +56,10 @@ const late = (n: number) => `${num(n)} ${n === 1 ? 'tarea atrasada' : 'tareas at
         [from]="from() ?? ''"
         [to]="to() ?? ''"
       />
-      <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="checks().length">
+      <div class="grid gap-4">
         <mw-tile title="Tareas pendientes" note="Por persona">
           @if (loads().length) {
-            <mw-amounts [items]="loads()" />
+            <mw-amounts [color]="tone.work" [items]="loads()" />
           } @else {
             <p class="text-ink-2">No hay tareas pendientes.</p>
           }
@@ -70,13 +70,13 @@ const late = (n: number) => `${num(n)} ${n === 1 ? 'tarea atrasada' : 'tareas at
             >Ver la agenda</a
           >
         </mw-tile>
-        <mw-checks [checks]="checks()" />
       </div>
       <mw-listing title="Listado de personas" label="Personas" [items]="cards()" />
     }
   `,
 })
 export class TeamSummaryPage {
+  protected readonly tone = TONE;
   readonly from = input<string>();
   readonly to = input<string>();
   readonly persona = input<string>();
@@ -132,40 +132,5 @@ export class TeamSummaryPage {
     ]
       .filter((r) => r.value)
       .sort((a, b) => b.value - a.value);
-  });
-  protected readonly checks = computed((): Check[] => {
-    const free = this.tasks().filter((t) => !t.assigneeId && t.dueAt && dayDiff(t.dueAt) < 0).length;
-    return [
-      ...this.people()
-        .filter((p) => p.late)
-        .map((p) => ({
-          id: `tareas-${p.member.id}`,
-          name: p.member.name,
-          text: late(p.late),
-          link: ['/equipo', p.member.id, 'tareas'],
-          warn: true,
-        })),
-      ...(free
-        ? [
-            {
-              id: 'libres',
-              name: 'Sin asignar',
-              text: late(free),
-              link: '/agenda',
-              query: { vista: 'lista' },
-              warn: true,
-            },
-          ]
-        : []),
-      ...this.people()
-        .filter((p) => p.member.pending)
-        .map((p) => ({
-          id: `clave-${p.member.id}`,
-          name: p.member.name,
-          text: 'Todavía usa la contraseña temporal',
-          link: ['/equipo', p.member.id],
-          warn: false,
-        })),
-    ];
   });
 }

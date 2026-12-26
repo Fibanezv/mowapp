@@ -7,6 +7,7 @@ import {
   type Page,
   type WorkFigure,
 } from '@mowapp/shared';
+import { TONE } from '../core/tones';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { longDate, num, todayIso } from '../core/format';
@@ -40,8 +41,15 @@ const NAMES: Record<ActivityKind, string> = {
   incidencia: 'Incidencias',
 };
 /** En qué orden salen: primero lo que se hace en el campo y al final lo que ha ido mal. */
+const TONES: Record<ActivityKind, string> = {
+  labor: TONE.work,
+  riego: TONE.water,
+  insumo: TONE.material,
+  cosecha: TONE.harvest,
+  incidencia: TONE.expense,
+};
 const KINDS: ActivityKind[] = ['labor', 'riego', 'insumo', 'cosecha', 'incidencia'];
-const DETAIL = '/labores/detalle';
+const DETAIL = '/campo/labores/detalle';
 /** Parcelas que se nombran. */
 const TOP = 8;
 const add = (rows: WorkFigure[], of: (w: WorkFigure) => number) => rows.reduce((s, w) => s + of(w), 0);
@@ -82,10 +90,8 @@ const times = (n: number) => (n === 1 ? '1 vez' : `${num(n)} veces`);
             >
               <span class="flex items-center gap-2.5">
                 <span
-                  class="grid size-8 shrink-0 place-items-center rounded-md"
-                  [class]="
-                    k.kind === 'incidencia' ? 'bg-(--sand) text-(--on-sand)' : 'bg-accent text-on-accent'
-                  "
+                  class="tint grid size-8 shrink-0 place-items-center rounded-md"
+                  [style.--tint]="tones[k.kind]"
                   aria-hidden="true"
                   ><mw-icon [name]="k.icon" [size]="18"
                 /></span>
@@ -114,7 +120,7 @@ const times = (n: number) => (n === 1 ? '1 vez' : `${num(n)} veces`);
             <mw-tile title="Calendario de labores" [note]="span()">
               @if (calendar().rows.length) {
                 <div
-                  class="-mx-1 overflow-x-auto px-1 pb-1"
+                  class="relative -mx-1 overflow-x-auto px-1 pb-1"
                   tabindex="0"
                   role="region"
                   aria-label="Labores por mes"
@@ -138,10 +144,11 @@ const times = (n: number) => (n === 1 ? '1 vez' : `${num(n)} veces`);
                         <tr>
                           <th class="text-left font-medium" scope="row">
                             <span class="flex items-center gap-2"
-                              ><mw-icon class="text-ink-2" [name]="r.icon" [size]="18" /><span
-                                class="max-sm:sr-only"
-                                >{{ r.name }}</span
-                              ></span
+                              ><i
+                                class="tint grid size-7 shrink-0 place-items-center rounded-md"
+                                [style.--tint]="tones[r.kind]"
+                                ><mw-icon [name]="r.icon" [size]="16" /></i
+                              ><span class="max-sm:sr-only">{{ r.name }}</span></span
                             >
                           </th>
                           @for (c of r.cells; track $index) {
@@ -171,7 +178,11 @@ const times = (n: number) => (n === 1 ? '1 vez' : `${num(n)} veces`);
                       [disabled]="!a.editable"
                       (click)="editors.activity(a)"
                     >
-                      <mw-icon class="text-ink-2" [name]="icons[a.kind]" [size]="20" />
+                      <i
+                        class="tint grid size-8 shrink-0 place-items-center rounded-md"
+                        [style.--tint]="tones[a.kind]"
+                        ><mw-icon [name]="icons[a.kind]" [size]="18"
+                      /></i>
                       <span class="min-w-0 flex-1"
                         ><span class="block font-medium">{{ summary(a) }}</span
                         ><span class="text-ink-2 text-sm"
@@ -248,6 +259,7 @@ export class WorkSummaryPage {
   protected readonly tabs = WORK_TABS;
   protected readonly labels = ACTIVITY_LABELS;
   protected readonly icons = ICONS;
+  protected readonly tones = TONES;
   protected readonly detail = DETAIL;
   protected readonly summary = summary;
   protected readonly amount = amount;
@@ -307,7 +319,7 @@ export class WorkSummaryPage {
       const minutes = monthly(own, range, (w) => w.minutes);
       const liters = monthly(own, range, (w) => w.liters);
       const peak = Math.max(...counts.map((m) => m.value));
-      const color = kind === 'riego' ? 'var(--water)' : 'var(--mark)';
+      const color = TONES[kind];
       return [
         {
           kind,

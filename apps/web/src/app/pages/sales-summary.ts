@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import type { CustomerView, OrderFigures, OrderView, Page } from '@mowapp/shared';
+import type { CustomerView, OrderFigures } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { eur, todayIso } from '../core/format';
@@ -15,7 +15,6 @@ import { State } from '../ui/state';
 import { SALES_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
 import { SalesMetrics } from '../widgets/sales-metrics';
-import { Checks, deliveryChecks, overdueChecks } from './checks';
 import { Owed } from './owed-tile';
 import { SalesEditors } from './sales-editors';
 import { PageTitle } from '../shell/page-title';
@@ -23,7 +22,7 @@ import { PageTitle } from '../shell/page-title';
 /** Lo vendido por meses, por productos y por finca, y lo que falta por cobrar. */
 @Component({
   selector: 'mw-sales-summary',
-  imports: [Amounts, Checks, Icon, Owed, PageTitle, SalesMetrics, State, Tabs, Tile],
+  imports: [Amounts, Icon, Owed, PageTitle, SalesMetrics, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -54,8 +53,7 @@ import { PageTitle } from '../shell/page-title';
             <mw-tile title="Por finca" note="Últimos 12 meses">
               <mw-amounts [items]="farms()" />
               <p class="text-ink-2 mt-4 text-sm">
-                Una venta es de la finca donde se cosechó el lote vendido. Lo que se vende sin lote va en
-                «Otras ventas».
+                Una venta es de la finca donde se cosechó el lote vendido o de la que se indique en el pedido.
               </p>
             </mw-tile>
           }
@@ -65,7 +63,6 @@ import { PageTitle } from '../shell/page-title';
             [owed]="y.owed ?? { pendingCents: 0, overdueCents: 0 }"
             [customers]="customers.hasValue() ? customers.value() : []"
           />
-          <mw-checks [checks]="checks()" />
         </div>
       </div>
     } @else if (year.failed()) {
@@ -90,10 +87,6 @@ export class SalesSummaryPage {
   protected readonly farm = inject(Farm);
   protected readonly tabs = SALES_TABS;
   protected readonly customers = live<CustomerView[]>(() => '/api/v1/customers');
-  private readonly late = live<Page<OrderView>>(() => '/api/v1/orders?payment=overdue&sort=due&pageSize=100');
-  private readonly waiting = live<Page<OrderView>>(
-    () => '/api/v1/orders?status=confirmed&sort=date&pageSize=100',
-  );
   protected readonly year = figures(() => lastYear(todayIso()));
   private readonly orders = ranged<OrderFigures>('/api/v1/orders/figures', () => lastYear(todayIso()));
   protected readonly products = computed(() => {
@@ -112,13 +105,9 @@ export class SalesSummaryPage {
       .sites()
       .map((s) => ({ name: s.name, value: cents(within(sales, { farmId: s.id })) }));
     const rest = cents(sales) - farms.reduce((sum, f) => sum + f.value, 0);
-    return [...farms, { name: 'Otras ventas', value: rest }]
+    return [...farms, { name: 'Sin finca', value: rest }]
       .filter((f) => f.value)
       .sort((a, b) => b.value - a.value)
       .map((f) => ({ ...f, text: eur(f.value) }));
   });
-  protected readonly checks = computed(() => [
-    ...overdueChecks(this.late.hasValue() ? this.late.value().items : []),
-    ...deliveryChecks(this.waiting.hasValue() ? this.waiting.value().items : []),
-  ]);
 }

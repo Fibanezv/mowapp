@@ -16,6 +16,10 @@ export interface MetricCard {
   extra: Month[];
   beside: Month[];
   color: string;
+  /** El de lo que va encima de cada barra; sin él, el mismo más claro. */
+  extraColor?: string;
+  /** Lo que había un año antes. */
+  before?: string;
   none: string;
   describe: (value: number, extra: number, beside: number) => string;
   parts: { name: string; text: string }[];
@@ -29,18 +33,36 @@ export interface MetricCard {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
-    <ul class="grid gap-4 sm:grid-cols-2" [class]="cards().length > 3 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'">
+    @if (nothing()) {
+      <div class="panel flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+        <div class="flex items-center gap-3">
+          <span class="flex gap-1.5" aria-hidden="true">
+            @for (c of cards(); track c.title) {
+              <span class="tint size-8" [style.--tint]="c.color"
+                ><mw-icon [name]="c.icon" [size]="18"
+              /></span>
+            }
+          </span>
+          <p>Nada en estas fechas.</p>
+        </div>
+        <ng-content />
+      </div>
+    }
+    <!-- En el móvil se pasan de lado: una debajo de otra ocupaban varias pantallas. -->
+    <ul
+      class="relative max-sm:-mx-4 max-sm:flex max-sm:snap-x max-sm:scroll-px-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-2 gap-4 sm:grid sm:grid-cols-2"
+      [class]="cards().length > 3 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'"
+      [hidden]="nothing()"
+    >
       @for (c of cards(); track c.title) {
-        <li class="panel flex min-w-0 flex-col p-5">
+        <li class="panel flex min-w-0 flex-col p-5 max-sm:w-[86%] max-sm:shrink-0 max-sm:snap-start">
           <h3>
             <a
               class="group -my-1.5 flex min-h-11 items-center gap-2.5 font-semibold"
               [routerLink]="c.link"
               [queryParams]="c.query"
             >
-              <span
-                class="bg-accent text-on-accent grid size-8 shrink-0 place-items-center rounded-md"
-                aria-hidden="true"
+              <span class="tint size-8" [style.--tint]="c.color" aria-hidden="true"
                 ><mw-icon [name]="c.icon" [size]="18"
               /></span>
               <span class="flex-1 underline-offset-4 group-hover:underline">{{ c.title }}</span>
@@ -48,6 +70,11 @@ export interface MetricCard {
             </a>
           </h3>
           <p class="figure mt-3 text-3xl whitespace-nowrap">{{ c.total }}</p>
+          @if (c.before) {
+            <p class="text-ink-2 mt-1 text-sm">{{ c.before }}</p>
+          } @else if (compared()) {
+            <p class="text-ink-2 mt-1 text-sm">Un año antes: nada</p>
+          }
           <div class="text-ink-2 mt-1.5 mb-5 flex flex-col text-sm" [class.sm:min-h-15]="tall()">
             @for (l of c.legend; track l.label) {
               <p class="flex items-center gap-1.5">
@@ -65,6 +92,7 @@ export interface MetricCard {
           <mw-bars
             [beside]="c.beside"
             [color]="c.color"
+            [extraColor]="c.extraColor ?? ''"
             [none]="c.none"
             [months]="c.months"
             [extra]="c.extra"
@@ -87,6 +115,12 @@ export interface MetricCard {
 })
 export class MetricCards {
   readonly cards = input.required<MetricCard[]>();
+  /** Si alguna se compara, todas dejan ese sitio. */
+  protected readonly compared = computed(() => this.cards().some((c) => c.before));
+  /** Sin nada en ninguna, una línea en vez de varias tarjetas vacías. */
+  protected readonly nothing = computed(() =>
+    this.cards().every((c) => ![...c.months, ...c.extra, ...c.beside].some((m) => m.value)),
+  );
   /** Si alguna lleva varias líneas, todas dejan el mismo sitio y los gráficos quedan a la par. */
   protected readonly tall = computed(() => this.cards().some((c) => c.legend.length));
 }

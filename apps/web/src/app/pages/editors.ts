@@ -50,11 +50,13 @@ import {
   type TaskView,
 } from '@mowapp/shared';
 import { firstValueFrom } from 'rxjs';
+import type { DesignKind } from '../core/designs';
 import { Farm } from '../core/farm';
 import { expiry, fieldNumber, price, quantity, todayIso } from '../core/format';
 import { Records } from '../core/records';
 import { Session } from '../core/session';
 import { apiMessage, type Option } from '../ui/form';
+import type { AutoArt } from '../ui/design-picker';
 import { type FieldDef, FormDialog, type FormSpec, type Values } from '../ui/form-dialog';
 import { FormRows } from '../ui/form-rows';
 import { Toasts } from '../ui/toasts';
@@ -65,6 +67,14 @@ export const options = <K extends string>(keys: readonly K[], labels: Record<K, 
 export const named = (rows: { id: string; name: string }[]) =>
   rows.map((r) => ({ value: r.id, label: r.name }));
 export const none = (label: string) => ({ value: '', label });
+
+/** Campo para elegir el dibujo. */
+const design = (kind: DesignKind, auto: AutoArt): FieldDef => ({
+  key: 'design',
+  label: 'Diseño',
+  type: 'design',
+  design: { kind, auto },
+});
 
 const UNITS = ['kg', 't', 'l', 'cajas', 'sacos', 'unidades'];
 const QUALITIES = ['Extra', 'Primera', 'Segunda', 'Destrío'];
@@ -155,10 +165,19 @@ export class Editors {
   farmForm(row?: FarmView) {
     return this.open<FarmInput>(() => ({
       title: row ? 'Editar finca' : 'Nueva finca',
-      values: { name: row?.name ?? '', location: row?.location ?? '', notes: row?.notes ?? '' },
+      values: {
+        name: row?.name ?? '',
+        location: row?.location ?? '',
+        design: row?.design ?? '',
+        notes: row?.notes ?? '',
+      },
       fields: () => [
         { key: 'name', label: 'Nombre' },
         { key: 'location', label: 'Lugar', hint: 'Municipio, partida o paraje.' },
+        design('farm', {
+          site: this.farm.sites().find((s) => s.id === row?.id),
+          text: 'El plano de sus parcelas',
+        }),
         { key: 'notes', label: 'Notas', type: 'area' },
       ],
       schema: farmInput,
@@ -174,8 +193,9 @@ export class Editors {
         name: row?.name ?? '',
         permanent: row?.permanent ?? false,
         varieties: row?.varieties.join('\n') ?? '',
+        design: row?.design ?? '',
       },
-      fields: () => [
+      fields: (v) => [
         { key: 'name', label: 'Nombre' },
         {
           key: 'permanent',
@@ -190,6 +210,7 @@ export class Editors {
           rows: 5,
           hint: 'Una en cada línea. Quitar una no cambia lo que ya está anotado.',
         },
+        design('land', { crop: String(v['name']) || null, text: 'Según el nombre' }),
       ],
       schema: cropInput,
       input: (v) => ({
@@ -207,11 +228,17 @@ export class Editors {
   campaign(row?: CampaignView) {
     return this.open<CampaignInput>(() => ({
       title: row ? 'Editar campaña' : 'Nueva campaña',
-      values: { name: row?.name ?? '', startDate: row?.startDate ?? '', endDate: row?.endDate ?? '' },
+      values: {
+        name: row?.name ?? '',
+        startDate: row?.startDate ?? '',
+        endDate: row?.endDate ?? '',
+        design: row?.design ?? '',
+      },
       fields: () => [
         { key: 'name', label: 'Nombre', hint: 'Por ejemplo, Campaña 2026/27.' },
         { key: 'startDate', label: 'Empieza', type: 'date', half: true },
         { key: 'endDate', label: 'Termina', type: 'date', half: true },
+        design('land', { crop: null, text: 'Los cultivos que lleve' }),
       ],
       schema: campaignInput,
       save: (data) => this.store('/campaigns', row?.id, data),
@@ -668,6 +695,7 @@ export class Editors {
           unitCost: fieldNumber(row?.unitCost ?? null),
           cropId: row?.cropId ?? '',
           trackLots: row?.trackLots ?? false,
+          design: row?.design ?? '',
           notes: row?.notes ?? '',
         },
         fields: (v) => {
@@ -716,6 +744,17 @@ export class Editors {
               type: 'check',
               hint: 'Cada entrada lleva un código, para saber de dónde viene y cuándo caduca.',
             });
+          list.push(
+            design('goods', {
+              good: {
+                name: String(v['name']),
+                category: v['category'] as ItemCategory,
+                unit: String(v['unit']),
+                crop: cropOptions.find((c) => c.value && c.value === v['cropId'])?.label ?? null,
+              },
+              text: 'Según la categoría, la unidad y el cultivo',
+            }),
+          );
           return [...list, { key: 'notes', label: 'Notas', type: 'area' }];
         },
         schema: itemInput,

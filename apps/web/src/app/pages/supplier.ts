@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { Page, PurchaseView, SupplierView } from '@mowapp/shared';
+import { type Action, More } from '../ui/more';
 import { longDate, money, num } from '../core/format';
 import { live, Records } from '../core/records';
 import { Icon } from '../ui/icon';
@@ -17,7 +18,7 @@ import { PurchaseList } from './purchase-list';
 /** Ficha de un proveedor: lo que se le compra, sus datos, sus compras y sus gastos. */
 @Component({
   selector: 'mw-supplier',
-  imports: [ExpenseList, Icon, Initials, PurchaseList, RouterLink, Split, State, SupplierMetrics, Tabs],
+  imports: [More, ExpenseList, Icon, Initials, PurchaseList, RouterLink, Split, State, SupplierMetrics, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a
@@ -44,15 +45,13 @@ import { PurchaseList } from './purchase-list';
               <button class="btn btn-edit" (click)="edit(c)">
                 <mw-icon name="edit" [size]="18" />Editar
               </button>
-              <button class="btn btn-archive" (click)="archive(c)">
-                <mw-icon name="archive" [size]="18" />Archivar
-              </button>
               <button class="btn btn-primary" (click)="editors.expense(undefined, c.id)">
                 <mw-icon name="plus" />Anotar gasto
               </button>
               <button class="btn btn-primary" (click)="editors.purchase(undefined, c.id)">
                 <mw-icon name="plus" />Nueva compra
               </button>
+              <mw-more [name]="c.name" [actions]="more(c)" />
             }
           </div>
         </header>
@@ -208,6 +207,9 @@ export class SupplierPage {
     const left = await this.records.get<SupplierView>(`/suppliers/${c.id}`).catch(() => null);
     if (!left) await this.router.navigate(['/proveedores']);
   }
+  protected readonly more = (c: SupplierView): Action[] => [
+    { label: 'Archivar', icon: 'archive', run: () => this.archive(c) },
+  ];
   protected async archive(c: SupplierView) {
     if (await this.records.archive(`/suppliers/${c.id}`, c.name))
       await this.router.navigate(['/proveedores']);

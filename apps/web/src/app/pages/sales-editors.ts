@@ -24,14 +24,16 @@ import {
   returnInput,
 } from '@mowapp/shared';
 import { fieldNumber, money, price, quantity, todayIso } from '../core/format';
+import { Farm } from '../core/farm';
 import { Records } from '../core/records';
+import type { Option } from '../ui/form';
 import type { FieldDef } from '../ui/form-dialog';
 import { FormRows } from '../ui/form-rows';
 import { Toasts } from '../ui/toasts';
 import { add, Editors, type FreeItem, lotOptions, named, none, onlyFree, options } from './editors';
 
 /** Líneas de un pedido. `product` es un artículo del almacén u `OTHER`. */
-const lines = new FormRows('lines', ['product', 'lotId', 'description', 'quantity', 'unitPrice']);
+const lines = new FormRows('lines', ['product', 'lotId', 'plotId', 'description', 'quantity', 'unitPrice']);
 type Line = ReturnType<typeof lines.read>[number];
 const OTHER = 'otro';
 
@@ -60,6 +62,7 @@ export class SalesEditors {
   private readonly editors = inject(Editors);
   private readonly records = inject(Records);
   private readonly toasts = inject(Toasts);
+  private readonly farm = inject(Farm);
 
   private async post(path: string, data: unknown, done: string) {
     await this.records.send('POST', path, data);
@@ -118,6 +121,7 @@ export class SalesEditors {
           (row?.lines ?? []).map((l) => ({
             product: l.itemId ?? OTHER,
             lotId: l.lotId ?? '',
+            plotId: l.plotId ?? '',
             description: l.description,
             quantity: fieldNumber(l.quantity),
             unitPrice: fieldNumber(l.unitPrice),
@@ -129,7 +133,10 @@ export class SalesEditors {
           const product = products.get(String(v[changed]));
           const lotId = product?.lots.length === 1 ? product.lots[0]!.id : '';
           const at = `lines.${line[1]}`;
-          return lines.write(v, lines.read({ ...v, [`${at}.lotId`]: lotId, [`${at}.description`]: '' }));
+          return lines.write(
+            v,
+            lines.read({ ...v, [`${at}.lotId`]: lotId, [`${at}.plotId`]: '', [`${at}.description`]: '' }),
+          );
         },
         input: (v) => ({
           ...v,
@@ -138,6 +145,7 @@ export class SalesEditors {
             ...l,
             itemId: product === OTHER ? '' : product,
             description: product === OTHER ? l.description : '',
+            plotId: products.get(product)?.trackLots ? '' : l.plotId,
           })),
         }),
         fields: (v) => {
@@ -152,7 +160,7 @@ export class SalesEditors {
             },
             { key: 'date', label: 'Fecha', type: 'date', half: true },
             { key: 'dueAt', label: 'Cobrar antes del', type: 'date', half: true, hint: 'Opcional.' },
-            ...this.lineFields(written, products, total),
+            ...this.lineFields(written, products, total, this.plots(row)),
             { key: 'notes', label: 'Notas', type: 'area', rows: 2 },
           ];
           if (!confirmed)
@@ -195,7 +203,21 @@ export class SalesEditors {
     return all;
   }
 
-  private lineFields(written: Line[], products: Map<string, FreeItem>, total: number): FieldDef[] {
+  /** Las parcelas que se pueden elegir, con las que ya tenía el pedido aunque se hayan archivado. */
+  private plots(row?: OrderDetail) {
+    const list = named(this.farm.plots());
+    for (const l of row?.lines ?? [])
+      if (l.plotId && !list.some((p) => p.value === l.plotId))
+        list.push({ value: l.plotId, label: `${l.plot} (archivada)` });
+    return [none('Sin indicar'), ...list];
+  }
+
+  private lineFields(
+    written: Line[],
+    products: Map<string, FreeItem>,
+    total: number,
+    plots: Option[],
+  ): FieldDef[] {
     const choices = [
       ...[...products].map(([value, p]) => ({ value, label: p.name })),
       { value: OTHER, label: 'Otro concepto (sin almacén)' },
@@ -217,7 +239,14 @@ export class SalesEditors {
           : [{ key: `${at}.description`, label: `Concepto${n}`, hint: 'Por ejemplo, el reparto.' }]),
         ...(product?.trackLots
           ? [{ key: `${at}.lotId`, label: `Lote${n}`, options: lotOptions(product.lots, product.unit) }]
-          : []),
+          : [
+              {
+                key: `${at}.plotId`,
+                label: `Parcela${n}`,
+                options: plots,
+                hint: 'Para sumar la venta al resultado de su parcela.',
+              },
+            ]),
         {
           key: `${at}.quantity`,
           label: product ? `Cantidad${n} (${product.unit})` : `Cantidad${n}`,
@@ -247,11 +276,22 @@ export class SalesEditors {
     ];
   }
 
-  /** Con el pedido entregado solo cambian el vencimiento y las notas. */
+  /** Con el pedido entregado solo cambian el vencimiento, las notas y la parcela de lo vendido sin lote. */
   terms(row: OrderDetail) {
+    const loose = row.lines.filter((l) => !l.lotId);
+    const field = (i: number) => `plots.${i}.plotId`;
     return this.editors.open<OrderPatch>(() => ({
       title: `Editar pedido ${row.number}`,
-      values: { dueAt: row.dueAt ?? '', notes: row.notes ?? '' },
+      values: {
+        dueAt: row.dueAt ?? '',
+        notes: row.notes ?? '',
+        ...Object.fromEntries(loose.map((l, i) => [field(i), l.plotId ?? ''])),
+      },
+      input: (v) => ({
+        dueAt: v['dueAt'],
+        notes: v['notes'],
+        plots: loose.map((l, i) => ({ lineId: l.id, plotId: v[field(i)] })),
+      }),
       fields: () => [
         {
           key: 'dueAt',
@@ -259,6 +299,12 @@ export class SalesEditors {
           type: 'date',
           hint: 'Para cambiar los productos, deshaz antes la entrega.',
         },
+        ...loose.map((l, i): FieldDef => ({
+          key: field(i),
+          label: `Parcela de ${l.description}`,
+          options: this.plots(row),
+          hint: i ? '' : 'Para sumar la venta al resultado de su parcela.',
+        })),
         { key: 'notes', label: 'Notas', type: 'area' },
       ],
       schema: orderPatch,

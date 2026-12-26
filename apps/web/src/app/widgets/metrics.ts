@@ -1,16 +1,20 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { type Params, Router } from '@angular/router';
+import { type Params, Router, RouterLink } from '@angular/router';
 import { type CampaignView, type CostFigure, type WorkFigure } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { eur, longDate, num, todayIso } from '../core/format';
 import { Crops } from '../core/crops';
-import { type Place, within } from '../core/place';
-import { simpleCard } from '../core/metric';
+import { share, sums } from '../core/parts';
+import { cents, type Place, within } from '../core/place';
+import { asBefore, simpleCard, versus, yearBefore } from '../core/metric';
 import { lastYear, type Month, monthly, type Period, readPeriod } from '../core/series';
 import { Session } from '../core/session';
+import { PALE, TONE } from '../core/tones';
 import { type MetricCard as Card, MetricCards } from '../ui/metric-cards';
 import { State } from '../ui/state';
+import { Icon } from '../ui/icon';
+import { Editors } from '../pages/editors';
 import { CropPicker } from './crop';
 import { PeriodPicker } from './period';
 import { PlacePicker } from './place';
@@ -37,7 +41,7 @@ const sum = (months: Month[]) => months.reduce((s, m) => s + m.value, 0);
  */
 @Component({
   selector: 'mw-metrics',
-  imports: [CropPicker, MetricCards, PeriodPicker, PlacePicker, State],
+  imports: [CropPicker, Icon, MetricCards, PeriodPicker, PlacePicker, RouterLink, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block', role: 'region', '[attr.aria-label]': 'title()' },
   template: `
@@ -75,7 +79,19 @@ const sum = (months: Month[]) => months.reduce((s, m) => s + m.value, 0);
       </div>
     </header>
     @if (data.shown()) {
-      <mw-metric-cards [cards]="cards()" />
+      <mw-metric-cards [cards]="cards()">
+        @if (session.can('activities.register') && show() !== 'costs' && !campaign()) {
+          <button class="btn btn-primary" (click)="editors.activity()">
+            <mw-icon name="plus" />Anotar labor
+          </button>
+        }
+      </mw-metric-cards>
+      @if (loose(); as cents) {
+        <p class="text-ink-2 mt-3 text-sm">
+          Hay {{ eur(cents) }} de ventas sin parcela, que no se suman a ninguna.
+          <a class="underline underline-offset-4" routerLink="/ventas/pedidos">Se indica en cada pedido</a>.
+        </p>
+      }
     } @else if (data.failed()) {
       <mw-state
         class="panel p-5"
@@ -109,12 +125,16 @@ export class Metrics {
   private readonly farm = inject(Farm);
   private readonly crops = inject(Crops);
   private readonly router = inject(Router);
-  private readonly session = inject(Session);
+  protected readonly session = inject(Session);
+  protected readonly editors = inject(Editors);
   private readonly period = computed(() => {
     const c = this.campaign();
     return c ? readPeriod(c.startDate, c.endDate) : readPeriod(this.from(), this.to());
   });
   protected readonly data = figures(() => this.period() ?? lastYear(todayIso()));
+
+  /** Un año antes, para comparar. */
+  private readonly before = figures(() => yearBefore(this.period() ?? lastYear(todayIso())));
 
   /** Lo elegido, si existe. */
   private readonly place = computed((): Place => {
@@ -152,15 +172,29 @@ export class Metrics {
       .flatMap((s) => s.plots.map((p) => ({ name: p.name, place: { plotId: p.id } })));
   });
 
+  protected readonly eur = eur;
+  /** Con una finca o una parcela elegida, lo vendido que no es de ninguna: su resultado puede ser mejor. */
+  protected readonly loose = computed(() => {
+    const sales = this.data.shown()?.sales;
+    const { farmId, plotId, cropId } = this.place();
+    if (!sales || (this.show() !== 'all' && this.show() !== 'accounts') || (!farmId && !plotId)) return 0;
+    return cents(sales.filter((s) => !s.plotId && (!cropId || s.cropId === cropId)));
+  });
+
   protected readonly cards = computed<Card[]>(() => {
     const shown = this.data.shown();
     if (!shown) return [];
     const { range } = shown;
     const place = this.place();
     const query = { ...range, ...place };
-    if (this.show() === 'costs') return this.costs(within(shown.costs ?? [], place), range, query);
+    const old = this.before.shown();
+    const prior = asBefore(old, range) ? old : null;
+    const spentBefore = within(prior?.costs ?? [], place);
+    if (this.show() === 'costs')
+      return this.costs(within(shown.costs ?? [], place), spentBefore, range, query);
     const only = this.show() === 'harvest';
     const work = within(shown.work, place).filter((w) => !only || w.kind === 'cosecha');
+    const workBefore = within(prior?.work ?? [], place).filter((w) => !only || w.kind === 'cosecha');
     const simple = (
       amount: (w: WorkFigure) => number,
       unit: string,
@@ -179,22 +213,33 @@ export class Metrics {
         extra: [],
         beside: [],
         describe: write,
+        before: versus(
+          sum(months),
+          workBefore.reduce((s, w) => s + amount(w), 0),
+          write,
+        ),
         parts: this.share((p) => within(work, p).reduce((s, w) => s + amount(w), 0), sum(months), write),
       };
     };
-    const harvest = simple((w) => w.harvestKg, 'kg', {
+    const picked = simple((w) => w.harvestKg, 'kg', {
       title: 'Cosecha',
       icon: 'harvest',
-      color: 'var(--mark)',
+      color: TONE.harvest,
       none: 'Sin cosechas en kilos.',
       link: '/campo/cosechas/detalle',
     });
+    const kilos = this.byCrop(work);
+    // Un kilo de trufa y uno de trigo no se parecen: con varios cultivos, se reparte por ellos.
+    const harvest: Card =
+      kilos.length > 1
+        ? { ...picked, note: `Suma de ${kilos.length} cultivos`, parts: kilos.slice(0, TOP + 1) }
+        : picked;
     const water = simple((w) => w.liters / 1000, 'm³', {
       title: 'Riego',
       icon: 'water',
-      color: 'var(--water)',
+      color: TONE.water,
       none: 'Sin riegos.',
-      link: '/labores/detalle',
+      link: '/campo/labores/detalle',
       query: { ...query, kind: 'riego' },
     });
     const times = only
@@ -202,7 +247,7 @@ export class Metrics {
           simple((w) => w.count, '', {
             title: 'Recogidas',
             icon: 'agenda',
-            color: 'var(--mark)',
+            color: TONE.expense,
             none: 'Sin cosechas.',
             link: '/campo/cosechas/detalle',
           }),
@@ -212,32 +257,44 @@ export class Metrics {
       const own = within(shown.costs ?? [], place).filter((c) => c.kind !== 'expenses');
       const cost = (kind: CostFigure['kind']) =>
         own.filter((c) => c.kind === kind).reduce((s, c) => s + c.cents, 0);
-      const link = '/labores/detalle';
-      const color = 'var(--mark)';
+      const link = '/campo/labores/detalle';
       return [
-        simple((w) => w.count, '', { title: 'Labores', icon: 'work', color, none: 'Sin labores.', link }),
+        simple((w) => w.count, '', {
+          title: 'Labores',
+          icon: 'work',
+          color: TONE.sales,
+          none: 'Sin labores.',
+          link,
+        }),
         simple((w) => w.minutes / 60, 'h', {
           title: 'Horas de trabajo',
           icon: 'today',
-          color,
+          color: TONE.work,
           none: 'Sin horas anotadas.',
           link,
         }),
         { ...water, title: 'Agua de riego' },
         ...(shown.costs
           ? [
-              simpleCard(own, range, (c) => c.cents, eur, {
-                title: 'Coste de las labores',
-                icon: 'payments',
-                color: 'var(--ink-2)',
-                none: 'Sin costes.',
-                link: '/costes/detalle',
-                query: range,
-                parts: [
-                  { name: 'Mano de obra', text: eur(cost('labour')) },
-                  { name: 'Material', text: eur(cost('inputs')) },
-                ],
-              }),
+              simpleCard(
+                own,
+                range,
+                (c) => c.cents,
+                eur,
+                {
+                  title: 'Coste de las labores',
+                  icon: 'payments',
+                  color: TONE.costs,
+                  none: 'Sin costes.',
+                  link: '/costes/detalle',
+                  query: range,
+                  parts: [
+                    { name: 'Mano de obra', text: eur(cost('labour')) },
+                    { name: 'Material', text: eur(cost('inputs')) },
+                  ],
+                },
+                spentBefore.filter((c) => c.kind !== 'expenses'),
+              ),
             ]
           : []),
       ];
@@ -248,9 +305,9 @@ export class Metrics {
       simple((w) => w.minutes / 60, 'h', {
         title: only ? 'Trabajo al cosechar' : 'Trabajo',
         icon: 'today',
-        color: 'var(--mark)',
+        color: TONE.work,
         none: 'Sin horas anotadas.',
-        link: only ? '/campo/cosechas/detalle' : '/labores/detalle',
+        link: only ? '/campo/cosechas/detalle' : '/campo/labores/detalle',
       }),
       ...(only ? [] : [water]),
     ];
@@ -265,16 +322,21 @@ export class Metrics {
     const balance = (p: Place) =>
       within(sales, p).reduce((s, r) => s + r.paidCents + r.pendingCents, 0) -
       within(costs, p).reduce((s, r) => s + r.cents, 0);
-    const mark = 'var(--mark)';
+    const mark = TONE.sales;
+    const salesBefore = within(prior?.sales ?? [], place);
+    const soldBefore = salesBefore.reduce((s, r) => s + r.paidCents + r.pendingCents, 0);
+    const outBefore = only ? 0 : spentBefore.reduce((s, r) => s + r.cents, 0);
+    // Con ventas o costes, no solo si la resta da algo.
+    const balanceBefore = soldBefore || outBefore ? soldBefore - outBefore : 0;
     const legend = [
       ...(shown.sales
         ? [
             { label: 'Cobrado', text: eur(sum(paid)), fill: mark, edge: mark },
-            { label: 'Pendiente', text: eur(sum(pending)), fill: 'var(--mark-soft)', edge: mark },
+            { label: 'Pendiente', text: eur(sum(pending)), fill: PALE, edge: mark },
           ]
         : []),
       ...(shown.costs && !only
-        ? [{ label: 'Costes', text: eur(sum(spent)), fill: 'var(--ink-2)', edge: 'var(--ink-2)' }]
+        ? [{ label: 'Costes', text: eur(sum(spent)), fill: TONE.costs, edge: TONE.costs }]
         : []),
     ];
     const accounts = this.show() === 'accounts';
@@ -288,6 +350,7 @@ export class Metrics {
               total: eur(sold({})),
               note: '',
               legend: legend.slice(0, 2),
+              before: versus(sold({}), soldBefore, eur),
               months: paid,
               extra: pending,
               beside: [],
@@ -298,19 +361,20 @@ export class Metrics {
               link: '/ventas',
               query: range,
             } satisfies Card,
-            this.costs(costs, range, query)[0]!,
+            this.costs(costs, spentBefore, range, query)[0]!,
           ]
         : cards),
       {
         title: !shown.costs || only ? 'Ventas' : shown.sales ? 'Resultado' : 'Costes',
         icon: 'payments',
         total: eur(balance({})),
+        before: versus(balance({}), balanceBefore, eur),
         note: '',
         legend,
         months: paid,
         extra: pending,
         beside: spent,
-        color: 'var(--mark)',
+        color: TONE.sales,
         none: only ? 'Sin ventas.' : 'Sin ventas ni costes.',
         describe: (cashed, due, out) =>
           [
@@ -339,51 +403,81 @@ export class Metrics {
     ];
   });
 
+  /** Los kilos de cada cultivo, si no se ha elegido uno. */
+  private byCrop(work: WorkFigure[]) {
+    if (this.place().cropId) return [];
+    const names = new Map(this.crops.list().map((c) => [c.id, c.name]));
+    const all = sums(
+      work,
+      (w) => names.get(w.cropId ?? '') ?? 'Sin cultivo o archivado',
+      (w) => w.harvestKg,
+    );
+    return share(all, (n) => `${num(n, n < 10 ? 1 : 0)} kg`, { top: TOP, rest: 'Los demás' });
+  }
+
   /** Los costes en total y por tipo. */
-  private costs(rows: CostFigure[], range: Period, query: Params): Card[] {
+  private costs(rows: CostFigure[], before: CostFigure[], range: Period, query: Params): Card[] {
     const kinds = [
       {
         kind: 'labour',
         title: 'Mano de obra',
         icon: 'team',
-        link: '/labores/detalle',
+        color: TONE.work,
+        link: '/campo/labores/detalle',
         none: 'Sin horas con precio.',
       },
       {
         kind: 'inputs',
         title: 'Material usado',
         icon: 'stock',
+        color: TONE.material,
         link: '/costes/detalle',
         none: 'Sin material con precio.',
       },
-      { kind: 'expenses', title: 'Gastos', icon: 'orders', link: '/costes/gastos', none: 'Sin gastos.' },
+      {
+        kind: 'expenses',
+        title: 'Gastos',
+        icon: 'orders',
+        color: TONE.expense,
+        link: '/costes/gastos',
+        none: 'Sin gastos.',
+      },
     ] as const;
     const card = (
       own: CostFigure[],
+      old: CostFigure[],
       more: Pick<Card, 'title' | 'icon' | 'link' | 'color' | 'none'>,
     ): Card => ({
-      ...simpleCard(own, range, (c) => c.cents, eur, {
-        ...more,
-        query: more.link === '/costes/detalle' ? range : query,
-        parts: this.share(
-          (p) => within(own, p).reduce((s, c) => s + c.cents, 0),
-          own.reduce((s, c) => s + c.cents, 0),
-          eur,
-        ),
-      }),
+      ...simpleCard(
+        own,
+        range,
+        (c) => c.cents,
+        eur,
+        {
+          ...more,
+          query: more.link === '/costes/detalle' ? range : query,
+          parts: this.share(
+            (p) => within(own, p).reduce((s, c) => s + c.cents, 0),
+            own.reduce((s, c) => s + c.cents, 0),
+            eur,
+          ),
+        },
+        old,
+      ),
     });
     return [
-      card(rows, {
+      card(rows, before, {
         title: 'Costes',
         icon: 'payments',
-        color: 'var(--ink-2)',
+        color: TONE.costs,
         none: 'Sin costes.',
         link: this.show() === 'costs' ? '/costes/detalle' : '/costes',
       }),
       ...kinds.map(({ kind, ...more }) =>
         card(
           rows.filter((c) => c.kind === kind),
-          { ...more, color: 'var(--mark)' },
+          before.filter((c) => c.kind === kind),
+          more,
         ),
       ),
     ];

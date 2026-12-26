@@ -22,6 +22,7 @@ const columns = (c: CampaignInput) => ({
   name: c.name,
   startDate: toDate(c.startDate),
   endDate: toDate(c.endDate),
+  design: c.design,
 });
 
 @Controller('campaigns')

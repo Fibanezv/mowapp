@@ -6,15 +6,15 @@ import { ranged } from '../core/ranged';
 import { live } from '../core/records';
 import { lastYear } from '../core/series';
 import { Session } from '../core/session';
-import { Amounts } from '../ui/amounts';
+import { Shares } from '../ui/shares';
 import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { CUSTOMER_TABS, Tabs } from '../ui/tabs';
+import { topParts } from '../core/shares';
 import { Tile } from '../ui/tile';
 import { Archived } from '../widgets/archived';
 import { SalesMetrics } from '../widgets/sales-metrics';
-import { type Check, Checks, contactChecks, overdueChecks } from './checks';
 import { SalesEditors } from './sales-editors';
 import { type ListItem, Listing } from '../widgets/listing';
 import { PageTitle } from '../shell/page-title';
@@ -25,7 +25,7 @@ const TOP = 8;
 /** Los clientes de un vistazo: qué compran, cuánto y lo que deben. */
 @Component({
   selector: 'mw-customers-summary',
-  imports: [Amounts, Archived, Checks, Icon, Listing, PageTitle, SalesMetrics, Scene, State, Tabs, Tile],
+  imports: [Shares, Archived, Icon, Listing, PageTitle, SalesMetrics, Scene, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -68,26 +68,18 @@ const TOP = 8;
         [from]="from() ?? ''"
         [to]="to() ?? ''"
       />
-      <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="checks().length">
+      <div class="grid gap-4">
         <mw-tile title="Qué compra cada uno" note="Últimos 12 meses">
-          <div class="grid gap-x-10 gap-y-6 xl:grid-cols-2">
-            @for (g of bought(); track g.id) {
-              <section [attr.aria-label]="g.name">
-                <h3 class="text-ink-2 mb-3 text-sm font-semibold">{{ g.name }}</h3>
-                <mw-amounts [items]="g.rows" />
-              </section>
-            } @empty {
-              <p class="text-ink-2">
-                {{
-                  year.failed()
-                    ? 'No se han podido cargar las ventas.'
-                    : 'Sin ventas en los últimos 12 meses.'
-                }}
-              </p>
-            }
-          </div>
+          @if (bought().length) {
+            <mw-shares single="Solo compra" [items]="bought()" />
+          } @else {
+            <p class="text-ink-2">
+              {{
+                year.failed() ? 'No se han podido cargar las ventas.' : 'Sin ventas en los últimos 12 meses.'
+              }}
+            </p>
+          }
         </mw-tile>
-        <mw-checks [checks]="checks()" />
       </div>
       <mw-listing title="Listado de clientes" label="Clientes" [items]="cards()" />
     }
@@ -153,24 +145,14 @@ export class CustomersSummaryPage {
           own,
           (p) => p.name,
           (p) => p.cents,
-        )
-          .slice(0, 4)
-          .map((p) => ({ ...p, text: eur(p.value), detail: amountOf(own.filter((o) => o.name === p.name)) }));
-        return rows.length ? [{ id, name, rows }] : [];
+        ).map((p) => ({
+          ...p,
+          text: [eur(p.value), amountOf(own.filter((o) => o.name === p.name))].filter(Boolean).join(', '),
+        }));
+        const total = eur(rows.reduce((s, r) => s + r.value, 0));
+        return rows.length
+          ? [{ id, name, link: ['/clientes', id], total, parts: topParts(rows, 4, eur) }]
+          : [];
       });
   });
-  protected readonly checks = computed((): Check[] => [
-    ...overdueChecks(this.overdue()),
-    ...this.list
-      .value()!
-      .filter((c) => c.soldCents < c.paidCents)
-      .map((c) => ({
-        id: `devolver-${c.id}`,
-        name: c.name,
-        text: `Hay que devolverle ${money(c.paidCents - c.soldCents)}`,
-        link: ['/clientes', c.id],
-        warn: true,
-      })),
-    ...contactChecks(this.list.value()!, '/clientes', 'clientes'),
-  ]);
 }

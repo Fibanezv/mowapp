@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { type Params, Router } from '@angular/router';
-import type { CostSummary, GeneralCost, Page } from '@mowapp/shared';
+import type { CostSummary, GeneralCost } from '@mowapp/shared';
 import { type CostBy, type CostGroup, costGroups } from '../core/cost-groups';
 import { Farm } from '../core/farm';
 import { money, todayIso } from '../core/format';
 import { ranged } from '../core/ranged';
 import { lastYear, readPeriod } from '../core/series';
 import { Session } from '../core/session';
-import { type Column, DataTable } from '../ui/data-table';
+import { type Column, DataTable, whole } from '../ui/data-table';
 import { State } from '../ui/state';
 import { COSTS_TABS, Tabs } from '../ui/tabs';
 import { PeriodPicker } from '../widgets/period';
@@ -26,12 +26,6 @@ interface General {
 }
 const add = <T>(rows: T[], amount: (row: T) => number) => rows.reduce((sum, r) => sum + amount(r), 0);
 const some = (cents: number) => (cents ? money(cents) : '–');
-const whole = <T>(items: T[]): Page<T> => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: Math.max(1, items.length),
-});
 const WAYS = [
   { id: 'farm', title: 'Costes por finca', column: 'Finca', inside: 'Parcelas' },
   { id: 'plot', title: 'Costes por parcela', column: 'Parcela', inside: 'Cultivos' },
@@ -63,6 +57,7 @@ const WAYS = [
           } @else {
             <mw-table
               openLabel="Ver su resultado"
+              [file]="s.title"
               [caption]="s.title"
               [columns]="s.columns"
               [page]="s.page"
@@ -81,6 +76,7 @@ const WAYS = [
         <h2 id="costes-generales" class="title mb-3 text-lg">Costes generales</h2>
         <div class="panel">
           <mw-table
+            file="Costes generales"
             caption="Costes generales"
             openLabel="Ver de qué se compone"
             [columns]="generalColumns()"
@@ -126,6 +122,7 @@ export class CostsDetailPage {
       label: 'Total',
       numeric: true,
       text: (g) => money(g.cents),
+      raw: (g) => g.cents / 100,
       total: money(add(this.general()?.items ?? [], (g) => g.cents)),
     },
   ]);
@@ -145,24 +142,29 @@ export class CostsDetailPage {
         label: 'Mano de obra',
         numeric: true,
         text: (g) => some(g.labourCents),
+        raw: (g) => g.labourCents / 100,
         total: some(add(groups, (g) => g.labourCents)),
       },
       {
         label: 'Material',
         numeric: true,
         text: (g) => some(g.inputsCents),
+        raw: (g) => g.inputsCents / 100,
         total: some(add(groups, (g) => g.inputsCents)),
       },
       {
         label: 'Gastos',
         numeric: true,
         text: (g) => some(g.expensesCents),
+        raw: (g) => g.expensesCents / 100,
         total: some(add(groups, (g) => g.expensesCents)),
       },
       {
         label: 'Total',
+        main: true,
         numeric: true,
         text: (g) => money(g.totalCents),
+        raw: (g) => g.totalCents / 100,
         total: money(add(groups, (g) => g.totalCents)),
       },
       {

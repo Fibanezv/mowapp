@@ -23,7 +23,7 @@ import { Editors } from './editors';
   template: `
     <h2 class="title text-lg">
       <a
-        class="-my-2 inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
+        class="-my-2 inline-flex items-center gap-1 py-2 underline-offset-4 hover:underline"
         [routerLink]="['/campo/campanas', campaign().id]"
         >{{ campaign().name }}<mw-icon name="right" [size]="18"
       /></a>

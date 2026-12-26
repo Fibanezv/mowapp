@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { scene, type SceneName } from '../art/scenes';
 import { Drawing } from './drawing';
 
@@ -7,10 +7,18 @@ import { Drawing } from './drawing';
   selector: 'mw-scene',
   imports: [Drawing],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block w-full max-w-2xl', 'aria-hidden': 'true' },
-  template: `<svg class="block w-full" viewBox="0 0 160 100"><g [mwDrawing]="layers()" /></svg>`,
+  host: { class: 'relative block w-full', '[class.max-w-2xl]': '!fill()', 'aria-hidden': 'true' },
+  template: `<svg
+    [class]="fill() ? 'absolute inset-0 h-full w-full' : 'block w-full'"
+    [attr.viewBox]="fill() ? '36 24 84 44' : '0 0 160 100'"
+    preserveAspectRatio="xMidYMid slice"
+  >
+    <g [mwDrawing]="layers()" />
+  </svg>`,
 })
 export class Scene {
   readonly name = input.required<SceneName>();
+  /** Llena todo el hueco, para las tarjetas. */
+  readonly fill = input(false, { transform: booleanAttribute });
   protected readonly layers = computed(() => scene(this.name()));
 }

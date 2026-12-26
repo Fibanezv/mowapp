@@ -1,4 +1,5 @@
-import { cropFamily, type CropFamily, type ItemCategory } from '@mowapp/shared';
+import { cropFamily, type CropFamily, type GoodsDesign, type ItemCategory } from '@mowapp/shared';
+import { FRONT, PILES, veil } from './goods-more';
 import type { Layer, Point } from './layer';
 import { crate, type Fruit, Sheet, spin } from './scenes';
 
@@ -11,6 +12,8 @@ export interface Good {
   category: ItemCategory;
   unit: string;
   crop: string | null;
+  /** El elegido a mano. */
+  design?: GoodsDesign | null;
 }
 
 const LIQUID = /^(ml|cl|dl|l|hl|litros?|m3|m³)$/i;
@@ -114,9 +117,30 @@ const TOOLS: ((s: Sheet, x: number, y: number) => void)[] = [
   },
 ];
 
+/** Lo que significa cada dibujo elegido, si es de los que también salen solos. */
+const CHOSEN: Partial<Record<GoodsDesign, { kind: GoodsKind; fruit?: Fruit | 'red' | 'huerta' }>> = {
+  'cajas-verdura': { kind: 'crates', fruit: 'huerta' },
+  'cajas-rojo': { kind: 'crates', fruit: 'red' },
+  'cajas-uva': { kind: 'crates', fruit: FRUIT.vina },
+  'cajas-oliva': { kind: 'crates', fruit: FRUIT.olivar },
+  'cajas-dorado': { kind: 'crates', fruit: FRUIT.cereal },
+  'cajas-seco': { kind: 'crates', fruit: FRUIT.almendro },
+  'cajas-patata': { kind: 'crates', fruit: FRUIT.patata },
+  'cajas-trufa': { kind: 'crates', fruit: FRUIT.encinar },
+  sacos: { kind: 'sacks' },
+  bidones: { kind: 'drums' },
+  carton: { kind: 'boxes' },
+  herramientas: { kind: 'tools' },
+};
+
 export function goods(item: Good): Layer[] {
-  const kind = goodsKind(item);
   const s = new Sheet();
+  if (item.design && item.design in FRONT) {
+    FRONT[item.design as keyof typeof FRONT](s);
+    return veil(s).layers.filter((l) => l.d);
+  }
+  const chosen = item.design ? CHOSEN[item.design] : undefined;
+  const kind = chosen?.kind ?? goodsKind(item);
   s.box(80, 50, 200, 140, 'floor');
   const tone = brand(item.name);
   if (kind === 'tools') {
@@ -132,8 +156,14 @@ export function goods(item: Good): Layer[] {
       'floor-line',
       0.7,
     );
+  if (item.design && item.design in PILES) {
+    const { dx, dy, draw } = PILES[item.design as keyof typeof PILES];
+    spots(dx, dy).forEach(([x, y], i) => draw(s, x, y, i));
+    return s.layers.filter((l) => l.d);
+  }
   const red = /tomat|pimient|fres(a|on)|sandia|sandía/i.test(`${item.name} ${item.crop}`);
-  const fruit = red ? 'red' : (FRUIT[cropFamily(item.crop ?? item.name) ?? 'otro'] ?? 'huerta');
+  const fruit =
+    chosen?.fruit ?? (red ? 'red' : (FRUIT[cropFamily(item.crop ?? item.name) ?? 'otro'] ?? 'huerta'));
   for (const [x, y] of kind === 'drums' ? spots(25, 23) : spots(33, 25)) {
     if (kind === 'crates') crate(s, x, y, -4, fruit, 1.75);
     else if (kind === 'sacks') sack(s, x, y, tone);

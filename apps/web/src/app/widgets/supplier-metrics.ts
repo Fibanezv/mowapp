@@ -1,10 +1,11 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { SupplierFigures } from '@mowapp/shared';
 import { eur, num, todayIso } from '../core/format';
-import { add, simpleCard, spanText } from '../core/metric';
+import { asBefore, add, simpleCard, spanText, versus, yearBefore } from '../core/metric';
 import { share, sums } from '../core/parts';
 import { ranged } from '../core/ranged';
 import { lastYear, monthly, readPeriod } from '../core/series';
+import { TONE } from '../core/tones';
 import type { MetricCard } from '../ui/metric-cards';
 import { MetricBlock } from './metric-block';
 
@@ -41,6 +42,9 @@ export class SupplierMetrics {
     '/api/v1/suppliers/figures',
     () => readPeriod(this.from(), this.to()) ?? lastYear(todayIso()),
   );
+  private readonly before = ranged<SupplierFigures>('/api/v1/suppliers/figures', () =>
+    yearBefore(readPeriod(this.from(), this.to()) ?? lastYear(todayIso())),
+  );
   protected readonly info = computed(() => {
     const range = this.data.shown()?.range;
     const name = this.fixed()
@@ -55,6 +59,8 @@ export class SupplierMetrics {
     const { data, range } = shown;
     const one = this.supplierId();
     const own = data.months.filter((m) => !one || m.supplierId === one);
+    const old = this.before.shown();
+    const prior = asBefore(old, range) ? old!.data.months.filter((m) => !one || m.supplierId === one) : [];
     const things = data.things.filter((t) => !one || t.supplierId === one);
     const parts = (kind: 'compra' | 'gasto', amount: (m: (typeof own)[number]) => number) =>
       share(
@@ -88,13 +94,19 @@ export class SupplierMetrics {
         total: eur(add(bought) + add(spent)),
         note: '',
         legend: [
-          { label: 'Compras', text: eur(add(bought)), fill: 'var(--mark)', edge: 'var(--mark)' },
-          { label: 'Gastos', text: eur(add(spent)), fill: 'var(--mark-soft)', edge: 'var(--mark)' },
+          { label: 'Compras', text: eur(add(bought)), fill: TONE.material, edge: TONE.material },
+          { label: 'Gastos', text: eur(add(spent)), fill: TONE.expense, edge: TONE.expense },
         ],
         months: bought,
         extra: spent,
         beside: [],
-        color: 'var(--mark)',
+        color: TONE.material,
+        extraColor: TONE.expense,
+        before: versus(
+          add(bought) + add(spent),
+          prior.reduce((s, m) => s + m.boughtCents + m.spentCents, 0),
+          eur,
+        ),
         none: 'Sin compras ni gastos.',
         describe: (b, s) => `Compras ${eur(b)}\nGastos ${eur(s)}`,
         parts: one
@@ -112,20 +124,36 @@ export class SupplierMetrics {
             ),
         ...buys,
       },
-      simpleCard(own, range, (m) => m.boughtCents, eur, {
-        title: 'Compras',
-        icon: 'stock',
-        none: 'Sin compras recibidas.',
-        parts: parts('compra', (m) => m.boughtCents),
-        ...buys,
-      }),
-      simpleCard(own, range, (m) => m.spentCents, eur, {
-        title: 'Gastos',
-        icon: 'orders',
-        none: 'Sin gastos.',
-        parts: parts('gasto', (m) => m.spentCents),
-        ...pays,
-      }),
+      simpleCard(
+        own,
+        range,
+        (m) => m.boughtCents,
+        eur,
+        {
+          title: 'Compras',
+          icon: 'stock',
+          color: TONE.material,
+          none: 'Sin compras recibidas.',
+          parts: parts('compra', (m) => m.boughtCents),
+          ...buys,
+        },
+        prior,
+      ),
+      simpleCard(
+        own,
+        range,
+        (m) => m.spentCents,
+        eur,
+        {
+          title: 'Gastos',
+          icon: 'orders',
+          color: TONE.expense,
+          none: 'Sin gastos.',
+          parts: parts('gasto', (m) => m.spentCents),
+          ...pays,
+        },
+        prior,
+      ),
     ];
   });
 }

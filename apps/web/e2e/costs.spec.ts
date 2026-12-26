@@ -105,11 +105,12 @@ test('de la compra al coste de la parcela', async ({ page }) => {
     .getByRole('navigation', { name: 'Ficha del lote' })
     .getByRole('link', { name: 'Movimientos' })
     .click();
-  await expect(page.getByRole('list', { name: 'Movimientos' })).toContainText(`de ${supplier}`);
-  await page.getByRole('link', { name: 'Ver compra' }).click();
+  const move = page.getByRole('row').filter({ hasText: `de ${supplier}` });
+  await move.getByRole('button', { name: /^Acciones de/ }).click();
+  await page.getByRole('button', { name: 'Ver la compra' }).click();
 
   // Una labor gasta parte, con horas a su precio.
-  await page.goto('/labores/detalle');
+  await page.goto('/campo/labores/detalle');
   await page.getByRole('button', { name: 'Anotar labor' }).click();
   await dialog.getByLabel('Tipo').selectOption({ label: 'Tratamiento' });
   await dialog.getByLabel('Parcela').selectOption({ label: plot.name });
@@ -252,7 +253,7 @@ test('quien trabaja en el campo no ve los costes', async ({ page, browser }) => 
     await other.goto(`/${path}`);
     await expect(other).not.toHaveURL(new RegExp(path));
   }
-  await other.goto('/labores/detalle');
+  await other.goto('/campo/labores/detalle');
   await expect(other.locator('tbody tr').first()).toBeVisible();
   await expect(other.getByRole('columnheader', { name: 'Coste' })).toHaveCount(0);
   await other.getByRole('button', { name: 'Anotar labor' }).click();

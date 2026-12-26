@@ -45,6 +45,11 @@ import { State } from '../ui/state';
       stroke: var(--focus);
       stroke-width: 3.5px;
     }
+    /* Los nombres que no caben sin pisarse salen al pasar por su parcela o al llegar con el teclado. */
+    .spare {
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
     text {
       fill: var(--ink);
       stroke: var(--surface);
@@ -73,6 +78,10 @@ import { State } from '../ui/state';
           role="link"
           tabindex="0"
           [attr.aria-label]="label(s)"
+          (pointerenter)="over.set(s.plot.id)"
+          (pointerleave)="over.set('')"
+          (blur)="over.set('')"
+          (focus)="over.set(s.plot.id)"
           (click)="open(s.plot.id)"
           (keydown.enter)="open(s.plot.id)"
           (keydown.space)="open(s.plot.id); $event.preventDefault()"
@@ -85,6 +94,7 @@ import { State } from '../ui/state';
         <text
           text-anchor="middle"
           aria-hidden="true"
+          [class.spare]="!shown().has(s.plot.id) && over() !== s.plot.id"
           [attr.x]="s.cx"
           [attr.y]="s.cy"
           [attr.font-size]="px() * 13"
@@ -135,6 +145,33 @@ export class FarmPlan {
       destroy.onDestroy(() => observer.disconnect());
     });
   }
+
+  /** Parcela por la que se pasa. */
+  protected readonly over = signal('');
+  /** Las que llevan el nombre siempre a la vista: primero las más grandes, y solo si no tapan otro nombre. */
+  protected readonly shown = computed(() => {
+    const px = this.px();
+    const placed: { x: number; w: number; top: number; bottom: number }[] = [];
+    const shown = new Set<string>();
+    const bySize = [...this.scene().shapes].sort((a, b) => (b.plot.areaHa ?? 0) - (a.plot.areaHa ?? 0));
+    for (const s of bySize) {
+      const detail = this.fits(s);
+      const letters = Math.max(s.plot.name.length * 7.4, detail ? this.detailText(s).length * 6.4 : 0);
+      const box = {
+        x: s.cx,
+        w: (letters / 2 + 3) * px,
+        top: s.cy - 14 * px,
+        bottom: s.cy + (detail ? 22 : 6) * px,
+      };
+      const clash = placed.some(
+        (o) => Math.abs(o.x - box.x) < o.w + box.w && o.top < box.bottom && box.top < o.bottom,
+      );
+      if (clash) continue;
+      placed.push(box);
+      shown.add(s.plot.id);
+    }
+    return shown;
+  });
 
   protected open(plotId: string) {
     void this.router.navigate(['/campo/parcelas', plotId]);

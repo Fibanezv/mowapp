@@ -18,18 +18,12 @@ import { ranged } from '../core/ranged';
 import { live } from '../core/records';
 import { lastYear } from '../core/series';
 import { Session } from '../core/session';
-import { type Column, DataTable } from '../ui/data-table';
+import { type Column, DataTable, whole } from '../ui/data-table';
 import { State } from '../ui/state';
 import { COMPANY_TABS, Tabs } from '../ui/tabs';
 import { generalName } from './general-costs';
 import { PageTitle } from '../shell/page-title';
 
-const whole = <T>(items: T[]): Page<T> => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: Math.max(1, items.length),
-});
 const NONE = '–';
 const some = (cents: number) => (cents ? money(cents) : NONE);
 type Cost = Pick<CostGroup, 'name' | 'labourCents' | 'inputsCents' | 'expensesCents' | 'totalCents'> & {
@@ -66,6 +60,7 @@ interface Product {
             <mw-state class="p-5" title="Sin costes en los últimos 12 meses" />
           } @else {
             <mw-table
+              file="Costes"
               caption="Costes"
               [columns]="costColumns"
               [page]="costs()"
@@ -91,6 +86,7 @@ interface Product {
             <mw-state class="p-5" title="Todavía no hay proveedores" />
           } @else {
             <mw-table
+              file="Proveedores"
               caption="Proveedores"
               [columns]="supplierColumns"
               [page]="supplierPage()"
@@ -116,6 +112,7 @@ interface Product {
           <mw-state class="p-5" title="Sin ventas en los últimos 12 meses" />
         } @else {
           <mw-table
+            file="Ventas por producto"
             caption="Ventas por producto"
             [columns]="productColumns"
             [page]="products()"
@@ -143,6 +140,7 @@ interface Product {
           <mw-state class="p-5" title="Todavía no hay clientes" />
         } @else {
           <mw-table
+            file="Clientes"
             caption="Clientes"
             [columns]="customerColumns"
             [page]="customerPage()"
@@ -165,6 +163,7 @@ interface Product {
         </header>
         <div class="panel">
           <mw-table
+            file="Equipo"
             caption="Equipo"
             [columns]="memberColumns"
             [page]="memberPage()"
@@ -264,30 +263,40 @@ export class CompanyDetailPage {
 
   protected readonly costColumns: Column<Cost>[] = [
     { label: 'Dónde', text: (c) => c.name },
-    { label: 'Mano de obra', numeric: true, text: (c) => some(c.labourCents) },
-    { label: 'Material', numeric: true, text: (c) => some(c.inputsCents) },
-    { label: 'Gastos', numeric: true, text: (c) => some(c.expensesCents) },
-    { label: 'Total', numeric: true, text: (c) => money(c.totalCents) },
+    {
+      label: 'Mano de obra',
+      numeric: true,
+      text: (c) => some(c.labourCents),
+      raw: (c) => c.labourCents / 100,
+    },
+    { label: 'Material', numeric: true, text: (c) => some(c.inputsCents), raw: (c) => c.inputsCents / 100 },
+    { label: 'Gastos', numeric: true, text: (c) => some(c.expensesCents), raw: (c) => c.expensesCents / 100 },
+    { label: 'Total', numeric: true, text: (c) => money(c.totalCents), raw: (c) => c.totalCents / 100 },
   ];
   protected readonly supplierColumns: Column<SupplierView>[] = [
     { label: 'Proveedor', text: (s) => s.name },
     { label: 'Teléfono', text: (s) => s.phone ?? NONE },
     { label: 'Compras', numeric: true, text: (s) => num(s.purchases) },
-    { label: 'Importe comprado', numeric: true, text: (s) => some(s.boughtCents) },
-    { label: 'Gastos', numeric: true, text: (s) => some(s.spentCents) },
+    {
+      label: 'Importe comprado',
+      numeric: true,
+      text: (s) => some(s.boughtCents),
+      raw: (s) => s.boughtCents / 100,
+    },
+    { label: 'Gastos', numeric: true, text: (s) => some(s.spentCents), raw: (s) => s.spentCents / 100 },
   ];
   protected readonly productColumns: Column<Product>[] = [
     { label: 'Producto', text: (p) => p.name },
     { label: 'Clientes', numeric: true, text: (p) => num(p.customers) },
     { label: 'Cantidad', numeric: true, text: (p) => p.amount },
-    { label: 'Ventas', numeric: true, text: (p) => money(p.cents) },
+    { label: 'Ventas', numeric: true, text: (p) => money(p.cents), raw: (p) => p.cents / 100 },
   ];
   protected readonly customerColumns: Column<CustomerView>[] = [
     { label: 'Cliente', text: (c) => c.name },
     { label: 'Teléfono', text: (c) => c.phone ?? NONE },
     { label: 'Pedidos', numeric: true, text: (c) => num(c.orders) },
-    { label: 'Ventas', numeric: true, text: (c) => some(c.soldCents) },
-    { label: 'Cobrado', numeric: true, text: (c) => some(c.paidCents) },
+    { label: 'Ventas', numeric: true, text: (c) => some(c.soldCents), raw: (c) => c.soldCents / 100 },
+    { label: 'Cobrado', numeric: true, text: (c) => some(c.paidCents), raw: (c) => c.paidCents / 100 },
     { label: 'Pendiente', numeric: true, text: (c) => some(c.soldCents - c.paidCents) },
   ];
   protected readonly memberColumns: Column<MemberView>[] = [

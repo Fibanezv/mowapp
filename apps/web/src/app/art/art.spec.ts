@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { CROP_FAMILIES } from '@mowapp/shared';
+import { FARM_DESIGNS, GOODS_DESIGNS, LAND_DESIGNS } from '@mowapp/shared';
 import { describe, expect, it } from 'vitest';
+import { farmScene } from './farms';
 import { field } from './field';
 import type { Layer, Point } from './layer';
 import { type Good, goods, GOODS, goodsKind } from './goods';
@@ -12,7 +13,7 @@ const square: Point[] = [
   [30, 20],
   [0, 20],
 ];
-const all = [...CROP_FAMILIES, null];
+const all = [...LAND_DESIGNS, null];
 const stored = (category: Good['category'], unit: string, crop: string | null = null): Good => ({
   name: 'Prueba',
   category,
@@ -33,7 +34,7 @@ describe('dibujo de parcelas', () => {
       expect(Number(y)).toBeLessThan(19.5);
     }
   });
-  it('cada familia tiene su dibujo', () =>
+  it('cada diseño de terreno tiene su dibujo', () =>
     expect(new Set(all.map((f) => JSON.stringify(field(square, f, 0)))).size).toBe(all.length));
   it('admite parcelas mínimas, cóncavas y enormes sin dibujar de más', () => {
     const shapes: Point[][] = [
@@ -69,12 +70,25 @@ describe('dibujo de parcelas', () => {
     expect(kinds).toEqual([...GOODS]);
     expect(goodsKind(stored('cosecha', 'l'))).toBe('drums');
   });
+  it('cada diseño de finca y de artículo tiene su dibujo', () => {
+    const farms = FARM_DESIGNS.map(farmScene);
+    const items = GOODS_DESIGNS.map((design) => goods({ ...stored('insumo', 'kg'), design }));
+    for (const list of [farms, items]) {
+      expect(new Set(list.map((l) => JSON.stringify(l))).size).toBe(list.length);
+      for (const layers of list) {
+        expect(layers.map((l) => l.d).join('')).not.toMatch(/NaN|Infinity/);
+        expect(size(layers)).toBeLessThan(200_000);
+      }
+    }
+  });
   it('todos los colores existen en art.css', () => {
     const css = readFileSync('src/art.css', 'utf8');
     const layers = [
       ...all.flatMap((f) => field(square, f, 0)),
       ...SCENES.flatMap((name) => scene(name)),
       ...farmland(),
+      ...FARM_DESIGNS.flatMap(farmScene),
+      ...GOODS_DESIGNS.flatMap((design) => goods({ ...stored('insumo', 'kg'), design })),
       ...[
         stored('material', 'uds'),
         stored('insumo', 'l'),

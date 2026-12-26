@@ -73,11 +73,16 @@ import { Recent } from './recent';
                           class="border-line rounded-plot group block overflow-hidden border"
                           [routerLink]="['/campo/parcelas', p.id]"
                         >
-                          <span class="flex h-32 items-center justify-center bg-(--land) p-3 sm:h-48">
+                          <span
+                            class="relative flex h-32 items-center justify-center overflow-hidden bg-(--land) p-3 sm:h-48"
+                          >
                             @if (farm.shapes().get(p.id); as shape) {
                               <mw-plot-plan class="h-full w-full" [shape]="shape" [scale]="1.4" />
                             } @else {
-                              <span class="text-ink-2 text-sm">Sin dibujar</span>
+                              <mw-crop-texture class="absolute inset-0" [crop]="c.name" [design]="p.design" />
+                              <span class="bg-surface text-ink-2 relative rounded-md px-2 py-1 text-sm"
+                                >Sin dibujar</span
+                              >
                             }
                           </span>
                           <span class="block px-3 py-2.5 leading-snug"

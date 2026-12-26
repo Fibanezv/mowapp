@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import { ACTIVITY_KINDS, ACTIVITY_LABELS, type ActivityView, type Page } from '@mowapp/shared';
-import { live } from '../core/records';
+import { everything } from '../core/sheet';
+import { chosen, Filters } from '../ui/filters';
+import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { DateRange } from '../ui/date-range';
 import { DataTable } from '../ui/data-table';
@@ -18,7 +20,7 @@ import { PageTitle } from '../shell/page-title';
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
   selector: 'mw-activities',
-  imports: [CropPicker, DataTable, DateRange, Icon, PageTitle, PlacePicker, Scene, State, Tabs],
+  imports: [Filters, CropPicker, DataTable, DateRange, Icon, PageTitle, PlacePicker, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -30,8 +32,8 @@ import { PageTitle } from '../shell/page-title';
       }
     </header>
     <mw-tabs label="Labores" [tabs]="tabs" />
-    <div class="mb-4 flex flex-wrap items-end gap-3">
-      <label class="basis-64 max-sm:w-full max-sm:basis-full"
+    <mw-filters class="mb-4" [count]="chosen(kind(), farmId(), plotId(), cropId(), from() || to())">
+      <label search class="basis-64 max-sm:w-full max-sm:basis-full"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
         <input
           class="field"
@@ -56,7 +58,7 @@ import { PageTitle } from '../shell/page-title';
           </button>
         }
       </div>
-    </div>
+    </mw-filters>
     @if (first()) {
       <mw-state
         class="panel p-5"
@@ -67,6 +69,8 @@ import { PageTitle } from '../shell/page-title';
       </mw-state>
     } @else {
       <mw-table
+        [file]="'Labores'"
+        [every]="every"
         class="panel"
         caption="Labores registradas"
         [columns]="columns()"
@@ -84,6 +88,7 @@ import { PageTitle } from '../shell/page-title';
   `,
 })
 export class ActivitiesPage {
+  protected readonly chosen = chosen;
   protected readonly session = inject(Session);
   protected readonly editors = inject(Editors);
   protected readonly tabs = WORK_TABS;
@@ -105,14 +110,21 @@ export class ActivitiesPage {
   ];
   protected readonly columns = computed(() => activityColumns(this.session.can('costs.manage')));
 
-  protected readonly list = live<Page<ActivityView>>(() => {
+  private readonly params = computed(() => {
     const params: Record<string, string> = {};
     for (const key of ['q', 'kind', 'farmId', 'plotId', 'cropId', 'from', 'to', 'sort', 'page'] as const) {
       const value = this[key]();
       if (value) params[key] = value;
     }
-    return { url: '/api/v1/activities', params };
+    return params;
   });
+  protected readonly list = live<Page<ActivityView>>(() => ({
+    url: '/api/v1/activities',
+    params: this.params(),
+  }));
+  private readonly records = inject(Records);
+  protected readonly every = () =>
+    everything<ActivityView>(this.records, '/activities', { ...this.params() });
   /** Mantiene la página anterior a la vista mientras llega la siguiente. */
   protected readonly data = linkedSignal<Page<ActivityView> | null, Page<ActivityView> | null>({
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),

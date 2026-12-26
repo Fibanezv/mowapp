@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { ActivityView, Page } from '@mowapp/shared';
-import { live } from '../core/records';
+import { everything } from '../core/sheet';
+import { chosen, Filters } from '../ui/filters';
+import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { DateRange } from '../ui/date-range';
 import { DataTable } from '../ui/data-table';
@@ -18,7 +20,7 @@ import { PageTitle } from '../shell/page-title';
 /** Todas las cosechas anotadas. Los filtros viven en la dirección, como en las labores. */
 @Component({
   selector: 'mw-harvests',
-  imports: [CropPicker, DataTable, DateRange, Icon, PageTitle, PlacePicker, Scene, State, Tabs],
+  imports: [Filters, CropPicker, DataTable, DateRange, Icon, PageTitle, PlacePicker, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -30,8 +32,8 @@ import { PageTitle } from '../shell/page-title';
       }
     </header>
     <mw-tabs label="Cosechas" [tabs]="tabs" />
-    <div class="mb-4 flex flex-wrap items-end gap-3">
-      <label class="basis-64 max-sm:w-full max-sm:basis-full"
+    <mw-filters class="mb-4" [count]="chosen(farmId(), plotId(), cropId(), from() || to())">
+      <label search class="basis-64 max-sm:w-full max-sm:basis-full"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
         <input
           class="field"
@@ -44,7 +46,7 @@ import { PageTitle } from '../shell/page-title';
       <mw-place [farmId]="farmId() ?? ''" [plotId]="plotId() ?? ''" (changed)="filter({ ...$event })" />
       <mw-crop [cropId]="cropId() ?? ''" (changed)="filter({ cropId: $event })" />
       <mw-date-range [from]="from() ?? ''" [to]="to() ?? ''" (changed)="filter($event)" />
-    </div>
+    </mw-filters>
     @if (first()) {
       <mw-state
         class="panel p-5"
@@ -55,6 +57,8 @@ import { PageTitle } from '../shell/page-title';
       </mw-state>
     } @else {
       <mw-table
+        [file]="'Cosechas'"
+        [every]="every"
         class="panel"
         caption="Cosechas anotadas"
         [columns]="columns"
@@ -73,6 +77,7 @@ import { PageTitle } from '../shell/page-title';
   `,
 })
 export class HarvestsPage {
+  protected readonly chosen = chosen;
   protected readonly editors = inject(Editors);
   protected readonly session = inject(Session);
   private readonly router = inject(Router);
@@ -87,14 +92,21 @@ export class HarvestsPage {
   readonly sort = input<string>();
   readonly page = input<string>();
 
-  protected readonly list = live<Page<ActivityView>>(() => {
+  private readonly params = computed(() => {
     const params: Record<string, string> = { kind: 'cosecha' };
     for (const key of ['q', 'farmId', 'plotId', 'cropId', 'from', 'to', 'sort', 'page'] as const) {
       const value = this[key]();
       if (value) params[key] = value;
     }
-    return { url: '/api/v1/activities', params };
+    return params;
   });
+  protected readonly list = live<Page<ActivityView>>(() => ({
+    url: '/api/v1/activities',
+    params: this.params(),
+  }));
+  private readonly records = inject(Records);
+  protected readonly every = () =>
+    everything<ActivityView>(this.records, '/activities', { ...this.params() });
   /** Mantiene la página anterior a la vista mientras llega la siguiente. */
   protected readonly data = linkedSignal<Page<ActivityView> | null, Page<ActivityView> | null>({
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),

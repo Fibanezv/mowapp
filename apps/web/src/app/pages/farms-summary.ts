@@ -1,11 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { type Params, RouterLink } from '@angular/router';
 import type { FarmView } from '@mowapp/shared';
 import { areaBy } from '../core/areas';
 import { Farm } from '../core/farm';
 import { live } from '../core/records';
 import { Session } from '../core/session';
-import type { Site } from '../core/sites';
 import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
@@ -18,19 +16,10 @@ import { Editors } from './editors';
 import { type ListItem, Listing } from '../widgets/listing';
 import { PageTitle } from '../shell/page-title';
 
-interface Check {
-  site: Site;
-  label: string;
-  count: number;
-  link: string;
-  query?: Params;
-  warn?: boolean;
-}
-
 /** Las fincas de un vistazo: su plano, lo que hacen y lo que llevan plantado. */
 @Component({
   selector: 'mw-farms-summary',
-  imports: [Archived, CropStrip, Icon, Listing, Metrics, PageTitle, RouterLink, Scene, State, Tabs, Tile],
+  imports: [Archived, CropStrip, Icon, Listing, Metrics, PageTitle, Scene, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -55,7 +44,7 @@ interface Check {
             [to]="to() ?? ''"
             [farmId]="farmId() ?? ''"
           />
-          <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="checks().length">
+          <div class="grid items-start gap-4">
             <mw-tile title="Cultivos de cada finca">
               <ul class="flex flex-col gap-6">
                 @for (s of crops(); track s.id) {
@@ -70,26 +59,6 @@ interface Check {
                 }
               </ul>
             </mw-tile>
-            @if (checks().length) {
-              <mw-tile title="Por revisar">
-                <ul>
-                  @for (c of checks(); track c.site.id + c.label) {
-                    <li class="border-line border-t">
-                      <a
-                        class="flex min-h-11 items-center justify-between gap-3 py-2 underline-offset-4 hover:underline"
-                        [routerLink]="c.link"
-                        [queryParams]="c.query"
-                        ><span class="leading-snug"
-                          >{{ c.label }} <span class="text-ink-2 block text-sm">{{ c.site.name }}</span></span
-                        ><span class="font-medium tabular-nums" [class.text-danger]="c.warn">{{
-                          c.count
-                        }}</span></a
-                      >
-                    </li>
-                  }
-                </ul>
-              </mw-tile>
-            }
           </div>
         }
         <mw-listing title="Listado de fincas" label="Tus fincas" [items]="cards()" />
@@ -155,32 +124,5 @@ export class FarmsSummaryPage {
           crop: s.plots.some((p) => p.crop === g.name) ? g.name : null,
         })),
       })),
-  );
-  protected readonly checks = computed<Check[]>(() =>
-    this.farm
-      .sites()
-      .flatMap((site): Check[] => {
-        const plots = (label: string, count: number): Check => ({
-          site,
-          label,
-          count,
-          link: `/campo/fincas/${site.id}/parcelas`,
-        });
-        return [
-          {
-            site,
-            label: 'Tareas atrasadas',
-            count: this.farm.late(site),
-            link: '/agenda',
-            query: { vista: 'lista', farmId: site.id },
-            warn: true,
-          },
-          plots('Parcelas sin cultivo', site.plots.filter((p) => !p.crop).length),
-          plots('Parcelas sin dibujar en el mapa', site.plots.filter((p) => !p.ring.length).length),
-          plots('Parcelas sin superficie', site.plots.filter((p) => !p.areaHa).length),
-        ];
-      })
-      .filter((c) => c.count)
-      .sort((a, b) => Number(b.warn ?? false) - Number(a.warn ?? false)),
   );
 }

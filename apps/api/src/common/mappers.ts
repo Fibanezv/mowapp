@@ -6,10 +6,13 @@ import type {
   CropView,
   ExpenseCategory,
   ExpenseView,
+  FarmDesign,
   FarmView,
+  GoodsDesign,
   Irrigation,
   ItemCategory,
   ItemView,
+  LandDesign,
   LotView,
   MovementKind,
   MovementView,
@@ -95,6 +98,8 @@ export function plotView(p: Prisma.PlotGetPayload<{ include: typeof plotInclude 
     irrigation: p.irrigation as Irrigation | null,
     soil: p.soil,
     reference: p.reference,
+    design: p.design as LandDesign | null,
+    cropDesign: (planting?.crop.design ?? null) as LandDesign | null,
     notes: p.notes,
     archived: p.archivedAt !== null,
     center: lon === null || lat === null ? null : [lon, lat],
@@ -200,6 +205,7 @@ export const farmView = (f: Prisma.FarmGetPayload<{ include: typeof farmInclude 
   id: f.id,
   name: f.name,
   location: f.location,
+  design: f.design as FarmDesign | null,
   notes: f.notes,
   archived: f.archivedAt !== null,
   plots: f.plots.length,
@@ -210,6 +216,7 @@ export const cropView = (c: Prisma.CropGetPayload<{ include: typeof countPlantin
   id: c.id,
   name: c.name,
   permanent: c.permanent,
+  design: c.design as LandDesign | null,
   varieties: c.varieties as string[],
   archived: c.archivedAt !== null,
   plantings: c._count.plantings,
@@ -223,6 +230,7 @@ export const campaignView = (
   startDate: isoDate(c.startDate),
   endDate: isoDate(c.endDate),
   closed: c.closedAt !== null,
+  design: c.design as LandDesign | null,
   plantings: c._count.plantings,
 });
 
@@ -269,6 +277,7 @@ export const itemView =
     unitCost: can(who.role, 'stock.manage') ? euros(i.unitCost) : null,
     cropId: i.cropId,
     crop: i.crop?.name ?? null,
+    design: i.design as GoodsDesign | null,
     trackLots: i.trackLots,
     notes: i.notes,
     archived: i.archivedAt !== null,
@@ -330,7 +339,9 @@ export const movementView =
   };
 
 export const lotInclude = {
-  item: { select: { name: true, unit: true, category: true, crop: { select: { name: true } } } },
+  item: {
+    select: { name: true, unit: true, category: true, design: true, crop: { select: { name: true } } },
+  },
   movements: {
     where: { ...live, kind: 'entrada', orderId: null },
     include: {
@@ -356,6 +367,7 @@ export const lotView = (l: Prisma.LotGetPayload<{ include: typeof lotInclude }>)
     item: l.item.name,
     category: l.item.category as LotView['category'],
     crop: l.item.crop?.name ?? null,
+    design: l.item.design as GoodsDesign | null,
     unit: l.item.unit,
     quantity: l.quantity.toNumber(),
     reserved: l.reserved.toNumber(),
@@ -397,7 +409,11 @@ export const orderDetailInclude = {
   customer: { select: { name: true, address: true, deliveryAddress: true } },
   ...author,
   lines: {
-    include: { lot: { select: { code: true } }, returns: { where: { return: { cancelledAt: null } } } },
+    include: {
+      lot: { select: { code: true } },
+      plot: { select: { name: true } },
+      returns: { where: { return: { cancelledAt: null } } },
+    },
     orderBy: [{ position: 'asc' }, { id: 'asc' }],
   },
   payments: { include: author, orderBy: newest },
@@ -416,6 +432,8 @@ export const orderDetail = (
     itemId: l.inventoryItemId,
     lotId: l.lotId,
     lot: l.lot?.code ?? null,
+    plotId: l.plotId,
+    plot: l.plot?.name ?? null,
     description: l.description,
     quantity: l.quantity.toNumber(),
     unit: l.unit,

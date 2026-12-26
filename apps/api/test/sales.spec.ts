@@ -623,6 +623,47 @@ describe('cifras', () => {
     await team.remove();
   });
 
+  it('una línea sin lote puede ir a una parcela, y se cambia aunque esté entregado', async () => {
+    const team = await tenant(db);
+    const other = await tenant(db);
+    const call = (await login(app, team.people[0]!.email)).call;
+    const foreign = (await login(app, other.people[0]!.email)).call;
+    const buyer = (await call('post', '/customers').send(forms.customer).expect(201)).body.id;
+    const plot = (await call('post', '/plots').send(forms.plot).expect(201)).body.id as string;
+    const strange = (await foreign('post', '/plots').send(forms.plot).expect(201)).body.id as string;
+    const place = (plotId: string) =>
+      call('post', '/orders').send({
+        ...forms.order,
+        key: randomUUID(),
+        customerId: buyer,
+        date: '2026-03-01',
+        confirm: true,
+        lines: [orderLine({ description: 'Leña', unitPrice: '5', plotId })],
+      });
+    await place(strange).expect(422);
+    const order = (await place(plot).expect(201)).body as OrderDetail;
+    expect(order.lines[0]!.plotId).toBe(plot);
+    const sold = async () =>
+      ((await call('get', '/figures?from=2026-03-01&to=2026-03-31').expect(200)).body as Figures).sales!.map(
+        (s) => [s.plotId, s.pendingCents],
+      );
+    expect(await sold()).toEqual([[plot, 500]]);
+    // Con ventas no se borra: se perdería de dónde salieron.
+    await call('delete', `/plots/${plot}`).expect(409);
+    await call('post', `/orders/${order.id}/deliver`).send({ date: '2026-03-02' }).expect(200);
+    const move = (plotId: string) =>
+      call('patch', `/orders/${order.id}`).send({
+        dueAt: '',
+        notes: '',
+        plots: [{ lineId: order.lines[0]!.id, plotId }],
+      });
+    await move(strange).expect(422);
+    await move('').expect(200);
+    expect(await sold()).toEqual([[null, 500]]);
+    await team.remove();
+    await other.remove();
+  });
+
   it('no enseña las ventas a quien no puede verlas', async () => {
     const { body } = await as.worker('get', '/figures?from=2026-01-01&to=2026-12-31').expect(200);
     expect([body.sales, body.costs, body.owed]).toEqual([null, null, null]);

@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { CROP_FAMILIES, type CropFamily } from '@mowapp/shared';
+import type { LandDesign } from '@mowapp/shared';
+import { DESIGNS } from '../core/designs';
 import { type PlotShape, SAMPLE_PLOT } from '../core/series';
 import { Confirm } from '../ui/confirm';
 import type { Good } from '../art/goods';
 import { SCENES } from '../art/scenes';
+import { FarmArt } from '../ui/farm-art';
 import { Goods } from '../ui/goods';
 import { Icon, ICON_NAMES } from '../ui/icon';
 import { Mark } from '../ui/mark';
@@ -12,26 +14,7 @@ import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { Toasts } from '../ui/toasts';
 
-const NAMES: Record<CropFamily, string> = {
-  encinar: 'Encinas',
-  olivar: 'Olivar',
-  almendro: 'Almendros',
-  frutales: 'Frutales',
-  vina: 'Viña',
-  lavanda: 'Aromáticas',
-  cereal: 'Cereal',
-  maiz: 'Maíz',
-  girasol: 'Girasol',
-  patata: 'Patata',
-  huerta: 'Huerta',
-  invernadero: 'Invernadero',
-  pradera: 'Pradera',
-  barbecho: 'Barbecho',
-  monte: 'Monte',
-  otro: 'Otro cultivo',
-};
-
-function sample(family: CropFamily | null): PlotShape {
+function sample(cover: LandDesign | null, name: string): PlotShape {
   const corners: [number, number][] = [
     [0, 2],
     [22, 0],
@@ -39,8 +22,8 @@ function sample(family: CropFamily | null): PlotShape {
     [2, 17],
   ];
   return {
-    plot: { ...SAMPLE_PLOT, id: family ?? '', name: family ? NAMES[family] : 'Sin cultivo' },
-    family,
+    plot: { ...SAMPLE_PLOT, id: cover ?? '', name },
+    cover,
     corners,
     points: corners.join(' '),
     cx: 12,
@@ -53,7 +36,7 @@ function sample(family: CropFamily | null): PlotShape {
 /** Referencia viva de los componentes; cada módulo nuevo se construye con estas piezas. */
 @Component({
   selector: 'mw-system',
-  imports: [Goods, PlotPlan, Icon, Mark, Scene, State],
+  imports: [FarmArt, Goods, PlotPlan, Icon, Mark, Scene, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="title text-2xl">Componentes</h1>
@@ -73,7 +56,7 @@ function sample(family: CropFamily | null): PlotShape {
       class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
       aria-label="Dibujo de cultivos"
     >
-      @for (s of samples; track s.family) {
+      @for (s of samples; track s.cover) {
         <figure class="panel p-3">
           <mw-plot-plan class="h-32" [shape]="s" />
           <figcaption class="mt-2 flex items-center gap-3 text-sm font-medium">
@@ -86,6 +69,15 @@ function sample(family: CropFamily | null): PlotShape {
     <section class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Ilustraciones">
       @for (name of scenes; track name) {
         <div class="panel p-4"><mw-scene class="w-full" [name]="name" /></div>
+      }
+    </section>
+
+    <section class="mt-4 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5" aria-label="Paisajes de finca">
+      @for (f of farms; track f.value) {
+        <figure class="panel overflow-hidden">
+          <mw-farm-art class="h-28" [design]="f.value" />
+          <figcaption class="p-3 text-sm font-medium">{{ f.label }}</figcaption>
+        </figure>
       }
     </section>
 
@@ -179,17 +171,14 @@ function sample(family: CropFamily | null): PlotShape {
 export class SystemPage {
   protected readonly toasts = inject(Toasts);
   private readonly confirm = inject(Confirm);
-  protected readonly samples = [...CROP_FAMILIES, null].map((family) => sample(family));
-  protected readonly stored: Good[] = [
-    { name: 'Trufa negra', category: 'cosecha', unit: 'kg', crop: 'Encina micorrizada' },
-    { name: 'Uva', category: 'cosecha', unit: 'kg', crop: 'Viña' },
-    { name: 'Tomate', category: 'cosecha', unit: 'kg', crop: 'Tomate' },
-    { name: 'Trigo', category: 'cosecha', unit: 't', crop: 'Trigo' },
-    { name: 'Abono', category: 'insumo', unit: 'kg', crop: null },
-    { name: 'Gasóleo', category: 'insumo', unit: 'l', crop: null },
-    { name: 'Cuerda', category: 'insumo', unit: 'rollos', crop: null },
-    { name: 'Tijeras', category: 'material', unit: 'uds', crop: null },
+  protected readonly samples = [
+    ...DESIGNS.land.flatMap((g) => g.options.map((o) => sample(o.value, o.label))),
+    sample(null, 'Sin cultivo'),
   ];
+  protected readonly farms = DESIGNS.farm.flatMap((g) => g.options);
+  protected readonly stored = DESIGNS.goods
+    .flatMap((g) => g.options)
+    .map((o): Good => ({ name: o.label, category: 'insumo', unit: 'kg', crop: null, design: o.value }));
   protected readonly scenes = SCENES;
   protected readonly icons = ICON_NAMES;
   protected readonly area = signal('');

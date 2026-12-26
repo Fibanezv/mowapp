@@ -25,6 +25,7 @@ import { Farm } from '../core/farm';
 import { fieldNumber } from '../core/format';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
+import { DesignPicker } from '../ui/design-picker';
 import { Field, Form } from '../ui/form';
 import { Icon } from '../ui/icon';
 import { PlotMap } from '../ui/plot-map';
@@ -39,13 +40,14 @@ const EMPTY = {
   irrigation: '' as Irrigation | '',
   soil: '',
   reference: '',
+  design: '',
   notes: '',
 };
 
 /** Alta y edición de una parcela, con su contorno sobre el mapa. */
 @Component({
   selector: 'mw-plot-editor',
-  imports: [Field, Icon, PlotMap, RouterLink, State],
+  imports: [DesignPicker, Field, Icon, PlotMap, RouterLink, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a [routerLink]="back()" class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium"
@@ -107,6 +109,12 @@ const EMPTY = {
             [value]="values().irrigation"
             (valueChange)="set('irrigation', $event)"
             [error]="form.error('irrigation')"
+          />
+          <mw-design-picker
+            kind="land"
+            [auto]="auto()"
+            [value]="values().design"
+            (valueChange)="set('design', $event)"
           />
           <mw-field
             label="Suelo"
@@ -186,6 +194,8 @@ export class PlotEditorPage {
     { value: '', label: 'Sin anotar' },
     ...IRRIGATIONS.map((value) => ({ value, label: IRRIGATION_LABELS[value] })),
   ];
+  /** Sin elegir, la parcela se dibuja como lo que lleva plantado. */
+  protected readonly auto = computed(() => ({ crop: this.plot()?.crop ?? null, text: 'Según su cultivo' }));
   protected readonly areaHint = computed(() => {
     const ring = this.ring();
     if (ringProblem(ring)) return 'Vacía, se calcula con el contorno del mapa.';
@@ -227,6 +237,7 @@ export class PlotEditorPage {
       irrigation: p.irrigation ?? '',
       soil: p.soil ?? '',
       reference: p.reference ?? '',
+      design: p.design ?? '',
       notes: p.notes ?? '',
     };
   }

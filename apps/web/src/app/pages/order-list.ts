@@ -8,9 +8,11 @@ import {
   linkedSignal,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { ORDER_STATUS_LABELS, type OrderView, type Page } from '@mowapp/shared';
-import { longDate, money } from '../core/format';
-import { live } from '../core/records';
+import { ORDER_STATUS_LABELS, type OrderView, type Page, isOverdue, pendingCents } from '@mowapp/shared';
+import { ORDER_TONES } from '../ui/tag';
+import { everything } from '../core/sheet';
+import { longDate, money, todayIso } from '../core/format';
+import { live, Records } from '../core/records';
 import { type Column, DataTable } from '../ui/data-table';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
@@ -33,6 +35,8 @@ import { paymentState } from './sales-editors';
       </mw-state>
     } @else {
       <mw-table
+        [file]="brief() ? '' : 'Pedidos'"
+        [every]="every"
         caption="Pedidos"
         openLabel="Ver pedido"
         [columns]="columns()"
@@ -64,10 +68,22 @@ export class OrderList {
     const list: Column<OrderView>[] = [
       { label: 'Pedido', text: (o) => (oneCustomer ? `Pedido ${o.number}` : `${o.number}, ${o.customer}`) },
       { label: 'Fecha', sort: 'date', text: (o) => longDate(o.date) },
-      { label: 'Estado', text: (o) => ORDER_STATUS_LABELS[o.status] },
+      { label: 'Estado', text: (o) => ORDER_STATUS_LABELS[o.status], tag: (o) => ORDER_TONES[o.status] },
       { label: 'Vence', sort: 'due', text: (o) => (o.dueAt ? longDate(o.dueAt) : '–') },
-      { label: 'Por cobrar', numeric: true, text: (o) => paymentState(o).text },
-      { label: 'Total', sort: 'total', numeric: true, text: (o) => money(o.totalCents) },
+      {
+        label: 'Por cobrar',
+        numeric: true,
+        text: (o) => paymentState(o).text,
+        tag: (o) => (isOverdue(o, todayIso()) ? 'warn' : null),
+        raw: (o) => (o.status === 'draft' || o.status === 'cancelled' ? 0 : pendingCents(o) / 100),
+      },
+      {
+        label: 'Total',
+        sort: 'total',
+        numeric: true,
+        text: (o) => money(o.totalCents),
+        raw: (o) => o.totalCents / 100,
+      },
     ];
     return list;
   });
@@ -80,6 +96,9 @@ export class OrderList {
       ...(this.brief() && { pageSize: 5 }),
     },
   }));
+  private readonly records = inject(Records);
+  protected readonly every = () =>
+    everything<OrderView>(this.records, '/orders', { ...this.filters(), sort: this.sort() });
   /** Mantiene la página anterior a la vista mientras llega la siguiente. */
   protected readonly data = linkedSignal<Page<OrderView> | null, Page<OrderView> | null>({
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),

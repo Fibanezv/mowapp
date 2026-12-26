@@ -66,6 +66,7 @@ import {
   reserveLines,
   SOLD,
   stockLines,
+  usablePlots,
 } from './orders.js';
 
 type Tx = Prisma.TransactionClient;
@@ -77,6 +78,8 @@ const euros = (cents: number) =>
   );
 const itemsOf = (lines: { inventoryItemId?: string | null }[]) =>
   lines.flatMap((l) => l.inventoryItemId ?? []);
+
+const plotsOf = (lines: { plotId: string | null }[]) => lines.flatMap((l) => l.plotId ?? []);
 
 @Controller('orders')
 export class OrdersController {
@@ -240,7 +243,7 @@ export class OrdersController {
         organizationId,
         input.lines.flatMap((l) => l.itemId ?? []),
       );
-      const lines = await buildLines(tx, items, input.lines);
+      const lines = await buildLines(tx, organizationId, items, input.lines);
       const { id } = await tx.salesOrder.create({
         data: {
           ...this.columns(input),
@@ -275,7 +278,10 @@ export class OrdersController {
         ...current,
         ...input.lines.flatMap((l) => l.itemId ?? []),
       ]);
-      const lines = await buildLines(tx, items, input.lines, current);
+      const lines = await buildLines(tx, who.organizationId, items, input.lines, {
+        items: current,
+        plots: plotsOf(before.lines),
+      });
       if (before.status === 'confirmed') await releaseLines(tx, before.lines);
       await tx.orderLine.deleteMany({ where: { orderId: id } });
       const confirmed = before.status === 'confirmed' || input.confirm;
@@ -291,18 +297,25 @@ export class OrdersController {
     });
   }
 
-  /** Vencimiento y notas, en cualquier estado menos anulado. */
+  /** Vencimiento, notas y parcela de lo vendido sin lote, en cualquier estado menos anulado. */
   @Allow('sales.manage')
   @Patch(':id')
   patch(
     @Who() who: Identity,
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body(new ZodPipe(orderPatch)) { dueAt, notes }: OrderPatch,
+    @Body(new ZodPipe(orderPatch)) { dueAt, notes, plots }: OrderPatch,
   ): Promise<OrderDetail> {
     return this.change(who, id, 'order.update', async (tx, before) => {
       mustBe(before, 'draft', 'confirmed', 'delivered');
       if (dueAt && dueAt < isoDate(before.date)!)
         throw fieldError('dueAt', 'No puede ser anterior al pedido');
+      const usable = await usablePlots(tx, who.organizationId, plots, plotsOf(before.lines));
+      for (const [i, { lineId, plotId }] of plots.entries()) {
+        const line = before.lines.find((l) => l.id === lineId && !l.lotId);
+        if (!line || (plotId && !usable.has(plotId)))
+          throw fieldError(`plots.${i}.plotId`, 'Elige una parcela de la lista');
+        await tx.orderLine.update({ where: { id: lineId }, data: { plotId } });
+      }
       await tx.salesOrder.update({ where: { id }, data: { dueAt: toDate(dueAt), notes } });
     });
   }

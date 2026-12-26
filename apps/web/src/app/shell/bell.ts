@@ -49,7 +49,7 @@ const TOP = 5;
     @if (open()) {
       <section
         id="menu-avisos"
-        class="panel top-full left-0 flex max-h-[min(36rem,calc(100dvh-6rem))] flex-col overflow-hidden shadow-lg max-md:fixed max-md:inset-x-3 max-md:top-17 md:absolute md:mt-2 md:w-104"
+        class="panel top-full right-0 flex max-h-[min(36rem,calc(100dvh-6rem))] flex-col overflow-hidden shadow-lg max-md:fixed max-md:inset-x-3 max-md:top-17 md:absolute md:mt-2 md:w-104"
         aria-labelledby="titulo-avisos"
       >
         <header class="border-line flex min-h-13 items-center justify-between gap-3 border-b px-4">
@@ -98,9 +98,13 @@ export class Bell {
   protected readonly label = computed(() =>
     this.count() ? `Avisos, ${this.count()} sin leer` : 'Avisos, todos leídos',
   );
-  /** Primero lo que falta por leer. */
+  /** Primero lo que falta por leer y, después, lo que falta por hacer. */
   protected readonly shown = computed(() =>
-    [...this.notices.unread(), ...this.notices.all().filter((n) => n.read)].slice(0, TOP),
+    [
+      ...this.notices.unread(),
+      ...this.notices.pending().filter((n) => n.read),
+      ...this.notices.all().filter((n) => n.read && n.state !== 'pending'),
+    ].slice(0, TOP),
   );
 
   protected close(refocus = false) {

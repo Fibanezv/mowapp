@@ -23,6 +23,11 @@
   --mark: #4a7d5f;
   --mark-soft: #cfdfd4;
   --water: #3d7b99;
+  /* Un color por cada concepto de los gráficos. Las ventas y lo general van en --mark; los costes, en --ink-2. */
+  --harvest: #bf8a22;
+  --work: #6f5fae;
+  --material: #b8562c;
+  --expense: #b3a26a;
   --sun: #dc9a1e;
   --cloud: #a3afaa;
   /* Plano de parcelas: tonos de tierra y vegetación, como en una foto aérea. */
@@ -48,6 +53,10 @@
   --mark: #6fa686;
   --mark-soft: #33483c;
   --water: #69a9c7;
+  --harvest: #dcab34;
+  --work: #9384d6;
+  --material: #cc6b3c;
+  --expense: #c9bd8c;
   --sun: #e8b84e;
   --cloud: #87958e;
   --land: #1d2320;
@@ -110,6 +119,16 @@
   letter-spacing: -0.02em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+}
+/* Icono sobre un cuadro del color de su concepto, que llega en --tint. */
+@utility tint {
+  --tint: var(--mark);
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--tint) 17%, var(--surface));
+  color: color-mix(in oklab, var(--tint) 72%, var(--ink));
 }
 @utility panel {
   background: var(--surface);
@@ -276,5 +295,32 @@ router-outlet + * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Al imprimir solo sale la página: ni menús ni barras. */
+@media print {
+  :root {
+    color-scheme: light;
+  }
+  mw-root > header,
+  mw-root aside,
+  mw-root footer:not(article *),
+  mw-root main > nav {
+    display: none !important;
+  }
+  mw-root > div {
+    padding: 0 !important;
+  }
+  mw-root main {
+    min-height: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  body {
+    background: #fff;
+  }
+  @page {
+    margin: 16mm;
   }
 }

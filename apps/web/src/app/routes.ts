@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { inject, isDevMode } from '@angular/core';
 import type { CanDeactivateFn, Routes } from '@angular/router';
 import {
   campaignFile,
@@ -167,19 +167,21 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/harvest').then((m) => m.HarvestPage),
       },
       {
-        path: 'labores',
+        path: 'campo/labores',
         pathMatch: 'full',
         title: 'Labores · Mowapp',
         loadComponent: () => import('./pages/work-summary').then((m) => m.WorkSummaryPage),
       },
       {
-        path: 'labores/detalle',
+        path: 'campo/labores/detalle',
         title: 'Detalle de Labores · Mowapp',
         loadComponent: () => import('./pages/activities').then((m) => m.ActivitiesPage),
       },
       // Direcciones antiguas.
-      { path: 'labores/resumen', redirectTo: 'labores' },
-      { path: 'labores/todas', redirectTo: 'labores/detalle' },
+      { path: 'labores', pathMatch: 'full', redirectTo: 'campo/labores' },
+      { path: 'labores/detalle', redirectTo: 'campo/labores/detalle' },
+      { path: 'labores/resumen', redirectTo: 'campo/labores' },
+      { path: 'labores/todas', redirectTo: 'campo/labores/detalle' },
       { path: 'labores/cosechas', redirectTo: 'campo/cosechas' },
       { path: 'cosechas', pathMatch: 'full', redirectTo: 'campo/cosechas' },
       { path: 'cosechas/todas', redirectTo: 'campo/cosechas/detalle' },
@@ -269,6 +271,11 @@ export const routes: Routes = [
             path: 'pedidos/:id',
             title: 'Pedido · Mowapp',
             loadComponent: () => import('./pages/order').then((m) => m.OrderPage),
+          },
+          {
+            path: 'pedidos/:id/albaran',
+            title: 'Albarán · Mowapp',
+            loadComponent: () => import('./pages/delivery-note').then((m) => m.DeliveryNotePage),
           },
           { path: 'clientes', redirectTo: '/clientes' },
           { path: 'clientes/:id', redirectTo: '/clientes/:id' },
@@ -386,11 +393,16 @@ export const routes: Routes = [
         title: 'Mi cuenta · Mowapp',
         loadComponent: () => import('./pages/account').then((m) => m.AccountPage),
       },
-      {
-        path: 'sistema',
-        title: 'Componentes · Mowapp',
-        loadComponent: () => import('./pages/system').then((m) => m.SystemPage),
-      },
+      // La muestra de componentes es para desarrollar: no va en la aplicación publicada.
+      ...(isDevMode()
+        ? [
+            {
+              path: 'sistema',
+              title: 'Componentes · Mowapp',
+              loadComponent: () => import('./pages/system').then((m) => m.SystemPage),
+            },
+          ]
+        : []),
       { path: '**', redirectTo: '/' },
     ],
   },

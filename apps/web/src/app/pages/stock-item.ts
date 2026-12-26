@@ -166,7 +166,7 @@ import { ITEM_PAGES } from './place-tabs';
                       <span class="bg-sunken h-2.5 min-w-24 flex-1 rounded-[3px]" aria-hidden="true"
                         ><span
                           class="block h-full rounded-[3px]"
-                          style="background: var(--mark)"
+                          style="background: var(--material)"
                           [style.width.%]="l.entered ? (l.quantity / l.entered) * 100 : 0"
                         ></span
                       ></span>

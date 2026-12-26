@@ -9,36 +9,36 @@ datasource db {
 }
 
 model Organization {
-  id          String          @id @default(uuid()) @db.Char(36)
-  name        String          @db.VarChar(120)
-  taxId       String?         @map("tax_id") @db.VarChar(20)
-  address     String?         @db.VarChar(200)
-  phone       String?         @db.VarChar(40)
-  areaUnit    String          @default("ha") @map("area_unit") @db.VarChar(4)
+  id           String          @id @default(uuid()) @db.Char(36)
+  name         String          @db.VarChar(120)
+  taxId        String?         @map("tax_id") @db.VarChar(20)
+  address      String?         @db.VarChar(200)
+  phone        String?         @db.VarChar(40)
+  areaUnit     String          @default("ha") @map("area_unit") @db.VarChar(4)
   /// Euros que cuesta una hora de trabajo. Se copia en cada labor al anotarla.
-  hourCost    Decimal?        @map("hour_cost") @db.Decimal(12, 4)
-  createdAt   DateTime        @default(now()) @map("created_at")
-  memberships Membership[]
-  sessions    LoginSession[]
-  farms       Farm[]
-  plots       Plot[]
-  crops       Crop[]
-  campaigns   Campaign[]
-  plantings   Planting[]
-  tasks       Task[]
-  activities  Activity[]
-  items       InventoryItem[]
-  lots        Lot[]
-  movements   StockMovement[]
-  customers   Customer[]
-  orders      SalesOrder[]
-  payments    PaymentRecord[]
-  returns     OrderReturn[]
-  suppliers   Supplier[]
-  purchases   Purchase[]
-  expenses    Expense[]
-  auditEvents AuditEvent[]
-  noticeReads NoticeRead[]
+  hourCost     Decimal?        @map("hour_cost") @db.Decimal(12, 4)
+  createdAt    DateTime        @default(now()) @map("created_at")
+  memberships  Membership[]
+  sessions     LoginSession[]
+  farms        Farm[]
+  plots        Plot[]
+  crops        Crop[]
+  campaigns    Campaign[]
+  plantings    Planting[]
+  tasks        Task[]
+  activities   Activity[]
+  items        InventoryItem[]
+  lots         Lot[]
+  movements    StockMovement[]
+  customers    Customer[]
+  orders       SalesOrder[]
+  payments     PaymentRecord[]
+  returns      OrderReturn[]
+  suppliers    Supplier[]
+  purchases    Purchase[]
+  expenses     Expense[]
+  auditEvents  AuditEvent[]
+  noticeStates NoticeState[]
 
   @@map("organizations")
 }
@@ -60,22 +60,25 @@ model User {
   returns             OrderReturn[]
   purchases           Purchase[]
   expenses            Expense[]
-  noticeReads         NoticeRead[]
+  noticeStates        NoticeState[]
 
   @@map("users")
 }
 
-/// Avisos que ha leído cada persona. Los avisos no se guardan: salen de los datos de cada momento.
-model NoticeRead {
+/// Qué ha pasado con cada aviso para cada persona. Los avisos salen de los datos de cada momento.
+model NoticeState {
   userId         String       @map("user_id") @db.Char(36)
   organizationId String       @map("organization_id") @db.Char(36)
   notice         String       @db.VarChar(120)
-  readAt         DateTime     @default(now()) @map("read_at")
+  readAt         DateTime?    @map("read_at")
+  /// Lo que decía un aviso pendiente, para enseñarlo cuando ya esté completado.
+  data           Json?
+  doneAt         DateTime?    @map("done_at")
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@id([userId, organizationId, notice])
-  @@map("notice_reads")
+  @@map("notice_states")
 }
 
 model Membership {
@@ -123,6 +126,8 @@ model Farm {
   organizationId String       @map("organization_id") @db.Char(36)
   name           String       @db.VarChar(120)
   location       String?      @db.VarChar(120)
+  /// Dibujo elegido a mano. Vacío: el que le corresponde.
+  design         String?      @db.VarChar(40)
   notes          String?      @db.Text
   archivedAt     DateTime?    @map("archived_at")
   createdAt      DateTime     @default(now()) @map("created_at")
@@ -148,6 +153,8 @@ model Plot {
   /// Catastro o SIGPAC.
   reference      String?      @db.VarChar(60)
   notes          String?      @db.Text
+  /// Dibujo elegido a mano. Vacío: el que le corresponde.
+  design         String?      @db.VarChar(40)
   centroidLat    Decimal?     @map("centroid_lat") @db.Decimal(10, 6)
   centroidLon    Decimal?     @map("centroid_lon") @db.Decimal(10, 6)
   polygon        Json?
@@ -159,6 +166,7 @@ model Plot {
   tasks          Task[]
   activities     Activity[]
   expenses       Expense[]
+  orderLines     OrderLine[]
 
   @@index([organizationId, name])
   @@map("plots")
@@ -172,6 +180,8 @@ model Crop {
   permanent      Boolean         @default(false)
   /// Lista de nombres. Quitar uno no cambia las siembras ya anotadas.
   varieties      Json
+  /// Dibujo elegido a mano. Vacío: el que le corresponde.
+  design         String?         @db.VarChar(40)
   archivedAt     DateTime?       @map("archived_at")
   organization   Organization    @relation(fields: [organizationId], references: [id])
   plantings      Planting[]
@@ -188,6 +198,8 @@ model Campaign {
   startDate      DateTime?    @map("start_date") @db.Date
   endDate        DateTime?    @map("end_date") @db.Date
   closedAt       DateTime?    @map("closed_at")
+  /// Dibujo elegido a mano. Vacío: el que le corresponde.
+  design         String?      @db.VarChar(40)
   organization   Organization @relation(fields: [organizationId], references: [id])
   plantings      Planting[]
 
@@ -292,6 +304,8 @@ model InventoryItem {
   /// Coste medio por unidad de lo que hay. Lo recalcula cada entrada con precio.
   unitCost       Decimal?        @map("unit_cost") @db.Decimal(18, 8)
   trackLots      Boolean         @default(false) @map("track_lots")
+  /// Dibujo elegido a mano. Vacío: el que le corresponde.
+  design         String?         @db.VarChar(40)
   notes          String?         @db.Text
   archivedAt     DateTime?       @map("archived_at")
   createdAt      DateTime        @default(now()) @map("created_at")
@@ -440,10 +454,13 @@ model OrderLine {
   totalCents      Int               @map("total_cents")
   inventoryItemId String?           @map("inventory_item_id") @db.Char(36)
   lotId           String?           @map("lot_id") @db.Char(36)
+  /// De dónde es lo que se vende sin lote.
+  plotId          String?           @map("plot_id") @db.Char(36)
   unit            String?           @db.VarChar(20)
   order           SalesOrder        @relation(fields: [orderId], references: [id])
   item            InventoryItem?    @relation(fields: [inventoryItemId], references: [id])
   lot             Lot?              @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  plot            Plot?             @relation(fields: [plotId], references: [id], onDelete: SetNull)
   returns         OrderReturnLine[]
 
   @@map("order_lines")

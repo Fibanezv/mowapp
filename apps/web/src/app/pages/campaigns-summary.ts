@@ -4,7 +4,7 @@ import type { CampaignView, PlantingView } from '@mowapp/shared';
 import { currentCampaign } from '../core/areas';
 import { datesOf, sown, stateOf } from '../core/campaigns';
 import { Farm } from '../core/farm';
-import { dayDiff, longDate, todayIso } from '../core/format';
+import { todayIso } from '../core/format';
 import { live } from '../core/records';
 import { readPeriod } from '../core/series';
 import { Session } from '../core/session';
@@ -15,7 +15,6 @@ import { CAMPAIGN_TABS, Tabs } from '../ui/tabs';
 import { CropStrip } from '../widgets/crop-strip';
 import { CampaignComparison } from './campaign-comparison';
 import { CampaignProgress } from './campaign-progress';
-import { Checks } from './checks';
 import { Editors } from './editors';
 import { type ListItem, Listing } from '../widgets/listing';
 import { PageTitle } from '../shell/page-title';
@@ -26,7 +25,6 @@ import { PageTitle } from '../shell/page-title';
   imports: [
     CampaignComparison,
     CampaignProgress,
-    Checks,
     CropStrip,
     Icon,
     Listing,
@@ -67,12 +65,12 @@ import { PageTitle } from '../shell/page-title';
         <mw-scene name="plots" />
       </mw-state>
     } @else {
-      <div class="mb-6 grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="checks().length">
+      <div class="mb-6 grid gap-4">
         <section class="panel h-full p-5" aria-label="Campaña actual">
           @if (current(); as c) {
             <h2 class="title text-lg">
               <a
-                class="-my-2 inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
+                class="-my-2 inline-flex items-center gap-1 py-2 underline-offset-4 hover:underline"
                 [routerLink]="['/campo/campanas', c.id]"
                 >{{ c.name }}<mw-icon name="right" [size]="18"
               /></a>
@@ -92,7 +90,6 @@ import { PageTitle } from '../shell/page-title';
             />
           }
         </section>
-        <mw-checks [checks]="checks()" />
       </div>
       @if (compared().length) {
         <mw-campaign-comparison
@@ -152,7 +149,7 @@ export class CampaignsSummaryPage {
         detail: datesOf(c),
         more: state.label,
         warn: state.warn,
-        art: { crops: own.length ? own.map((o) => o.crop) : [null] },
+        art: { land: c.design, crops: own.length ? own.map((o) => o.crop) : [null] },
       };
     }),
   );
@@ -161,48 +158,4 @@ export class CampaignsSummaryPage {
   protected readonly compared = computed(() =>
     this.all().filter((c) => readPeriod(c.startDate, c.endDate) && c.startDate! <= todayIso()),
   );
-
-  protected readonly checks = computed(() => {
-    const today = todayIso();
-    const plantings = this.plantings.value()!;
-    const link = (id: string, tab = '') => `/campo/campanas/${id}${tab}`;
-    return [
-      ...this.all()
-        .filter((c) => stateOf(c, today).warn)
-        .map((c) => ({
-          id: c.id,
-          name: c.name,
-          text: stateOf(c, today).label,
-          link: link(c.id),
-          warn: true,
-        })),
-      ...plantings
-        .filter((p) => p.campaignId && p.status === 'planned' && p.plantedAt && dayDiff(p.plantedAt) < 0)
-        .map((p) => ({
-          id: p.id,
-          name: `${p.crop} en ${p.plotName}`,
-          text: `Previsto para el ${longDate(p.plantedAt!)}`,
-          link: link(p.campaignId!, '/cultivos'),
-          warn: true,
-        })),
-      ...plantings
-        .filter((p) => p.locked && p.status === 'active')
-        .map((p) => ({
-          id: p.id,
-          name: `${p.crop} en ${p.plotName}`,
-          text: `En curso, con ${p.campaign} cerrada`,
-          link: link(p.campaignId!, '/cultivos'),
-          warn: false,
-        })),
-      ...plantings
-        .filter((p) => !p.permanent && !p.campaignId && p.status !== 'finished')
-        .map((p) => ({
-          id: p.id,
-          name: `${p.crop} en ${p.plotName}`,
-          text: 'Sin campaña',
-          link: `/campo/parcelas/${p.plotId}/cultivos`,
-          warn: false,
-        })),
-    ];
-  });
 }

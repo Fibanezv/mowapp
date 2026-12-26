@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { CustomerView, Figures } from '@mowapp/shared';
+import { TONE } from '../core/tones';
 import { eur } from '../core/format';
 import { Amounts } from '../ui/amounts';
 import { Tile } from '../ui/tile';
@@ -27,7 +28,7 @@ import { Tile } from '../ui/tile';
       }
     </ul>
     @if (people().length) {
-      <mw-amounts class="border-line mt-1 border-t pt-4" [items]="people()" />
+      <mw-amounts [color]="tone.material" class="border-line mt-1 border-t pt-4" [items]="people()" />
     }
   </mw-tile>`,
 })
@@ -35,6 +36,7 @@ export class Owed {
   readonly owed = input.required<NonNullable<Figures['owed']>>();
   readonly customers = input<CustomerView[]>([]);
   protected readonly eur = eur;
+  protected readonly tone = TONE;
   protected readonly rows = computed(() => {
     const { pendingCents, overdueCents } = this.owed();
     return [

@@ -12,7 +12,6 @@ import { MATERIAL_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
 import { Archived } from '../widgets/archived';
 import { StockMetrics } from '../widgets/stock-metrics';
-import { type Check, Checks, lowChecks } from './checks';
 import { Editors } from './editors';
 import { Listing } from '../widgets/listing';
 import { itemCards } from './item-cards';
@@ -21,7 +20,7 @@ import { PageTitle } from '../shell/page-title';
 /** Lo que se compra para trabajar: consumibles y herramientas, cuánto queda y dónde se gasta. */
 @Component({
   selector: 'mw-material-summary',
-  imports: [Archived, Checks, Icon, Listing, PageTitle, Scene, State, StockMetrics, Tabs, Tile],
+  imports: [Archived, Icon, Listing, PageTitle, Scene, State, StockMetrics, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -64,7 +63,7 @@ import { PageTitle } from '../shell/page-title';
         [from]="from() ?? ''"
         [to]="to() ?? ''"
       />
-      <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="checks().length">
+      <div class="grid gap-4">
         <mw-tile title="Dónde se ha usado" note="Últimos 12 meses">
           @if (uses().length) {
             <ul class="grid gap-x-10 2xl:grid-cols-2">
@@ -90,7 +89,6 @@ import { PageTitle } from '../shell/page-title';
             </p>
           }
         </mw-tile>
-        <mw-checks [checks]="checks()" />
       </div>
       <mw-listing title="Listado de materiales" label="Existencias de material" [items]="cards()" />
     }
@@ -131,16 +129,4 @@ export class MaterialSummaryPage {
       }));
   });
   protected readonly cards = computed(() => itemCards(this.items()));
-  protected readonly checks = computed((): Check[] => [
-    ...lowChecks(this.items()),
-    ...this.items()
-      .filter((i) => !i.min)
-      .map((i) => ({
-        id: `min-${i.id}`,
-        name: i.name,
-        text: 'Sin mínimo: no avisará cuando se acabe',
-        link: ['/almacen/articulos', i.id],
-        warn: false,
-      })),
-  ]);
 }

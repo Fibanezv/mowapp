@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { PageNotices } from '../widgets/page-notices';
 
 /** Mueve una fila que no cabe para que se vea entero uno de sus enlaces. */
 export const reveal = (nav: HTMLElement, tab: HTMLElement) =>
@@ -12,29 +13,34 @@ export const reveal = (nav: HTMLElement, tab: HTMLElement) =>
 /** Páginas de una misma sección. */
 @Component({
   selector: 'mw-tabs',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [PageNotices, RouterLink, RouterLinkActive],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'border-line mb-5 block border-b' },
+  host: { class: 'border-line mb-5 flex items-center border-b' },
   styles: `
     .on {
       color: var(--ink);
       box-shadow: inset 0 -2px 0 var(--primary);
     }
   `,
-  template: `<nav #nav class="-mb-px flex gap-1 overflow-x-auto" [attr.aria-label]="label()">
-    @for (t of tabs(); track t.path) {
-      <a
-        #tab
-        class="text-ink-2 hover:text-ink flex min-h-11 items-center px-3 font-medium whitespace-nowrap"
-        [routerLink]="t.path"
-        routerLinkActive="on"
-        ariaCurrentWhenActive="page"
-        [routerLinkActiveOptions]="exact"
-        (isActiveChange)="$event && reveal(nav, tab)"
-        >{{ t.label }}</a
-      >
-    }
-  </nav>`,
+  template: `<nav
+      #nav
+      class="relative -mb-px flex min-w-0 flex-1 gap-1 overflow-x-auto"
+      [attr.aria-label]="label()"
+    >
+      @for (t of tabs(); track t.path) {
+        <a
+          #tab
+          class="text-ink-2 hover:text-ink flex min-h-11 items-center px-3 font-medium whitespace-nowrap"
+          [routerLink]="t.path"
+          routerLinkActive="on"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="exact"
+          (isActiveChange)="$event && reveal(nav, tab)"
+          >{{ t.label }}</a
+        >
+      }
+    </nav>
+    <mw-page-notices [path]="tabs()[0]!.path" />`,
 })
 export class Tabs {
   readonly label = input.required<string>();
@@ -70,8 +76,8 @@ export const CAMPAIGN_TABS = [
   { path: '/campo/campanas/detalle', label: 'Detalle' },
 ];
 export const WORK_TABS = [
-  { path: '/labores', label: 'Resumen' },
-  { path: '/labores/detalle', label: 'Detalle' },
+  { path: '/campo/labores', label: 'Resumen' },
+  { path: '/campo/labores/detalle', label: 'Detalle' },
 ];
 export const HARVEST_TABS = [
   { path: '/campo/cosechas', label: 'Resumen' },

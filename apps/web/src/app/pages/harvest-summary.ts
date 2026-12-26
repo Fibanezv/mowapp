@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
 import type { HarvestTotal } from '@mowapp/shared';
+import { REST, TONE } from '../core/tones';
 import { Crops } from '../core/crops';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
@@ -16,18 +17,19 @@ import { State } from '../ui/state';
 import { HARVEST_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
 import { Metrics } from '../widgets/metrics';
-import { type Check, Checks } from './checks';
 import { Editors } from './editors';
 import { type ListItem, Listing } from '../widgets/listing';
 import { PageTitle } from '../shell/page-title';
 
 /** Parcelas que se nombran; las demás están en el detalle. */
 const TOP = 8;
+/** Los destinos que no son el almacén. */
+const OUT = [TONE.sales, TONE.work, TONE.material, TONE.water];
 
 /** Lo recogido por cultivos, por meses y por parcelas, y a dónde fue. */
 @Component({
   selector: 'mw-harvest-summary',
-  imports: [Checks, Icon, Listing, Metrics, PageTitle, RouterLink, Scene, Split, State, Tabs, Tile],
+  imports: [Icon, Listing, Metrics, PageTitle, RouterLink, Scene, Split, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -102,7 +104,6 @@ const TOP = 8;
                 }
               </ul>
             </mw-tile>
-            <mw-checks [checks]="checks()" />
           </div>
         </div>
         @if (cards().length) {
@@ -182,12 +183,12 @@ export class HarvestSummaryPage {
       name: t.crop ?? 'Sin cultivo indicado',
       total: this.write(t.quantity, t.unit),
       parts: [
-        { name: 'Almacén', value: t.stored, text: this.write(t.stored, t.unit) },
-        ...t.destinations.map((d): Part => ({
+        { name: 'Almacén', fill: TONE.harvest, value: t.stored, text: this.write(t.stored, t.unit) },
+        ...t.destinations.map((d, i): Part => ({
           name: d.name ?? 'Sin destino anotado',
           value: d.quantity,
           text: this.write(d.quantity, t.unit),
-          tone: d.name ? 'out' : 'unknown',
+          ...(d.name ? { fill: OUT[i] ?? REST } : { tone: 'unknown' }),
         })),
       ],
       qualities: t.qualities
@@ -214,22 +215,4 @@ export class HarvestSummaryPage {
       .sort((a, b) => b.kg - a.kg)
       .slice(0, TOP);
   });
-
-  protected readonly checks = computed((): Check[] =>
-    this.totals.value()!.flatMap((t) => {
-      const lost = t.destinations.find((d) => !d.name);
-      if (!lost) return [];
-      const id = this.crops.list().find((c) => c.name === t.crop)?.id;
-      return [
-        {
-          id: `${t.crop} ${t.unit}`,
-          name: t.crop ?? 'Sin cultivo indicado',
-          text: `${this.write(lost.quantity, t.unit)} sin guardar ni destino anotado`,
-          link: '/campo/cosechas/detalle',
-          query: { ...this.range(), ...this.place(), ...(id && { cropId: id }) },
-          warn: false,
-        },
-      ];
-    }),
-  );
 }

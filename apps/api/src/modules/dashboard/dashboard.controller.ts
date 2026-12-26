@@ -1,5 +1,5 @@
 import { Controller, Get, Inject } from '@nestjs/common';
-import type { Dashboard } from '@mowapp/shared';
+import type { Dashboard, FarmDesign } from '@mowapp/shared';
 import { Anyone, OrgId } from '../../common/access.js';
 import { plotInclude, plotView, taskInclude, taskView } from '../../common/mappers.js';
 import { PrismaService } from '../../common/prisma.service.js';
@@ -15,7 +15,7 @@ export class DashboardController {
       this.db.farm.findMany({
         // Una finca archivada sigue contando mientras le queden parcelas en uso.
         where: { organizationId, OR: [{ archivedAt: null }, { plots: { some: { archivedAt: null } } }] },
-        select: { id: true, name: true },
+        select: { id: true, name: true, design: true },
         orderBy: { name: 'asc' },
       }),
       this.db.plot.findMany({
@@ -34,6 +34,10 @@ export class DashboardController {
         take: 200,
       }),
     ]);
-    return { farms, plots: plots.map(plotView), tasks: tasks.map(taskView) };
+    return {
+      farms: farms.map((f) => ({ ...f, design: f.design as FarmDesign | null })),
+      plots: plots.map(plotView),
+      tasks: tasks.map(taskView),
+    };
   }
 }

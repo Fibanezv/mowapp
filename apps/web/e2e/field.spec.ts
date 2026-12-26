@@ -150,8 +150,9 @@ test('cultivo, campaña y siembra de principio a fin', async ({ page }) => {
   await dialog.getByLabel('Nombre').fill(crop);
   await dialog.getByLabel('Variedades').fill('Pedrosillano\nLechoso');
   await dialog.getByRole('button', { name: 'Guardar' }).click();
-  // Sin plantar todavía, sale entre lo que hay que revisar.
-  await expect(page.locator('mw-tile').filter({ hasText: 'Por revisar' })).toContainText(crop);
+  // Sin plantar todavía, hay un aviso con su nombre.
+  await page.goto('/avisos?seccion=cultivos');
+  await expect(page.getByRole('heading', { name: `${crop} no está en ninguna parcela` })).toBeVisible();
   await page.goto('/campo/cultivos/detalle');
   await expect(page.getByRole('listitem').filter({ hasText: crop })).toContainText('Pedrosillano, Lechoso');
 
@@ -213,6 +214,8 @@ test('en la agenda una tarea se cambia de día arrastrándola', async ({ page })
   // Una semana lejana, para no depender del día en que se ejecuta la prueba.
   const id = await addTask(page, title, { dueAt: '2031-03-04' });
   await page.goto('/agenda?vista=semana&dia=2031-03-04');
+  // Lo de hoy, al cargar, baja la semana: se mide cuando ya está todo.
+  await page.waitForLoadState('networkidle');
   const item = await box(page, title);
   const target = (await page.locator('ol > li').nth(4).boundingBox())!;
   await page.mouse.move(item.x + 20, item.y + 10);
@@ -230,7 +233,7 @@ test('en la agenda una tarea se cambia de día arrastrándola', async ({ page })
 test('una labor se anota, se corrige y se elimina desde la lista', async ({ page }) => {
   const notes = unique('Pase de cultivador');
   const dialog = page.getByRole('dialog');
-  await page.goto('/labores/detalle');
+  await page.goto('/campo/labores/detalle');
   await page.getByRole('button', { name: 'Anotar labor' }).click();
   await dialog.getByLabel('Parcela').selectOption({ label: 'El Llano' });
   await dialog.getByLabel('Horas').fill('2');

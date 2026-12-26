@@ -9,6 +9,7 @@ import { readPeriod } from '../core/series';
 import { Session } from '../core/session';
 import { CropTexture } from '../ui/crop-texture';
 import { Icon } from '../ui/icon';
+import { ListArtwork } from '../ui/list-art';
 import { State } from '../ui/state';
 import { Tabs } from '../ui/tabs';
 import { Metrics } from '../widgets/metrics';
@@ -27,6 +28,7 @@ import { Recent } from './recent';
     CampaignProgress,
     CropTexture,
     Icon,
+    ListArtwork,
     Metrics,
     PlaceLists,
     PlantingList,
@@ -45,9 +47,17 @@ import { Recent } from './recent';
     @if (campaign(); as c) {
       <section [attr.aria-label]="'Ficha de ' + c.name">
         <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-          <div class="min-w-0">
-            <h1 class="title text-2xl break-words">{{ c.name }}</h1>
-            <p class="text-ink-2">{{ dates(c) }}</p>
+          <div class="flex min-w-0 items-center gap-3">
+            <mw-list-art
+              class="rounded-plot size-12 shrink-0"
+              small
+              [name]="c.name"
+              [art]="{ land: c.design, crops: [cards()[0]?.crop ?? null] }"
+            />
+            <div class="min-w-0">
+              <h1 class="title text-2xl break-words">{{ c.name }}</h1>
+              <p class="text-ink-2">{{ dates(c) }}</p>
+            </div>
           </div>
           <div class="flex flex-wrap gap-2">
             @if (canEdit() && !c.closed) {

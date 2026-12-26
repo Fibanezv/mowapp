@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { ORDER_STATUS_LABELS, ORDER_STATUSES } from '@mowapp/shared';
+import { chosen, Filters } from '../ui/filters';
 import { DateRange } from '../ui/date-range';
 import { Icon } from '../ui/icon';
 import { SALES_TABS, Tabs } from '../ui/tabs';
@@ -12,7 +13,7 @@ import { PageTitle } from '../shell/page-title';
 /** Los filtros viven en la dirección: se pueden compartir y el botón Atrás funciona. */
 @Component({
   selector: 'mw-orders-page',
-  imports: [DateRange, Icon, OrderList, PageTitle, Tabs],
+  imports: [Filters, DateRange, Icon, OrderList, PageTitle, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -22,8 +23,8 @@ import { PageTitle } from '../shell/page-title';
       }
     </header>
     <mw-tabs label="Ventas" [tabs]="tabs" />
-    <div class="mb-4 flex flex-wrap items-end gap-3">
-      <label class="basis-64 max-sm:w-full max-sm:basis-full"
+    <mw-filters class="mb-4" [count]="chosen(status(), payment(), from() || to())">
+      <label search class="basis-64 max-sm:w-full max-sm:basis-full"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
         <input
           class="field"
@@ -47,11 +48,12 @@ import { PageTitle } from '../shell/page-title';
       @if (active()) {
         <button class="btn btn-quiet" (click)="clear()">Quitar filtros</button>
       }
-    </div>
+    </mw-filters>
     <mw-orders class="panel" [filters]="filters()" />
   `,
 })
 export class OrdersPage {
+  protected readonly chosen = chosen;
   readonly q = input<string>();
   readonly status = input<string>();
   readonly payment = input<string>();

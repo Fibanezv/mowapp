@@ -170,10 +170,15 @@ test('de la parcela al cobro', async ({ page }) => {
     .getByRole('navigation', { name: 'Ficha del lote' })
     .getByRole('link', { name: 'Movimientos' })
     .click();
-  const journey = page.getByRole('list', { name: 'Movimientos' }).getByRole('listitem');
+  const journey = page.getByRole('main').locator('tbody tr');
   await expect(journey).toHaveCount(3);
   await expect(journey.filter({ hasText: buyer })).not.toHaveCount(0);
-  await journey.getByRole('link', { name: 'Ver pedido' }).first().click();
+  await journey
+    .filter({ hasText: buyer })
+    .first()
+    .getByRole('button', { name: /^Acciones de/ })
+    .click();
+  await page.getByRole('button', { name: 'Ver el pedido' }).click();
   await expect(page).toHaveURL(/ventas\/pedidos/);
 
   // Y la venta sale en el resumen al elegir la campaña.
@@ -298,6 +303,35 @@ test('quien trabaja en el campo no ve las ventas', async ({ browser }) => {
   await context.close();
 });
 
+test('un pedido enseña sus pasos, su cliente y su albarán, y la lista se descarga', async ({ page }) => {
+  const item = await addItem(page, unique('Miel'), '5');
+  const customer = await addCustomer(page, unique('Ultramarinos'));
+  await addOrder(page, customer.id, item.id, { date: '2026-01-05', dueAt: '2026-01-20' });
+  await addOrder(page, customer.id, item.id, { date: '2026-01-06', dueAt: '2026-01-20' });
+  const main = page.getByRole('main');
+  await page.goto(`/clientes/${customer.id}/pedidos`);
+  const download = page.waitForEvent('download');
+  await main.getByRole('button', { name: 'Descargar para Excel' }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.csv$/);
+  await main.locator('tbody').getByRole('button').first().click();
+
+  await expect(main.locator('mw-steps li')).toHaveText([/Borrador/, /Confirmado/, /Entregado/, /Cobrado/]);
+  await expect(main.getByRole('region', { name: 'Cliente' }).getByRole('listitem').last()).toContainText(
+    /Pedido \d+/,
+  );
+  await main.getByRole('link', { name: 'Albarán' }).click();
+  const paper = main.getByRole('article');
+  await expect(paper).toContainText(customer.name);
+  await expect(paper).toContainText('Total');
+  await main.getByLabel('Con precios').uncheck();
+  await expect(paper).not.toContainText('€');
+  // En el papel solo sale el albarán.
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('mw-root > header')).toBeHidden();
+  await expect(main.getByRole('button', { name: /Imprimir/ })).toBeHidden();
+  await expect(paper).toBeVisible();
+});
+
 test('Clientes tiene su resumen, su detalle y una ficha con pestañas', async ({ page }) => {
   const item = await addItem(page, unique('Requesón'), '5');
   const customer = await addCustomer(page, unique('Colmado'));
@@ -317,7 +351,7 @@ test('Clientes tiene su resumen, su detalle y una ficha con pestañas', async ({
 
   await page.goto('/clientes/detalle?mostrar=pendiente');
   await main.getByRole('searchbox').fill(customer.name);
-  const card = main.getByRole('listitem').filter({ hasText: customer.name });
+  const card = main.getByRole('row').filter({ hasText: customer.name });
   await expect(card).toContainText('20,00 €');
   await card.getByRole('link', { name: customer.name }).click();
   await expect(page).toHaveURL(new RegExp(`/clientes/${customer.id}$`));
@@ -330,9 +364,11 @@ test('Clientes tiene su resumen, su detalle y una ficha con pestañas', async ({
   await expect(main.locator('tbody tr')).toHaveCount(1);
 
   // Se archiva desde su ficha y se recupera desde los archivados.
+  await main.getByRole('button', { name: `Acciones de ${customer.name}` }).click();
   await main.getByRole('button', { name: 'Archivar' }).click();
   await expect(page).toHaveURL(/clientes$/);
   await main.getByRole('link', { name: /^Archivados/ }).click();
-  await main.getByRole('button', { name: `Recuperar ${customer.name}` }).click();
+  await main.getByRole('button', { name: `Acciones de ${customer.name}` }).click();
+  await main.getByRole('button', { name: 'Recuperar' }).click();
   await expect(page.getByRole('status')).toContainText('Recuperado');
 });

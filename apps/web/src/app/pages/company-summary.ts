@@ -6,12 +6,10 @@ import type {
   ItemView,
   MemberView,
   OrderFigures,
-  OrderView,
-  Page,
-  PurchaseView,
   SupplierFigures,
   SupplierView,
 } from '@mowapp/shared';
+import { TONE } from '../core/tones';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
 import { dayDiff, eur, num, todayIso } from '../core/format';
@@ -30,7 +28,6 @@ import { State } from '../ui/state';
 import { COMPANY_TABS, Tabs } from '../ui/tabs';
 import { Metrics } from '../widgets/metrics';
 import { SalesMetrics } from '../widgets/sales-metrics';
-import { Checks, costChecks, deliveryChecks, overdueChecks, purchaseChecks } from './checks';
 import { Owed } from './owed-tile';
 import { PageTitle } from '../shell/page-title';
 
@@ -47,26 +44,11 @@ const SACKS = ['Abono', 'Semilla'].map((name) => ({
   unit: 'kg',
   crop: null,
 }));
-const items = <T>(page: { hasValue(): boolean; value(): Page<T> | undefined }) =>
-  page.hasValue() ? page.value()!.items : [];
 
 /** La empresa de un vistazo: entradas a sus páginas, ventas, costes y resultado, y lo que falta por cobrar. */
 @Component({
   selector: 'mw-company-summary',
-  imports: [
-    Checks,
-    Goods,
-    Icon,
-    Initials,
-    Metrics,
-    MiniBars,
-    Owed,
-    PageTitle,
-    RouterLink,
-    SalesMetrics,
-    State,
-    Tabs,
-  ],
+  imports: [Goods, Icon, Initials, Metrics, MiniBars, Owed, PageTitle, RouterLink, SalesMetrics, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center"><h1 mwTitle>Empresa</h1></header>
@@ -81,7 +63,7 @@ const items = <T>(page: { hasValue(): boolean; value(): Page<T> | undefined }) =
             <span class="border-line flex h-24 items-stretch border-b bg-(--land) sm:h-28" aria-hidden="true">
               @switch (a.link) {
                 @case ('/costes') {
-                  <mw-mini-bars class="min-w-0 flex-1" color="var(--ink-2)" [months]="costs()" />
+                  <mw-mini-bars class="min-w-0 flex-1" [color]="tone.costs" [months]="costs()" />
                 }
                 @case ('/ventas') {
                   <mw-mini-bars class="min-w-0 flex-1" [months]="sales()" />
@@ -141,12 +123,11 @@ const items = <T>(page: { hasValue(): boolean; value(): Page<T> | undefined }) =
           [to]="to() ?? ''"
         />
       }
-      <div class="grid items-start gap-4" [class]="checks().length ? 'lg:grid-cols-[1.7fr_1fr]' : ''">
+      <div class="grid items-start gap-4">
         <mw-owed
           [owed]="y.owed ?? { pendingCents: 0, overdueCents: 0 }"
           [customers]="customers.hasValue() ? customers.value() : []"
         />
-        <mw-checks [checks]="checks()" />
       </div>
     } @else if (year.failed()) {
       <mw-state
@@ -171,6 +152,7 @@ export class CompanySummaryPage {
   private readonly session = inject(Session);
   private readonly farm = inject(Farm);
   protected readonly tabs = COMPANY_TABS;
+  protected readonly tone = TONE;
   /** Quien lleva los costes ve también las ventas. */
   protected readonly seesCosts = this.session.can('costs.manage');
   private readonly seesTeam = this.session.can('team.manage');
@@ -181,13 +163,6 @@ export class CompanySummaryPage {
   private readonly suppliers = live<SupplierView[]>(this.ifCosts('/api/v1/suppliers'));
   private readonly members = live<MemberView[]>(() => (this.seesTeam ? '/api/v1/team' : undefined));
   private readonly items = live<ItemView[]>(() => '/api/v1/items');
-  private readonly late = live<Page<OrderView>>(() => '/api/v1/orders?payment=overdue&sort=due&pageSize=100');
-  private readonly waiting = live<Page<OrderView>>(
-    () => '/api/v1/orders?status=confirmed&sort=date&pageSize=100',
-  );
-  private readonly pending = live<Page<PurchaseView>>(
-    this.ifCosts('/api/v1/purchases?status=pending&sort=date&pageSize=100'),
-  );
   private readonly orders = ranged<OrderFigures>('/api/v1/orders/figures', () => lastYear(todayIso()));
   private readonly supplies = ranged<SupplierFigures>('/api/v1/suppliers/figures', () =>
     this.seesCosts ? lastYear(todayIso()) : null,
@@ -276,13 +251,4 @@ export class CompanySummaryPage {
         : []),
     ];
   });
-  protected readonly checks = computed(() => [
-    ...overdueChecks(items(this.late)),
-    ...deliveryChecks(items(this.waiting)),
-    ...purchaseChecks(items(this.pending)),
-    ...costChecks(
-      this.summary.shown()?.data.missing ?? { activities: 0, items: [] },
-      this.session.can('organization.edit'),
-    ),
-  ]);
 }

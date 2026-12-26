@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
+  ACTIVITY_KINDS,
+  ACTIVITY_LABELS,
+  type ActivityKind,
   type CampaignView,
   type CropView,
   type FarmView,
@@ -15,7 +18,7 @@ import { eur, longDate, num, todayIso } from '../core/format';
 import { cents, within } from '../core/place';
 import { live } from '../core/records';
 import { lastYear } from '../core/series';
-import { type Column, DataTable } from '../ui/data-table';
+import { type Column, DataTable, whole } from '../ui/data-table';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FIELD_TABS, Tabs } from '../ui/tabs';
@@ -34,20 +37,21 @@ interface CropRow {
   crop: CropView;
   plots: PlotView[];
 }
+interface WorkRow {
+  kind: ActivityKind;
+  count: number;
+  plots: number;
+  minutes: number;
+  liters: number;
+}
 interface CampaignRow {
   campaign: CampaignView;
   plantings: PlantingView[];
 }
 
-const whole = <T>(items: T[]): Page<T> => ({
-  items,
-  total: items.length,
-  page: 1,
-  pageSize: Math.max(1, items.length),
-});
 const NONE = '–';
 
-/** Todo lo de Campo en una página: cada finca con sus parcelas, los cultivos, las campañas y las cosechas. */
+/** Todo lo de Campo en una página: cada finca con sus parcelas, los cultivos, las campañas, las cosechas y las labores. */
 @Component({
   selector: 'mw-field-detail',
   imports: [DataTable, PageTitle, RouterLink, Scene, State, Tabs],
@@ -82,6 +86,7 @@ const NONE = '–';
               </header>
               @if (g.page.items.length) {
                 <mw-table
+                  [file]="'Parcelas de ' + farm.nameOf(g.site)"
                   [caption]="'Parcelas de ' + farm.nameOf(g.site)"
                   [columns]="plotColumns()"
                   [page]="g.page"
@@ -136,6 +141,7 @@ const NONE = '–';
           <mw-state class="p-5" title="Todavía no hay cultivos" />
         } @else {
           <mw-table
+            file="Cultivos"
             caption="Cultivos"
             [columns]="cropColumns"
             [page]="cropRows()"
@@ -160,6 +166,7 @@ const NONE = '–';
           <mw-state class="p-5" title="Todavía no hay campañas" />
         } @else {
           <mw-table
+            file="Campañas"
             caption="Campañas"
             [columns]="campaignColumns"
             [page]="campaignRows()"
@@ -185,12 +192,38 @@ const NONE = '–';
           <mw-state class="p-5" title="No hay cosechas en estas fechas" />
         } @else {
           <mw-table
+            file="Cosechas"
             caption="Cosechas"
             [columns]="harvestColumns"
             [page]="totals()"
             [paged]="false"
             [failed]="harvests.status() === 'error'"
             (retry)="harvests.reload()"
+          />
+        }
+      </div>
+    </section>
+
+    <section class="mt-8" aria-labelledby="detalle-labores">
+      <header class="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id="detalle-labores" class="title text-lg">Labores de los últimos 12 meses</h2>
+        <a class="more" routerLink="/campo/labores">Ver labores</a>
+      </header>
+      <div class="panel">
+        @if (works()?.items?.length === 0) {
+          <mw-state class="p-5" title="No hay labores en estas fechas" />
+        } @else {
+          <mw-table
+            file="Labores"
+            caption="Labores"
+            [columns]="workColumns"
+            [page]="works()"
+            [paged]="false"
+            [editable]="always"
+            openLabel="Ver las labores"
+            (edit)="openWork($event)"
+            [failed]="year.failed()"
+            (retry)="year.retry()"
           />
         }
       </div>
@@ -249,18 +282,43 @@ export class FieldDetailPage {
     },
     {
       label: 'Superficie',
+      main: true,
       numeric: true,
       text: (r) => (r.plot.areaHa ? this.farm.area(r.plot.areaHa) : NONE),
     },
-    { label: 'Trabajo', numeric: true, text: (r) => this.amount(r.minutes / 60, 'h') },
-    { label: 'Riego', numeric: true, text: (r) => this.amount(r.liters / 1000, 'm³') },
-    { label: 'Cosecha', numeric: true, text: (r) => this.amount(r.harvestKg, 'kg') },
+    {
+      label: 'Trabajo',
+      raw: (r) => +(r.minutes / 60).toFixed(2),
+      numeric: true,
+      text: (r) => this.amount(r.minutes / 60, 'h'),
+    },
+    {
+      label: 'Riego',
+      raw: (r) => r.liters / 1000,
+      numeric: true,
+      text: (r) => this.amount(r.liters / 1000, 'm³'),
+    },
+    { label: 'Cosecha', raw: (r) => r.harvestKg, numeric: true, text: (r) => this.amount(r.harvestKg, 'kg') },
     // Solo a quien puede ver las ventas o los costes.
     ...(this.year.shown()?.sales
-      ? [{ label: 'Ventas', numeric: true, text: (r: PlotRow) => (r.earned ? eur(r.earned) : NONE) }]
+      ? [
+          {
+            label: 'Ventas',
+            raw: (r: PlotRow) => r.earned / 100,
+            numeric: true,
+            text: (r: PlotRow) => (r.earned ? eur(r.earned) : NONE),
+          },
+        ]
       : []),
     ...(this.year.shown()?.costs
-      ? [{ label: 'Costes', numeric: true, text: (r: PlotRow) => (r.spent ? eur(r.spent) : NONE) }]
+      ? [
+          {
+            label: 'Costes',
+            raw: (r: PlotRow) => r.spent / 100,
+            numeric: true,
+            text: (r: PlotRow) => (r.spent ? eur(r.spent) : NONE),
+          },
+        ]
       : []),
     { label: 'Tareas', numeric: true, text: (r) => (r.tasks ? num(r.tasks) : NONE) },
   ]);
@@ -308,10 +366,14 @@ export class FieldDetailPage {
       text: ({ campaign: c }) =>
         [c.startDate, c.endDate].map((d) => (d ? longDate(d) : 'sin fecha')).join(' – '),
     },
-    { label: 'Estado', text: (r) => (r.campaign.closed ? 'Cerrada' : 'Abierta') },
+    {
+      label: 'Estado',
+      text: (r) => (r.campaign.closed ? 'Cerrada' : 'Abierta'),
+      tag: (r) => (r.campaign.closed ? 'idle' : 'ok'),
+    },
     { label: 'Cultivos', text: (r) => [...new Set(r.plantings.map((p) => p.crop))].join(', ') || 'Ninguno' },
     { label: 'Previstos', numeric: true, text: (r) => this.inStatus(r, 'planned') },
-    { label: 'En curso', numeric: true, text: (r) => this.inStatus(r, 'active') },
+    { label: 'En curso', main: true, numeric: true, text: (r) => this.inStatus(r, 'active') },
     { label: 'Terminados', numeric: true, text: (r) => this.inStatus(r, 'finished') },
   ];
 
@@ -326,7 +388,7 @@ export class FieldDetailPage {
     { label: 'Cultivo', text: (t) => t.crop ?? 'Sin cultivo indicado' },
     { label: 'Parcelas', text: (t) => t.plots.map((p) => p.name).join(', ') },
     { label: 'Recogidas', numeric: true, text: (t) => num(t.harvests) },
-    { label: 'Cantidad', numeric: true, text: (t) => `${num(t.quantity)} ${t.unit}` },
+    { label: 'Cantidad', main: true, numeric: true, text: (t) => `${num(t.quantity)} ${t.unit}` },
     { label: 'Al almacén', numeric: true, text: (t) => (t.stored ? `${num(t.stored)} ${t.unit}` : NONE) },
     {
       label: 'Otro destino',
@@ -334,7 +396,31 @@ export class FieldDetailPage {
     },
   ];
 
+  /** Una fila por cada tipo de labor. */
+  protected readonly works = computed(() => {
+    const rows = this.year.shown()?.work;
+    if (!rows) return null;
+    return whole(
+      ACTIVITY_KINDS.map((kind): WorkRow => {
+        const own = rows.filter((w) => w.kind === kind);
+        const sum = (key: 'count' | 'minutes' | 'liters') => own.reduce((s, w) => s + w[key], 0);
+        const plots = new Set(own.map((w) => w.plotId)).size;
+        return { kind, plots, count: sum('count'), minutes: sum('minutes'), liters: sum('liters') };
+      }).filter((r) => r.count),
+    );
+  });
+  protected readonly workColumns: Column<WorkRow>[] = [
+    { label: 'Tipo', text: (r) => ACTIVITY_LABELS[r.kind] },
+    { label: 'Veces', main: true, numeric: true, text: (r) => num(r.count) },
+    { label: 'Parcelas', numeric: true, text: (r) => num(r.plots) },
+    { label: 'Trabajo', numeric: true, text: (r) => (r.minutes ? `${num(r.minutes / 60, 0)} h` : NONE) },
+    { label: 'Agua', numeric: true, text: (r) => (r.liters ? `${num(r.liters / 1000, 0)} m³` : NONE) },
+  ];
+
   /** Abren la ficha de cada uno. */
+  protected openWork({ kind }: WorkRow) {
+    void this.router.navigate(['/campo/labores/detalle'], { queryParams: { kind, ...lastYear(todayIso()) } });
+  }
   protected openCampaign({ campaign }: CampaignRow) {
     void this.router.navigate(['/campo/campanas', campaign.id]);
   }

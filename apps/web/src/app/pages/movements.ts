@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
 import { type ItemView, MOVEMENT_KINDS, MOVEMENT_LABELS } from '@mowapp/shared';
+import { chosen, Filters } from '../ui/filters';
 import { live } from '../core/records';
 import { Session } from '../core/session';
 import { DateRange } from '../ui/date-range';
@@ -13,7 +14,7 @@ import { PageTitle } from '../shell/page-title';
 /** Los filtros viven en la dirección, como en las labores. */
 @Component({
   selector: 'mw-movements-page',
-  imports: [DateRange, Icon, MovementList, PageTitle, Tabs],
+  imports: [Filters, DateRange, Icon, MovementList, PageTitle, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -25,8 +26,8 @@ import { PageTitle } from '../shell/page-title';
       }
     </header>
     <mw-tabs label="Almacén" [tabs]="tabs" />
-    <div class="mb-4 flex flex-wrap items-end gap-3">
-      <label class="basis-64"
+    <mw-filters class="mb-4" [count]="chosen(kind(), itemId(), from() || to())">
+      <label search class="basis-64"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
         <input
           class="field"
@@ -58,13 +59,14 @@ import { PageTitle } from '../shell/page-title';
           </button>
         }
       </div>
-    </div>
+    </mw-filters>
     <section class="panel" aria-label="Historial de movimientos">
       <mw-movements [itemId]="itemId()" [kind]="kind()" [q]="q()" [from]="from()" [to]="to()" />
     </section>
   `,
 })
 export class MovementsPage {
+  protected readonly chosen = chosen;
   readonly q = input<string>();
   readonly kind = input<string>();
   readonly itemId = input<string>();

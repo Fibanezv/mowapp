@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
+  type CustomerView,
   type OrderDetail,
+  type OrderView,
+  type Page,
   ORDER_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
   type PaymentView,
@@ -14,12 +17,14 @@ import { Session } from '../core/session';
 import { Confirm } from '../ui/confirm';
 import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
+import { type Step, Steps } from '../ui/steps';
+import { Contact } from '../widgets/contact';
 import { paymentState, SalesEditors } from './sales-editors';
 
 /** Ficha de un pedido. Arriba, lo que toca hacer ahora; debajo, sus productos, devoluciones y cobros. */
 @Component({
   selector: 'mw-order',
-  imports: [Icon, RouterLink, State],
+  imports: [Contact, Icon, RouterLink, State, Steps],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -36,8 +41,13 @@ import { paymentState, SalesEditors } from './sales-editors';
             o.customer
           }}</a>
         </div>
-        @if (canEdit()) {
-          <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-2">
+          @if (o.status === 'confirmed' || o.status === 'delivered') {
+            <a class="btn btn-quiet" [routerLink]="['/ventas/pedidos', o.id, 'albaran']"
+              ><mw-icon name="print" [size]="18" />Albarán</a
+            >
+          }
+          @if (canEdit()) {
             @switch (o.status) {
               @case ('draft') {
                 <button class="btn btn-danger" (click)="remove(o)">
@@ -73,35 +83,50 @@ import { paymentState, SalesEditors } from './sales-editors';
                 }
               }
             }
-          </div>
-        }
+          }
+        </div>
       </header>
+      @if (steps().length) {
+        <mw-steps class="panel mb-4 px-5 py-4" [steps]="steps()" />
+      }
       <div class="grid items-start gap-4 lg:grid-cols-[20rem_1fr]">
-        <section class="panel p-5" aria-label="Situación">
-          <p class="text-ink-2 text-sm">Total</p>
-          <p class="figure text-3xl" [class.line-through]="o.status === 'cancelled'">
-            {{ money(o.totalCents) }}
-          </p>
-          <p class="text-ink-2 mt-1">{{ explain(o) }}</p>
-          @if (canEdit() && pending()) {
-            <button class="btn btn-primary mt-4 w-full" (click)="editors.payment(o)">
-              {{ pending() > 0 ? 'Anotar cobro' : 'Anotar dinero devuelto' }}
-            </button>
-          }
-          <dl class="mt-4 text-sm">
-            @for (f of facts(); track f.label) {
-              <div class="border-line flex justify-between gap-4 border-t py-2">
-                <dt class="text-ink-2">{{ f.label }}</dt>
-                <dd class="min-w-0 text-right font-medium break-words" [class.text-danger]="f.warn">
-                  {{ f.value }}
-                </dd>
-              </div>
+        <div class="contents min-w-0 gap-4 lg:grid">
+          <section class="panel p-5" aria-label="Situación">
+            <p class="text-ink-2 text-sm">Total</p>
+            <p class="figure text-3xl" [class.line-through]="o.status === 'cancelled'">
+              {{ money(o.totalCents) }}
+            </p>
+            <p class="text-ink-2 mt-1">{{ explain(o) }}</p>
+            @if (canEdit() && pending()) {
+              <button class="btn btn-primary mt-4 w-full" (click)="editors.payment(o)">
+                {{ pending() > 0 ? 'Anotar cobro' : 'Anotar dinero devuelto' }}
+              </button>
             }
-          </dl>
-          @if (o.notes) {
-            <p class="border-line border-t pt-3 text-sm whitespace-pre-line">{{ o.notes }}</p>
+            <dl class="mt-4 text-sm">
+              @for (f of facts(); track f.label) {
+                <div class="border-line flex justify-between gap-4 border-t py-2">
+                  <dt class="text-ink-2">{{ f.label }}</dt>
+                  <dd class="min-w-0 text-right font-medium break-words" [class.text-danger]="f.warn">
+                    {{ f.value }}
+                  </dd>
+                </div>
+              }
+            </dl>
+            @if (o.notes) {
+              <p class="border-line border-t pt-3 text-sm whitespace-pre-line">{{ o.notes }}</p>
+            }
+          </section>
+          @if (customer(); as c) {
+            <mw-contact
+              class="max-lg:order-last"
+              title="Cliente"
+              [party]="c"
+              [link]="['/clientes', c.id]"
+              othersTitle="Sus otros pedidos"
+              [others]="others()"
+            />
           }
-        </section>
+        </div>
         <div class="grid min-w-0 gap-4">
           <section class="panel" aria-labelledby="productos">
             <h2 id="productos" class="title border-line border-b px-5 py-4">Productos</h2>
@@ -127,6 +152,13 @@ import { paymentState, SalesEditors } from './sales-editors';
                     </p>
                     @if (l.returned) {
                       <p class="text-sm">Devuelto: {{ amount(l.returned, l.unit) }}</p>
+                    }
+                    @if (l.plotId) {
+                      <a
+                        class="text-ink-2 inline-block py-1 text-sm underline underline-offset-4"
+                        [routerLink]="['/campo/parcelas', l.plotId]"
+                        >De {{ l.plot }}</a
+                      >
                     }
                     @if (l.lot) {
                       <a
@@ -245,6 +277,48 @@ export class OrderPage {
   protected readonly pending = computed(() => (this.order() ? pendingCents(this.order()!) : 0));
   protected readonly returned = computed(() => !!this.order()?.returns.some((r) => !r.cancelled));
   protected readonly returnable = computed(() => !!this.order()?.lines.some((l) => l.returned < l.quantity));
+  /** Un pedido anulado ya no sigue los pasos. */
+  protected readonly steps = computed((): Step[] => {
+    const o = this.order();
+    if (!o || o.status === 'cancelled') return [];
+    const left = this.pending();
+    const sent = o.status === 'delivered';
+    return [
+      { label: 'Borrador', note: longDate(o.date), done: true },
+      {
+        label: 'Confirmado',
+        note: o.status === 'draft' ? 'Al confirmarlo se reserva' : '',
+        done: o.status !== 'draft',
+      },
+      { label: 'Entregado', note: o.deliveredAt ? longDate(o.deliveredAt) : '', done: sent },
+      {
+        label: 'Cobrado',
+        note: left > 0 ? `Faltan ${money(left)}` : left < 0 ? `Hay que devolver ${money(-left)}` : '',
+        done: o.status !== 'draft' && !left,
+      },
+    ];
+  });
+  private readonly party = live<CustomerView>(() => {
+    const id = this.order()?.customerId;
+    return id ? `/api/v1/customers/${id}` : undefined;
+  });
+  protected readonly customer = computed(() => (this.party.hasValue() ? this.party.value() : null));
+  private readonly history = live<Page<OrderView>>(() => {
+    const customerId = this.order()?.customerId;
+    return customerId ? { url: '/api/v1/orders', params: { customerId, pageSize: 5 } } : undefined;
+  });
+  protected readonly others = computed(() =>
+    (this.history.hasValue() ? this.history.value().items : [])
+      .filter((o) => o.id !== this.id())
+      .slice(0, 4)
+      .map((o) => ({
+        id: o.id,
+        link: ['/ventas/pedidos', o.id],
+        name: `Pedido ${o.number}`,
+        detail: `${longDate(o.date)}, ${ORDER_STATUS_LABELS[o.status].toLowerCase()}`,
+        total: money(o.totalCents),
+      })),
+  );
   protected readonly facts = computed(() => {
     const o = this.order();
     if (!o) return [];

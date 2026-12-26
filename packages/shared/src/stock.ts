@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ITEM_CATEGORIES, type ItemCategory, MOVEMENT_KINDS, type MovementKind } from './catalog.js';
+import { GOODS_DESIGNS, type GoodsDesign, optionalDesign } from './designs.js';
 import { listQuery, type StockView } from './contracts.js';
 import {
   nameInput,
@@ -32,6 +33,7 @@ export const itemInput = z.object({
   unitCost: unitPriceInput,
   cropId: optionalId,
   trackLots: z.boolean(),
+  design: optionalDesign(GOODS_DESIGNS),
   notes: optionalText(2000),
 });
 export type ItemInput = z.infer<typeof itemInput>;
@@ -128,6 +130,7 @@ export interface ItemView extends StockView {
   unitCost: number | null;
   cropId: string | null;
   crop: string | null;
+  design: GoodsDesign | null;
   trackLots: boolean;
   notes: string | null;
   archived: boolean;
@@ -197,6 +200,8 @@ export interface LotView {
   item: string;
   category: ItemCategory;
   crop: string | null;
+  /** El de su artículo. */
+  design: GoodsDesign | null;
   unit: string;
   quantity: number;
   reserved: number;

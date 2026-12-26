@@ -45,6 +45,8 @@ export const orderLineInput = z
     itemId: optionalId,
     /** Puede faltar en un borrador. Para confirmar hace falta si el artículo lleva lotes. */
     lotId: optionalId,
+    /** De qué parcela es, si no lleva lote: con lote se sabe por su cosecha. */
+    plotId: optionalId.default(null),
     description: optionalText(200),
     quantity: someQuantity,
     /** Euros por unidad. */
@@ -76,7 +78,15 @@ export const orderInput = z
 export type OrderInput = z.infer<typeof orderInput>;
 
 /** Lo que se puede cambiar cuando ya se ha entregado. */
-export const orderPatch = z.object({ dueAt: optionalDate, notes: optionalText(2000) });
+export const orderPatch = z.object({
+  dueAt: optionalDate,
+  notes: optionalText(2000),
+  /** Parcela de las líneas sin lote. Las que no salen se quedan como están. */
+  plots: z
+    .array(z.object({ lineId: z.uuid(), plotId: optionalId }))
+    .max(50)
+    .default([]),
+});
 export type OrderPatch = z.infer<typeof orderPatch>;
 
 export const deliveryInput = z.object({ date: pastDate });
@@ -181,6 +191,9 @@ export interface OrderLineView {
   itemId: string | null;
   lotId: string | null;
   lot: string | null;
+  /** Solo en las líneas sin lote. */
+  plotId: string | null;
+  plot: string | null;
   description: string;
   quantity: number;
   unit: string | null;

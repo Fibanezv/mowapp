@@ -102,7 +102,7 @@ import { PageTitle } from '../shell/page-title';
                 <div class="min-w-0 leading-snug">
                   <h2 class="title text-xl">
                     <a
-                      class="-my-2 inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
+                      class="-my-2 inline-flex items-center gap-1 py-2 underline-offset-4 hover:underline"
                       [routerLink]="['/campo/fincas', r.site.id]"
                       >{{ r.site.name }}<mw-icon name="right" [size]="18"
                     /></a>

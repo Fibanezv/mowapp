@@ -12,6 +12,7 @@ import { Icon } from './icon';
   },
   template: `
     <p class="tabular-nums" aria-live="polite">{{ range() }}</p>
+    <ng-content />
     @if (pages() > 1) {
       <nav class="-mr-2 flex items-center gap-1" aria-label="Páginas">
         <button

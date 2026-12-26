@@ -19,6 +19,7 @@ import { Farm } from '../core/farm';
 import { longDate } from '../core/format';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
+import { CropTexture } from '../ui/crop-texture';
 import { Icon } from '../ui/icon';
 import { PlotPlan } from '../ui/plot-drawing';
 import { Slides } from '../ui/slides';
@@ -37,6 +38,7 @@ import { Recent } from './recent';
   selector: 'mw-plot',
   imports: [
     Forecast,
+    CropTexture,
     Icon,
     Metrics,
     PlaceLists,
@@ -58,17 +60,27 @@ import { Recent } from './recent';
     @if (plot(); as p) {
       <section [attr.aria-label]="'Ficha de ' + p.name">
         <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-          <div class="min-w-0">
-            <h1 class="title text-2xl break-words">{{ p.name }}</h1>
-            <p class="text-ink-2">
-              @if (named(); as s) {
-                <a
-                  class="-my-2.5 inline-flex min-h-11 items-center underline underline-offset-4"
-                  [routerLink]="['/campo/fincas', s.id]"
-                  >{{ s.name }}</a>,
-              }
-              {{ [p.crop ?? 'Sin cultivo', p.areaHa ? farm.area(p.areaHa, 2) : 'sin superficie'].join(', ') }}
-            </p>
+          <div class="flex min-w-0 items-center gap-3">
+            <mw-crop-texture
+              class="rounded-plot size-12 shrink-0"
+              [crop]="p.crop"
+              [design]="p.design ?? p.cropDesign"
+              [scale]="2.4"
+            />
+            <div class="min-w-0">
+              <h1 class="title text-2xl break-words">{{ p.name }}</h1>
+              <p class="text-ink-2">
+                @if (named(); as s) {
+                  <a
+                    class="-my-2.5 inline-flex min-h-11 items-center underline underline-offset-4"
+                    [routerLink]="['/campo/fincas', s.id]"
+                    >{{ s.name }}</a>,
+                }
+                {{
+                  [p.crop ?? 'Sin cultivo', p.areaHa ? farm.area(p.areaHa, 2) : 'sin superficie'].join(', ')
+                }}
+              </p>
+            </div>
           </div>
           @if (canEdit()) {
             <div class="flex gap-2">

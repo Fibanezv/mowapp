@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 import { filter } from 'rxjs/operators';
+import type { DesignKind } from '../core/designs';
+import { type AutoArt, DesignPicker } from './design-picker';
 import { Field, Form, type Option } from './form';
 import { Icon } from './icon';
 
@@ -11,11 +13,13 @@ export type Values = Record<string, string | boolean>;
 export interface FieldDef {
   key: string;
   label: string;
-  type?: 'text' | 'date' | 'decimal' | 'area' | 'check';
+  type?: 'text' | 'date' | 'decimal' | 'area' | 'check' | 'design';
   options?: Option[];
   suggestions?: readonly string[];
   hint?: string;
   rows?: number;
+  /** Con `type: 'design'`: de qué es el dibujo y cuál sale si no se elige ninguno. */
+  design?: { kind: DesignKind; auto: AutoArt };
   /** Ocupa media fila en pantallas anchas. */
   half?: boolean;
 }
@@ -39,7 +43,7 @@ export interface FormSpec<T> {
 /** Formulario en un diálogo, descrito por sus campos. */
 @Component({
   selector: 'mw-form-dialog',
-  imports: [Field, Icon],
+  imports: [DesignPicker, Field, Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     class: 'bg-surface rounded-plot block max-h-[90dvh] w-xl max-w-[calc(100vw-2rem)] overflow-auto',
@@ -63,11 +67,19 @@ export interface FormSpec<T> {
                   ><span class="text-ink-2 block text-sm">{{ f.hint }}</span></span
                 >
               </label>
+            } @else if (f.design; as d) {
+              <mw-design-picker
+                class="sm:col-span-2"
+                [kind]="d.kind"
+                [auto]="d.auto"
+                [value]="text(f.key)"
+                (valueChange)="set(f.key, $event)"
+              />
             } @else {
               <mw-field
                 [class]="f.half ? '' : 'sm:col-span-2'"
                 [label]="f.label"
-                [type]="f.type ?? 'text'"
+                [type]="plain(f)"
                 [rows]="f.rows ?? 3"
                 [options]="f.options ?? null"
                 [suggestions]="f.suggestions ?? []"
@@ -122,6 +134,9 @@ export class FormDialog {
       });
   }
 
+  protected plain({ type }: FieldDef) {
+    return !type || type === 'check' || type === 'design' ? 'text' : type;
+  }
   protected text(key: string) {
     return String(this.values()[key] ?? '');
   }

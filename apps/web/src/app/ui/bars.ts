@@ -30,7 +30,10 @@ import { Tip } from './tip';
                   @if (b.extraH) {
                     <div
                       class="rounded-t-[4px] border"
-                      style="background: var(--mark-soft); border-color: var(--mark)"
+                      [style.background]="
+                        extraColor() || 'color-mix(in oklab, ' + color() + ' 28%, var(--surface))'
+                      "
+                      [style.border-color]="extraColor() || color()"
                       [style.height.%]="b.extraH"
                     ></div>
                   }
@@ -70,6 +73,8 @@ export class Bars {
   /** Más alto, cuando es el gráfico principal de la página. */
   readonly tall = input(false, { transform: booleanAttribute });
   readonly color = input('var(--mark)');
+  /** El de `extra`. Si no se indica, el mismo color más claro. */
+  readonly extraColor = input('');
   /** Mensaje cuando no hay nada que dibujar. */
   readonly none = input('Sin datos en este periodo.');
   protected readonly empty = computed(

@@ -15,8 +15,8 @@ export class PlotDrawing {
   /** Agranda las plantas cuando el dibujo es pequeño. */
   readonly scale = input(1);
   protected readonly layers = computed(() => {
-    const { corners, family, angle } = this.shape();
-    return field(corners, family, angle, this.scale());
+    const { corners, cover, angle } = this.shape();
+    return field(corners, cover, angle, this.scale());
   });
 }
 
@@ -35,7 +35,7 @@ export class PlotPlan {
   readonly scale = input(1);
   /** Todas se llevan al mismo tamaño: una parcela pequeña se ve con el mismo detalle que una grande. */
   protected readonly view = computed(() => {
-    const { corners, family, angle } = this.shape();
+    const { corners, cover, angle } = this.shape();
     const xs = corners.map((p) => p[0]);
     const ys = corners.map((p) => p[1]);
     const [left, top] = [Math.min(...xs), Math.min(...ys)];
@@ -44,7 +44,7 @@ export class PlotPlan {
     const placed = corners.map(([x, y]): [number, number] => [(x - left) * k, (y - top) * k]);
     return {
       box: `-0.5 -0.5 ${width * k + 1} ${height * k + 1}`,
-      layers: field(placed, family, angle, this.scale()),
+      layers: field(placed, cover, angle, this.scale()),
     };
   });
 }

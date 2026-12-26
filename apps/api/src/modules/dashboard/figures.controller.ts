@@ -139,7 +139,8 @@ export class FiguresController {
 
   /**
    * Una venta es de la parcela y el cultivo de los que se cosechó el lote vendido. Si el lote salió de varias, se reparte
-   * por lo que entró de cada una. Lo que no tiene lote, o su lote no viene de una cosecha, no es de ninguna.
+   * por lo que entró de cada una. Lo que no tiene lote, o su lote no viene de una cosecha, es de la parcela que se
+   * indique en el pedido y del cultivo del artículo; si no se indica, de ninguna.
    */
   private async sales(organizationId: string, date: { gte: Date; lte: Date }): Promise<SalesFigure[]> {
     const orders = await this.db.salesOrder.findMany({
@@ -152,6 +153,9 @@ export class FiguresController {
           select: {
             totalCents: true,
             lotId: true,
+            plotId: true,
+            plot: { select: { farmId: true } },
+            item: { select: { cropId: true } },
             returns: { where: { return: { cancelledAt: null } }, select: { amountCents: true } },
           },
           orderBy: [{ position: 'asc' }, { id: 'asc' }],
@@ -165,7 +169,12 @@ export class FiguresController {
       const parts = o.lines.flatMap((l) => {
         const net = l.totalCents - l.returns.reduce((s, r) => s + r.amountCents, 0);
         const from = (l.lotId && origins.get(l.lotId)) || [
-          { plotId: null, farmId: null, cropId: null, entered: 1 },
+          {
+            plotId: l.plotId,
+            farmId: l.plot?.farmId ?? null,
+            cropId: l.item?.cropId ?? null,
+            entered: 1,
+          },
         ];
         const cents = split(
           net,

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import type { CostSummary, Page } from '@mowapp/shared';
+import { PALE, TONE } from '../core/tones';
 import { areaOf } from '../core/areas';
 import { Crops } from '../core/crops';
 import { Farm } from '../core/farm';
@@ -42,8 +43,6 @@ interface Line {
   edge?: string;
 }
 
-const MARK = 'var(--mark)';
-const GREY = 'var(--ink-2)';
 const sold = (a: Account) => a.paid + a.pending;
 const spent = (a: Account) => a.labour + a.inputs + a.expenses + a.general;
 const some = (cents: number) => (cents ? eur(cents) : '–');
@@ -146,7 +145,13 @@ const some = (cents: number) => (cents ? eur(cents) : '–');
       @if (rows().items.length > 1) {
         <section class="panel mb-4" aria-labelledby="resultado-parcelas">
           <h2 id="resultado-parcelas" class="title border-line border-b px-5 py-4">Por parcela</h2>
-          <mw-table caption="Resultado por parcela" [columns]="columns()" [page]="rows()" [paged]="false" />
+          <mw-table
+            file="Resultado por parcela"
+            caption="Resultado por parcela"
+            [columns]="columns()"
+            [page]="rows()"
+            [paged]="false"
+          />
         </section>
       }
       @if (sees().costs) {
@@ -174,8 +179,10 @@ const some = (cents: number) => (cents ? eur(cents) : '–');
         @if (sees().sales) {
           {{
             whole()
-              ? 'Las ventas son todas las de estas fechas; en la tabla solo salen las de un lote cosechado en una parcela.'
-              : 'Las ventas son de los lotes ' + (cropId() ? 'de este cultivo.' : 'cosechados aquí.')
+              ? 'Las ventas son todas las de estas fechas; en la tabla solo salen las que son de una parcela, por su lote o porque se indica en el pedido.'
+              : 'Las ventas son las de ' +
+                (cropId() ? 'este cultivo' : 'aquí') +
+                ', por el lote vendido o porque se indica en el pedido.'
           }}
         }
         @if (sees().costs) {
@@ -288,13 +295,13 @@ export class Result {
       ...(this.sees().sales
         ? [
             { label: 'Ventas', cents: sold(a), total: true },
-            { label: 'Cobrado', cents: a.paid, fill: MARK, edge: MARK },
-            { label: 'Pendiente de cobro', cents: a.pending, fill: 'var(--mark-soft)', edge: MARK },
+            { label: 'Cobrado', cents: a.paid, fill: TONE.sales, edge: TONE.sales },
+            { label: 'Pendiente de cobro', cents: a.pending, fill: PALE, edge: TONE.sales },
           ]
         : []),
       ...(this.sees().costs
         ? [
-            { label: 'Costes', cents: spent(a), total: true, fill: GREY, edge: GREY },
+            { label: 'Costes', cents: spent(a), total: true, fill: TONE.costs, edge: TONE.costs },
             { label: 'Mano de obra', cents: a.labour },
             { label: 'Material usado', cents: a.inputs },
             { label: this.whole() ? 'Gastos de parcelas' : 'Gastos', cents: a.expenses },
@@ -321,18 +328,49 @@ export class Result {
     { label: 'Parcela', text: (a) => a.name },
     ...(this.sees().sales
       ? [
-          { label: 'Cobrado', numeric: true, text: (a: Account) => some(a.paid) },
-          { label: 'Pendiente', numeric: true, text: (a: Account) => some(a.pending) },
+          {
+            label: 'Cobrado',
+            raw: (a: Account) => a.paid / 100,
+            numeric: true,
+            text: (a: Account) => some(a.paid),
+          },
+          {
+            label: 'Pendiente',
+            raw: (a: Account) => a.pending / 100,
+            numeric: true,
+            text: (a: Account) => some(a.pending),
+          },
         ]
       : []),
     ...(this.sees().costs
       ? [
-          { label: 'Mano de obra', numeric: true, text: (a: Account) => some(a.labour) },
-          { label: 'Material', numeric: true, text: (a: Account) => some(a.inputs) },
-          { label: 'Gastos', numeric: true, text: (a: Account) => some(a.expenses) },
+          {
+            label: 'Mano de obra',
+            raw: (a: Account) => a.labour / 100,
+            numeric: true,
+            text: (a: Account) => some(a.labour),
+          },
+          {
+            label: 'Material',
+            raw: (a: Account) => a.inputs / 100,
+            numeric: true,
+            text: (a: Account) => some(a.inputs),
+          },
+          {
+            label: 'Gastos',
+            raw: (a: Account) => a.expenses / 100,
+            numeric: true,
+            text: (a: Account) => some(a.expenses),
+          },
         ]
       : []),
-    { label: this.title(), numeric: true, text: (a) => eur(this.balance(a)) },
+    {
+      label: this.title(),
+      main: true,
+      raw: (a) => this.balance(a) / 100,
+      numeric: true,
+      text: (a) => eur(this.balance(a)),
+    },
     {
       label: this.metres() ? 'Por m²' : 'Por hectárea',
       numeric: true,

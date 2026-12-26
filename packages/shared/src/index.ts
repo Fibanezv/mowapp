@@ -1,5 +1,6 @@
 export * from './catalog.js';
 export * from './crops.js';
+export * from './designs.js';
 export * from './inputs.js';
 export * from './geo.js';
 export * from './field.js';

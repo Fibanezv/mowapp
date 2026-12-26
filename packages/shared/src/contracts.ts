@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ActivityKind, Irrigation, ItemCategory } from './catalog.js';
+import type { FarmDesign, LandDesign } from './designs.js';
 import type { TaskView } from './work.js';
 
 /** Parámetros comunes a todos los listados. */
@@ -51,6 +52,9 @@ export interface PlotView {
   soil: string | null;
   /** Catastro o SIGPAC. */
   reference: string | null;
+  /** El elegido para la parcela o, si no, para su cultivo. */
+  design: LandDesign | null;
+  cropDesign: LandDesign | null;
   notes: string | null;
   archived: boolean;
   center: Position | null;
@@ -68,7 +72,7 @@ export interface StockView {
 
 /** Lo que comparten todas las pantallas: las fincas en uso, sus parcelas y las tareas. */
 export interface Dashboard {
-  farms: { id: string; name: string }[];
+  farms: { id: string; name: string; design: FarmDesign | null }[];
   plots: PlotView[];
   tasks: TaskView[];
 }

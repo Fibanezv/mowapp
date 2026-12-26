@@ -1,21 +1,23 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import type { ItemView, LotView, Page } from '@mowapp/shared';
-import { expiry, longDate, quantity } from '../core/format';
+import { dayDiff, expiry, longDate, quantity } from '../core/format';
 import { live } from '../core/records';
-import { Amounts } from '../ui/amounts';
+import { Shares } from '../ui/shares';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { LOT_TABS, Tabs } from '../ui/tabs';
+import { Tag, type Tone } from '../ui/tag';
+import { topParts } from '../core/shares';
 import { Tile } from '../ui/tile';
 import { StockMetrics } from '../widgets/stock-metrics';
-import { type Check, Checks, expiryChecks } from './checks';
 import { type ListItem, Listing } from '../widgets/listing';
 import { PageTitle } from '../shell/page-title';
 
 /** Los lotes que tienen algo, de dónde vienen y cuándo caducan. */
 @Component({
   selector: 'mw-lots-summary',
-  imports: [Amounts, Checks, Listing, PageTitle, Scene, State, StockMetrics, Tabs, Tile],
+  imports: [Shares, Listing, PageTitle, Scene, State, StockMetrics, Tabs, Tag, Tile, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center"><h1 mwTitle>Lotes</h1></header>
@@ -49,20 +51,37 @@ import { PageTitle } from '../shell/page-title';
         [from]="from() ?? ''"
         [to]="to() ?? ''"
       />
-      <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="checks().length">
+      <div class="grid gap-4">
         <mw-tile title="De dónde viene lo que queda">
-          <div class="grid gap-x-10 gap-y-6 2xl:grid-cols-2">
-            @for (g of origins(); track g.name) {
-              <section [attr.aria-label]="g.name">
-                <h3 class="text-ink-2 mb-3 text-sm font-semibold">{{ g.name }}</h3>
-                <mw-amounts [items]="g.rows" />
-              </section>
-            } @empty {
-              <p class="text-ink-2">No quedan existencias en ningún lote.</p>
-            }
-          </div>
+          @if (origins().length) {
+            <mw-shares single="Todo de" [items]="origins()" />
+          } @else {
+            <p class="text-ink-2">No quedan existencias en ningún lote.</p>
+          }
         </mw-tile>
-        <mw-checks [checks]="checks()" />
+        @if (ends().length) {
+          <mw-tile title="Caducidades" [note]="undated()">
+            <ul class="grid gap-x-10 lg:grid-cols-2">
+              @for (e of ends(); track e.id) {
+                <li class="border-line border-t">
+                  <a
+                    class="group flex min-h-13 items-center justify-between gap-3 py-2"
+                    [routerLink]="['/almacen/lotes', e.id]"
+                    ><span class="min-w-0 leading-snug"
+                      ><span class="block font-medium underline-offset-4 group-hover:underline">{{
+                        e.code
+                      }}</span
+                      ><span class="text-ink-2 text-sm">{{ e.detail }}</span></span
+                    ><span class="text-right"
+                      ><mw-tag [tone]="e.tone">{{ e.left }}</mw-tag
+                      ><span class="text-ink-2 block text-sm whitespace-nowrap">{{ e.date }}</span></span
+                    ></a
+                  >
+                </li>
+              }
+            </ul>
+          </mw-tile>
+        }
       </div>
       @if (stocked().length) {
         <mw-listing title="Listado de lotes" label="Lotes con existencias" [items]="cards()" />
@@ -85,6 +104,27 @@ export class LotsSummaryPage {
       .items.filter((l) => l.quantity)
       .sort((a, b) => (a.expiresAt ?? '9').localeCompare(b.expiresAt ?? '9') || a.code.localeCompare(b.code)),
   );
+  /** Los que caducan, del más próximo al más lejano. */
+  protected readonly ends = computed(() =>
+    this.stocked()
+      .filter((l) => l.expiresAt)
+      .slice(0, 8)
+      .map((l) => {
+        const days = dayDiff(l.expiresAt!);
+        return {
+          id: l.id,
+          code: l.code,
+          detail: `${l.item}, ${quantity(l.quantity, l.unit)}`,
+          date: longDate(l.expiresAt!),
+          left: days < 0 ? 'Caducado' : !days ? 'Hoy' : days === 1 ? 'Mañana' : `En ${days} días`,
+          tone: (days < 0 ? 'warn' : days <= 30 ? 'wait' : 'idle') as Tone,
+        };
+      }),
+  );
+  protected readonly undated = computed(() => {
+    const n = this.stocked().filter((l) => !l.expiresAt).length;
+    return n ? `${n} ${n === 1 ? 'lote' : 'lotes'} sin fecha` : '';
+  });
   protected readonly cards = computed(() =>
     this.stocked().map((lot): ListItem => {
       const end = lot.expiresAt ? expiry(lot.expiresAt) : null;
@@ -116,28 +156,21 @@ export class LotsSummaryPage {
       item.plots.set(name, { n: plot.n + l.quantity, lots: plot.lots + 1 });
       items.set(l.item, item);
     }
-    return [...items].map(([name, { unit, plots }]) => ({
-      name,
-      rows: [...plots]
+    return [...items].map(([name, { unit, plots }]) => {
+      const write = (n: number) => quantity(+n.toFixed(3), unit);
+      const parts = [...plots]
         .map(([plot, p]) => ({
           name: plot,
           value: p.n,
-          text: quantity(+p.n.toFixed(3), unit),
-          detail: p.lots === 1 ? '1 lote' : `${p.lots} lotes`,
+          text: `${write(p.n)} en ${p.lots === 1 ? 'un lote' : `${p.lots} lotes`}`,
         }))
-        .sort((a, b) => b.value - a.value),
-    }));
+        .sort((a, b) => b.value - a.value);
+      return {
+        id: name,
+        name,
+        total: write(parts.reduce((s, p) => s + p.value, 0)),
+        parts: topParts(parts, 4, write),
+      };
+    });
   });
-  protected readonly checks = computed((): Check[] => [
-    ...expiryChecks(this.stocked()),
-    ...this.stocked()
-      .filter((l) => !l.origins.length && this.products().has(l.itemId))
-      .map((l) => ({
-        id: `origen-${l.id}`,
-        name: `Lote ${l.code}`,
-        text: 'No viene de una cosecha anotada',
-        link: ['/almacen/lotes', l.id],
-        warn: false,
-      })),
-  ]);
 }

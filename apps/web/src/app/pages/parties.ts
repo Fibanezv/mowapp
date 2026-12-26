@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import type { CustomerView, SupplierView } from '@mowapp/shared';
 import { money, num } from '../core/format';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
+import { type Column, DataTable, whole } from '../ui/data-table';
 import { Icon } from '../ui/icon';
-import { Initials } from '../ui/initials';
+import type { Action } from '../ui/more';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { CUSTOMER_TABS, SUPPLIER_TABS, Tabs } from '../ui/tabs';
@@ -16,13 +17,25 @@ import { PageTitle } from '../shell/page-title';
 
 type Party = CustomerView | SupplierView;
 const isCustomer = (p: Party): p is CustomerView => 'soldCents' in p;
+const count = <T>(label: string, of: (row: T) => number): Column<T> => ({
+  label,
+  numeric: true,
+  text: (row) => num(of(row)),
+  raw: of,
+});
+const amount = <T>(label: string, of: (row: T) => number): Column<T> => ({
+  label,
+  numeric: true,
+  text: (row) => (of(row) ? money(of(row)) : '–'),
+  raw: (row) => of(row) / 100,
+});
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const phoneLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
 /** Cada cliente o cada proveedor con sus datos y sus cifras, según la ruta. Aquí se editan y se archivan. */
 @Component({
   selector: 'mw-parties',
-  imports: [Archived, Icon, Initials, PageTitle, RouterLink, Scene, State, Tabs],
+  imports: [Archived, DataTable, Icon, PageTitle, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -69,87 +82,24 @@ const phoneLink = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
       } @else if (!list.hasValue()) {
         <mw-state class="panel p-5" kind="loading" />
       } @else {
-        <ul class="grid gap-4 xl:grid-cols-2">
-          @for (r of rows(); track r.party.id) {
-            <li class="panel flex min-w-0 flex-col p-4 sm:p-5">
-              <div class="flex items-start gap-3">
-                <mw-initials class="size-11 rounded-full" [name]="r.party.name" />
-                <div class="min-w-0 flex-1">
-                  <h2 class="title min-w-0 text-lg">
-                    <a
-                      class="-my-2 inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
-                      [routerLink]="[text().path, r.party.id]"
-                      ><span class="min-w-0 break-words">{{ r.party.name }}</span
-                      ><mw-icon class="shrink-0" name="right" [size]="18"
-                    /></a>
-                  </h2>
-                  <p class="text-ink-2 flex flex-wrap gap-x-4 text-sm">
-                    @for (c of r.contact; track c.text) {
-                      @if (c.href) {
-                        <a class="break-all underline underline-offset-4" [href]="c.href">{{ c.text }}</a>
-                      } @else {
-                        <span class="break-words">{{ c.text }}</span>
-                      }
-                    } @empty {
-                      <span>Sin datos de contacto</span>
-                    }
-                  </p>
-                </div>
-              </div>
-              <dl class="my-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-                @for (f of r.facts; track f.label) {
-                  <div>
-                    <dt class="text-ink-2 text-sm">{{ f.label }}</dt>
-                    <dd class="font-medium whitespace-nowrap tabular-nums">{{ f.text }}</dd>
-                  </div>
-                }
-              </dl>
-              @if (canEdit()) {
-                <div class="mt-auto flex flex-wrap gap-2">
-                  @if (archived()) {
-                    <button
-                      class="btn btn-quiet"
-                      [attr.aria-label]="'Recuperar ' + r.party.name"
-                      (click)="restore(r.party)"
-                    >
-                      <mw-icon name="undo" [size]="18" />Recuperar
-                    </button>
-                  } @else {
-                    <button
-                      class="btn btn-primary"
-                      [attr.aria-label]="text().next + ' de ' + r.party.name"
-                      (click)="start(r.party)"
-                    >
-                      <mw-icon name="plus" [size]="18" />{{ text().next }}
-                    </button>
-                    <button
-                      class="btn btn-edit"
-                      [attr.aria-label]="'Editar ' + r.party.name"
-                      (click)="edit(r.party)"
-                    >
-                      <mw-icon name="edit" [size]="18" />Editar
-                    </button>
-                    <button
-                      class="btn btn-archive"
-                      [attr.aria-label]="'Archivar ' + r.party.name"
-                      (click)="archive(r.party)"
-                    >
-                      <mw-icon name="archive" [size]="18" />Archivar
-                    </button>
-                  }
-                </div>
-              }
-            </li>
-          } @empty {
-            <li class="panel p-5 xl:col-span-2">
-              <mw-state [title]="empty().title" [text]="empty().text">
-                @if (empty().first) {
-                  <mw-scene [name]="group() === 'customers' ? 'customers' : 'store'" />
-                }
-              </mw-state>
-            </li>
-          }
-        </ul>
+        @if (rows().length) {
+          <mw-table
+            class="panel"
+            [caption]="text().title"
+            [file]="text().title"
+            [columns]="columns()"
+            [page]="page()"
+            [paged]="false"
+            [link]="to"
+            [actions]="canEdit() ? actions : null"
+          />
+        } @else {
+          <mw-state class="panel p-5" [title]="empty().title" [text]="empty().text">
+            @if (empty().first) {
+              <mw-scene [name]="group() === 'customers' ? 'customers' : 'store'" />
+            }
+          </mw-state>
+        }
       }
     </section>
   `,
@@ -197,22 +147,45 @@ export class PartiesPage {
   ]);
   protected readonly rows = computed(() => {
     const words = plain(this.q()).split(/\s+/).filter(Boolean);
-    return this.all()
-      .filter(
-        (p) =>
-          (this.mostrar() !== 'pendiente' || this.owes(p)) &&
-          words.every((w) => plain(`${p.name} ${p.taxId ?? ''} ${p.phone ?? ''}`).includes(w)),
-      )
-      .map((party) => ({
-        party,
-        contact: [
-          ...(party.phone ? [{ text: party.phone, href: phoneLink(party.phone) }] : []),
-          ...(party.email ? [{ text: party.email, href: `mailto:${party.email}` }] : []),
-          ...(party.address ? [{ text: party.address, href: '' }] : []),
-        ],
-        facts: this.facts(party),
-      }));
+    return this.all().filter(
+      (p) =>
+        (this.mostrar() !== 'pendiente' || this.owes(p)) &&
+        words.every((w) => plain(`${p.name} ${p.taxId ?? ''} ${p.phone ?? ''}`).includes(w)),
+    );
   });
+  protected readonly page = computed(() => whole(this.rows()));
+  protected readonly columns = computed((): Column<Party>[] => [
+    { label: this.group() === 'customers' ? 'Cliente' : 'Proveedor', text: (p) => p.name },
+    { label: 'Teléfono', whole: true, text: (p) => p.phone ?? '–' },
+    { label: 'Correo', spare: true, text: (p) => p.email ?? '–' },
+    ...(this.rows().some((p) => p.address)
+      ? [{ label: 'Dirección', spare: true, text: (p: Party) => p.address ?? '–' }]
+      : []),
+    ...((this.group() === 'customers'
+      ? [
+          count('Pedidos', (p: CustomerView) => p.orders),
+          amount('Ventas', (p: CustomerView) => p.soldCents),
+          amount('Cobrado', (p: CustomerView) => p.paidCents),
+          { ...amount('Pendiente', (p: CustomerView) => p.soldCents - p.paidCents), main: true },
+        ]
+      : [
+          count('Compras', (p: SupplierView) => p.purchases),
+          { ...amount('Importe comprado', (p: SupplierView) => p.boughtCents), main: true },
+          amount('Gastos', (p: SupplierView) => p.spentCents),
+        ]) as Column<Party>[]),
+  ]);
+  protected readonly actions = (p: Party): Action[] =>
+    this.archived()
+      ? [{ label: 'Recuperar', icon: 'undo', run: () => this.restore(p) }]
+      : [
+          { label: this.text().next, icon: 'plus', run: () => this.start(p) },
+          ...(p.phone
+            ? [{ label: 'Llamar', icon: 'phone' as const, run: () => (location.href = phoneLink(p.phone!)) }]
+            : []),
+          { label: 'Editar', icon: 'edit', run: () => this.edit(p) },
+          { label: 'Archivar', icon: 'archive', run: () => this.archive(p) },
+        ];
+  protected readonly to = (p: Party) => [this.text().path, p.id];
   protected readonly empty = computed(() => {
     if (this.q() || this.mostrar())
       return {
@@ -234,22 +207,6 @@ export class PartiesPage {
         };
   });
 
-  private facts(p: Party) {
-    if (!isCustomer(p))
-      return [
-        { label: 'Compras', text: num(p.purchases) },
-        { label: 'Importe comprado', text: money(p.boughtCents) },
-        { label: 'Gastos', text: num(p.expenses) },
-        { label: 'Importe de gastos', text: money(p.spentCents) },
-      ];
-    const left = p.soldCents - p.paidCents;
-    return [
-      { label: 'Pedidos', text: num(p.orders) },
-      { label: 'Ventas', text: money(p.soldCents) },
-      { label: 'Cobrado', text: money(p.paidCents) },
-      { label: left < 0 ? 'A devolver' : 'Pendiente', text: money(Math.abs(left)) },
-    ];
-  }
   protected search(event: Event) {
     this.q.set((event.target as HTMLInputElement).value);
   }

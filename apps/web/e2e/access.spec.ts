@@ -5,7 +5,7 @@ test.describe('sin sesión', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test('pide entrar y vuelve a la página que se quería ver', async ({ page }) => {
-    await page.goto('/labores/detalle?kind=riego');
+    await page.goto('/campo/labores/detalle?kind=riego');
     await expect(page).toHaveURL(/entrar\?volver=/);
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page.getByText('Escribe un correo válido')).toBeVisible();

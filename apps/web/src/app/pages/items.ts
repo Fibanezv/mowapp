@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { isLow, ITEM_CATEGORY_LABELS, type ItemCategory, type ItemView } from '@mowapp/shared';
 import { num, price, quantity } from '../core/format';
 import { live, Records } from '../core/records';
 import { Session } from '../core/session';
 import { inGroup, type StockGroup } from '../core/stock';
 import { stockYear } from '../core/stock-figures';
-import { Goods } from '../ui/goods';
+import { type Column, DataTable, whole } from '../ui/data-table';
 import { Icon } from '../ui/icon';
+import type { Action } from '../ui/more';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { MATERIAL_TABS, PRODUCT_TABS, Tabs } from '../ui/tabs';
@@ -15,12 +16,13 @@ import { Archived } from '../widgets/archived';
 import { Editors, free } from './editors';
 import { PageTitle } from '../shell/page-title';
 
+const valueOf = (i: ItemView) => +((i.unitCost ?? 0) * i.quantity).toFixed(2);
 const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Cada artículo con sus datos: el material o los productos cosechados, según la ruta. Aquí se editan y se archivan. */
 @Component({
   selector: 'mw-items',
-  imports: [Archived, Goods, Icon, PageTitle, RouterLink, Scene, State, Tabs],
+  imports: [Archived, DataTable, Icon, PageTitle, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -69,89 +71,24 @@ const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCa
       } @else if (!list.hasValue()) {
         <mw-state class="panel p-5" kind="loading" />
       } @else {
-        <ul class="grid gap-4 xl:grid-cols-2">
-          @for (r of rows(); track r.item.id) {
-            <li class="panel grid min-w-0 overflow-hidden sm:grid-cols-[9rem_minmax(0,1fr)]">
-              <mw-goods class="h-24 sm:h-full" [item]="r.item" />
-              <div class="flex min-w-0 flex-col p-4 sm:p-5">
-                <div class="flex items-start justify-between gap-3">
-                  <h2 class="title min-w-0 text-lg">
-                    <a
-                      class="-my-2 inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
-                      [routerLink]="['/almacen/articulos', r.item.id]"
-                      ><span class="min-w-0 break-words">{{ r.item.name }}</span
-                      ><mw-icon class="shrink-0" name="right" [size]="18"
-                    /></a>
-                  </h2>
-                  <p class="figure text-xl whitespace-nowrap">{{ quantity(r.item.quantity, r.item.unit) }}</p>
-                </div>
-                <p class="text-ink-2 text-sm">{{ r.detail }}</p>
-                @if (r.low) {
-                  <p class="text-danger text-sm font-semibold">Bajo mínimo</p>
-                }
-                <dl class="my-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-                  @for (f of r.facts; track f.label) {
-                    <div>
-                      <dt class="text-ink-2 text-sm">{{ f.label }}</dt>
-                      <dd class="font-medium whitespace-nowrap tabular-nums">{{ f.text }}</dd>
-                    </div>
-                  }
-                </dl>
-                @if (canEdit()) {
-                  <div class="mt-auto flex flex-wrap gap-2">
-                    @if (archived()) {
-                      <button
-                        class="btn btn-quiet"
-                        [attr.aria-label]="'Recuperar ' + r.item.name"
-                        (click)="restore(r.item)"
-                      >
-                        <mw-icon name="undo" [size]="18" />Recuperar
-                      </button>
-                    } @else {
-                      <button
-                        class="btn btn-quiet"
-                        [attr.aria-label]="'Entrada de ' + r.item.name"
-                        (click)="editors.movement(r.item, 'entrada')"
-                      >
-                        Entrada
-                      </button>
-                      <button
-                        class="btn btn-quiet"
-                        [disabled]="!free(r.item)"
-                        [attr.aria-label]="'Salida de ' + r.item.name"
-                        (click)="editors.movement(r.item, 'salida')"
-                      >
-                        Salida
-                      </button>
-                      <button
-                        class="btn btn-edit"
-                        [attr.aria-label]="'Editar ' + r.item.name"
-                        (click)="editors.item(r.item)"
-                      >
-                        <mw-icon name="edit" [size]="18" />Editar
-                      </button>
-                      <button
-                        class="btn btn-archive"
-                        [attr.aria-label]="'Archivar ' + r.item.name"
-                        (click)="archive(r.item)"
-                      >
-                        <mw-icon name="archive" [size]="18" />Archivar
-                      </button>
-                    }
-                  </div>
-                }
-              </div>
-            </li>
-          } @empty {
-            <li class="panel p-5 xl:col-span-2">
-              <mw-state [title]="empty().title" [text]="empty().text">
-                @if (empty().first) {
-                  <mw-scene [name]="group() === 'harvest' ? 'harvest' : 'store'" />
-                }
-              </mw-state>
-            </li>
-          }
-        </ul>
+        @if (rows().length) {
+          <mw-table
+            class="panel"
+            [caption]="text().title"
+            [file]="text().title"
+            [columns]="columns()"
+            [page]="page()"
+            [paged]="false"
+            [link]="to"
+            [actions]="canEdit() ? actions : null"
+          />
+        } @else {
+          <mw-state class="panel p-5" [title]="empty().title" [text]="empty().text">
+            @if (empty().first) {
+              <mw-scene [name]="group() === 'harvest' ? 'harvest' : 'store'" />
+            }
+          </mw-state>
+        }
         @if (rows().length && !archived()) {
           <p class="text-ink-2 mt-3 text-sm">
             {{
@@ -177,8 +114,6 @@ export class ItemsPage {
   private readonly records = inject(Records);
   private readonly session = inject(Session);
   private readonly router = inject(Router);
-  protected readonly quantity = quantity;
-  protected readonly free = free;
   protected readonly q = signal('');
   protected readonly filter = computed(() => this.mostrar() ?? '');
   protected readonly canEdit = computed(() => this.session.can('stock.manage'));
@@ -219,37 +154,87 @@ export class ItemsPage {
   protected readonly rows = computed(() => {
     const words = plain(this.q()).split(/\s+/).filter(Boolean);
     const filter = this.filter();
-    const moves = this.year.shown()?.rows ?? [];
-    return this.items()
-      .filter(
-        (i) =>
-          (!filter || (filter === 'low' ? isLow(i) : i.category === filter)) &&
-          words.every((w) => plain(`${i.name} ${i.crop ?? ''}`).includes(w)),
-      )
-      .map((item) => {
-        const own = moves.filter((r) => r.itemId === item.id);
-        const sum = (rows: typeof own) => {
-          if (!this.year.shown()) return this.year.failed() ? '–' : '…';
-          const total = +rows.reduce((s, r) => s + r.quantity, 0).toFixed(3);
-          return total ? quantity(total, item.unit) : '–';
-        };
-        return {
-          item,
-          low: isLow(item),
-          detail: [ITEM_CATEGORY_LABELS[item.category], item.crop].filter(Boolean).join(', '),
-          facts: [
-            { label: 'Entradas', text: sum(own.filter((r) => r.flow === 'in')) },
-            { label: 'Salidas', text: sum(own.filter((r) => r.flow !== 'in')) },
-            { label: 'Mínimo', text: item.min ? quantity(item.min, item.unit) : 'Sin aviso' },
-            ...(item.reserved ? [{ label: 'En pedidos', text: quantity(item.reserved, item.unit) }] : []),
-            ...(item.trackLots ? [{ label: 'Lotes', text: num(item.lots.length) }] : []),
-            ...(item.unitCost !== null
-              ? [{ label: 'Valor', text: price(+(item.unitCost * item.quantity).toFixed(2)) }]
-              : []),
-          ],
-        };
-      });
+    return this.items().filter(
+      (i) =>
+        (!filter || (filter === 'low' ? isLow(i) : i.category === filter)) &&
+        words.every((w) => plain(`${i.name} ${i.crop ?? ''}`).includes(w)),
+    );
   });
+  protected readonly page = computed(() => whole(this.rows()));
+  protected readonly columns = computed((): Column<ItemView>[] => {
+    const rows = this.rows();
+    return [
+      { label: 'Artículo', text: (i) => i.name },
+      this.group() === 'harvest'
+        ? { label: 'Cultivo', text: (i) => i.crop ?? '–' }
+        : { label: 'Tipo', text: (i) => ITEM_CATEGORY_LABELS[i.category] },
+      ...(rows.some(isLow)
+        ? [
+            {
+              label: 'Aviso',
+              text: (i: ItemView) => (isLow(i) ? 'Bajo mínimo' : ''),
+              tag: (i: ItemView) => (isLow(i) ? ('warn' as const) : null),
+            },
+          ]
+        : []),
+      { label: 'Hay', numeric: true, main: true, text: (i) => quantity(i.quantity, i.unit) },
+      { label: 'Mínimo', numeric: true, text: (i) => (i.min ? quantity(i.min, i.unit) : '–') },
+      ...(rows.some((i) => i.reserved)
+        ? [
+            {
+              label: 'En pedidos',
+              numeric: true,
+              text: (i: ItemView) => (i.reserved ? quantity(i.reserved, i.unit) : '–'),
+            },
+          ]
+        : []),
+      ...(rows.some((i) => i.trackLots)
+        ? [
+            {
+              label: 'Lotes',
+              numeric: true,
+              text: (i: ItemView) => (i.trackLots ? num(i.lots.length) : '–'),
+            },
+          ]
+        : []),
+      { label: 'Entradas', numeric: true, text: (i) => this.moved(i, true) },
+      { label: 'Salidas', numeric: true, text: (i) => this.moved(i, false) },
+      // Solo a quien lleva el almacén.
+      ...(this.canEdit()
+        ? [
+            {
+              label: 'Valor',
+              numeric: true,
+              text: (i: ItemView) => (i.unitCost === null ? '–' : price(valueOf(i))),
+              raw: (i: ItemView) => (i.unitCost === null ? null : valueOf(i)),
+            },
+          ]
+        : []),
+    ];
+  });
+  protected readonly actions = (i: ItemView): Action[] =>
+    this.archived()
+      ? [{ label: 'Recuperar', icon: 'undo', run: () => this.restore(i) }]
+      : [
+          { label: 'Anotar entrada', icon: 'plus', run: () => this.editors.movement(i, 'entrada') },
+          {
+            label: 'Anotar salida',
+            icon: 'minus',
+            disabled: !free(i),
+            run: () => this.editors.movement(i, 'salida'),
+          },
+          { label: 'Editar', icon: 'edit', run: () => this.editors.item(i) },
+          { label: 'Archivar', icon: 'archive', run: () => this.archive(i) },
+        ];
+  private moved(item: ItemView, entries: boolean) {
+    const rows = this.year.shown()?.rows;
+    if (!rows) return this.year.failed() ? '–' : '…';
+    const total = rows
+      .filter((r) => r.itemId === item.id && (r.flow === 'in') === entries)
+      .reduce((s, r) => s + r.quantity, 0);
+    return total ? quantity(+total.toFixed(3), item.unit) : '–';
+  }
+  protected readonly to = (i: ItemView) => ['/almacen/articulos', i.id];
   protected readonly empty = computed(() => {
     if (this.q() || this.filter())
       return {

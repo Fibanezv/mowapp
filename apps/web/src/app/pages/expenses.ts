@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS } from '@mowapp/shared';
+import { chosen, Filters } from '../ui/filters';
 import { DateRange } from '../ui/date-range';
 import { Icon } from '../ui/icon';
 import { CropPicker } from '../widgets/crop';
@@ -12,7 +13,7 @@ import { PageTitle } from '../shell/page-title';
 /** Los filtros viven en la dirección, como en los pedidos. */
 @Component({
   selector: 'mw-expenses-page',
-  imports: [CropPicker, DateRange, ExpenseList, Icon, PageTitle, PlacePicker, RouterLink],
+  imports: [Filters, CropPicker, DateRange, ExpenseList, Icon, PageTitle, PlacePicker, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium" routerLink="/costes"
@@ -22,8 +23,8 @@ import { PageTitle } from '../shell/page-title';
       <h1 mwTitle>Gastos</h1>
       <button class="btn btn-primary" (click)="editors.expense()"><mw-icon name="plus" />Anotar gasto</button>
     </header>
-    <div class="mb-4 flex flex-wrap items-end gap-3">
-      <label class="basis-64 max-sm:w-full max-sm:basis-full"
+    <mw-filters class="mb-4" [count]="chosen(category(), farmId(), plotId(), cropId(), from() || to())">
+      <label search class="basis-64 max-sm:w-full max-sm:basis-full"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
         <input
           class="field"
@@ -54,11 +55,12 @@ import { PageTitle } from '../shell/page-title';
       @if (active()) {
         <button class="btn btn-quiet" (click)="clear()">Quitar filtros</button>
       }
-    </div>
+    </mw-filters>
     <mw-expenses class="panel" [filters]="filters()" />
   `,
 })
 export class ExpensesPage {
+  protected readonly chosen = chosen;
   readonly q = input<string>();
   readonly category = input<string>();
   readonly farmId = input<string>();

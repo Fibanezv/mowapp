@@ -17,13 +17,13 @@ const WINDS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
 /** De dónde viene el viento. */
 export const windFrom = (degrees: number) => WINDS[Math.round(degrees / 45) % 8]!;
 
-/** Lo que obliga a cambiar planes. */
-export function alertsOf<T extends Pick<Day, 'min' | 'gustMax'>>(days: T[], name: (day: T) => string) {
-  const names = (list: T[]) => list.map(name).join(', ');
-  const frost = days.filter((d) => d.min <= 0);
-  const wind = days.filter((d) => d.gustMax >= STRONG_WIND);
-  const list: { icon: IconName; text: string }[] = [];
-  if (frost.length) list.push({ icon: 'frost', text: `Helada: ${names(frost)}` });
-  if (wind.length) list.push({ icon: 'wind', text: `Viento fuerte: ${names(wind)}` });
-  return list;
-}
+/** Lo que obliga a cambiar planes ese día. */
+export const alertsOf = ({
+  min,
+  gustMax,
+}: Pick<Day, 'min' | 'gustMax'>): { icon: IconName; text: string }[] => [
+  ...(min <= 0 ? [{ icon: 'frost' as const, text: 'Helada' }] : []),
+  ...(gustMax >= STRONG_WIND
+    ? [{ icon: 'wind' as const, text: `Viento fuerte, hasta ${whole(gustMax)} km/h` }]
+    : []),
+];

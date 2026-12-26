@@ -1,8 +1,10 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import type { LandDesign } from '@mowapp/shared';
 import type { Good } from '../art/goods';
 import type { PlotShape } from '../core/series';
 import type { Site } from '../core/sites';
 import { CropTexture } from './crop-texture';
+import { FarmArt } from './farm-art';
 import { Goods } from './goods';
 import { Initials } from './initials';
 import { PlotDrawing, PlotPlan } from './plot-drawing';
@@ -12,6 +14,8 @@ export interface ListArt {
   goods?: Good[];
   /** Nombres de cultivos; `null`, tierra sin sembrar. */
   crops?: (string | null)[];
+  /** Terreno elegido a mano, en lugar de los cultivos. */
+  land?: LandDesign | null;
   site?: Site;
   plot?: PlotShape | null;
 }
@@ -19,7 +23,7 @@ export interface ListArt {
 /** El dibujo de un elemento en un listado: en la tarjeta, a todo el ancho; en la fila, en miniatura. */
 @Component({
   selector: 'mw-list-art',
-  imports: [CropTexture, Goods, Initials, PlotDrawing, PlotPlan],
+  imports: [CropTexture, FarmArt, Goods, Initials, PlotDrawing, PlotPlan],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex items-stretch overflow-hidden bg-(--land)', 'aria-hidden': 'true' },
   template: `
@@ -27,10 +31,14 @@ export interface ListArt {
       @for (g of goods(); track $index) {
         <mw-goods class="min-w-0 flex-1" [close]="small()" [item]="g" />
       }
+    } @else if (art().land; as land) {
+      <mw-crop-texture class="min-w-0 flex-1" [wide]="!small()" [crop]="null" [design]="land" />
     } @else if (crops().length) {
       @for (c of crops(); track $index) {
         <mw-crop-texture class="min-w-0 flex-1" [wide]="!small() && crops().length === 1" [crop]="c" />
       }
+    } @else if (art().site?.design; as design) {
+      <mw-farm-art class="min-w-0 flex-1" [design]="design" />
     } @else if (art().site?.scene?.shapes?.length) {
       <svg
         class="h-full w-full"

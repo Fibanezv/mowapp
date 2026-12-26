@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, signal } from '@angular/core';
 import type { Page, TaskView } from '@mowapp/shared';
-import { num } from '../core/format';
 import { live } from '../core/records';
-import { Icon } from '../ui/icon';
+import { Pager } from '../ui/pager';
 import { State } from '../ui/state';
 import { TaskRow } from '../widgets/task-row';
 
@@ -11,7 +10,7 @@ const PER_PAGE = 20;
 /** Tareas de una finca o de una parcela, pendientes o hechas. */
 @Component({
   selector: 'mw-task-list',
-  imports: [Icon, State, TaskRow],
+  imports: [Pager, State, TaskRow],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -43,31 +42,13 @@ const PER_PAGE = 20;
           </li>
         }
       </ul>
-      @if (pages() > 1) {
-        <nav
-          class="border-line flex flex-wrap items-center justify-between gap-3 border-t p-4"
-          aria-label="Páginas"
-        >
-          <p class="text-ink-2">Página {{ page() }} de {{ pages() }}, {{ num(data()!.total) }} tareas</p>
-          <div class="flex gap-2">
-            <button
-              class="btn btn-quiet btn-icon"
-              aria-label="Página anterior"
-              [disabled]="page() <= 1"
-              (click)="page.set(page() - 1)"
-            >
-              <mw-icon name="left" />
-            </button>
-            <button
-              class="btn btn-quiet btn-icon"
-              aria-label="Página siguiente"
-              [disabled]="page() >= pages()"
-              (click)="page.set(page() + 1)"
-            >
-              <mw-icon name="right" />
-            </button>
-          </div>
-        </nav>
+      @if (data()!.total) {
+        <mw-pager
+          [page]="data()!.page"
+          [pageSize]="data()!.pageSize"
+          [total]="data()!.total"
+          (go)="page.set($event)"
+        />
       }
     }
   `,
@@ -75,7 +56,6 @@ const PER_PAGE = 20;
 export class TaskList {
   /** Finca o parcela. */
   readonly filters = input.required<Record<string, string>>();
-  protected readonly num = num;
   protected readonly done = signal(false);
   protected readonly page = linkedSignal({
     source: () => [this.filters(), this.done()],
@@ -95,5 +75,4 @@ export class TaskList {
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),
     computation: (now, before) => now ?? before?.value ?? null,
   });
-  protected readonly pages = computed(() => Math.ceil((this.data()?.total ?? 0) / PER_PAGE));
 }

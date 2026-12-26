@@ -17,7 +17,7 @@ import { todayIso } from '../core/format';
     </p>
     @if (days(); as d) {
       <div class="bg-sunken mt-1.5 h-2.5 rounded-[3px]" aria-hidden="true">
-        <div class="h-full rounded-[3px]" style="background: var(--mark)" [style.width.%]="d.share"></div>
+        <div class="h-full rounded-[3px]" style="background: var(--harvest)" [style.width.%]="d.share"></div>
       </div>
     }
   `,

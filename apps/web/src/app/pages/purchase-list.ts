@@ -10,8 +10,10 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { type Page, PURCHASE_STATUS_LABELS, type PurchaseView } from '@mowapp/shared';
+import { PURCHASE_TONES } from '../ui/tag';
+import { everything } from '../core/sheet';
 import { longDate, money } from '../core/format';
-import { live } from '../core/records';
+import { live, Records } from '../core/records';
 import { type Column, DataTable } from '../ui/data-table';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
@@ -33,6 +35,8 @@ import { State } from '../ui/state';
       </mw-state>
     } @else {
       <mw-table
+        [file]="brief() ? '' : 'Compras'"
+        [every]="every"
         caption="Compras"
         openLabel="Ver compra"
         [columns]="columns()"
@@ -72,14 +76,29 @@ export class PurchaseList {
       return [
         list[0]!,
         { label: 'Fecha', whole: true, text: (p) => longDate(p.date) },
-        { label: 'Estado', whole: true, text: (p) => PURCHASE_STATUS_LABELS[p.status] },
+        {
+          label: 'Estado',
+          whole: true,
+          text: (p) => PURCHASE_STATUS_LABELS[p.status],
+          tag: (p) => PURCHASE_TONES[p.status],
+        },
         { label: 'Total', numeric: true, text: (p) => money(p.totalCents) },
       ] satisfies Column<PurchaseView>[];
     return [
       ...list,
       { label: 'Fecha', sort: 'date', text: (p) => longDate(p.date) },
-      { label: 'Estado', text: (p) => PURCHASE_STATUS_LABELS[p.status] },
-      { label: 'Total', sort: 'total', numeric: true, text: (p) => money(p.totalCents) },
+      {
+        label: 'Estado',
+        text: (p) => PURCHASE_STATUS_LABELS[p.status],
+        tag: (p) => PURCHASE_TONES[p.status],
+      },
+      {
+        label: 'Total',
+        sort: 'total',
+        numeric: true,
+        text: (p) => money(p.totalCents),
+        raw: (p) => p.totalCents / 100,
+      },
     ] satisfies Column<PurchaseView>[];
   });
   protected readonly list = live<Page<PurchaseView>>(() => ({
@@ -91,6 +110,9 @@ export class PurchaseList {
       ...(this.brief() && { pageSize: 5 }),
     },
   }));
+  private readonly records = inject(Records);
+  protected readonly every = () =>
+    everything<PurchaseView>(this.records, '/purchases', { ...this.filters(), sort: this.sort() });
   /** Mantiene la página anterior a la vista mientras llega la siguiente. */
   protected readonly data = linkedSignal<Page<PurchaseView> | null, Page<PurchaseView> | null>({
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),

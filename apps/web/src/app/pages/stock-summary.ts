@@ -12,7 +12,6 @@ import { State } from '../ui/state';
 import { STOCK_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
 import { StockMetrics } from '../widgets/stock-metrics';
-import { Checks, expiryChecks, lowChecks } from './checks';
 import { ItemList } from './item-list';
 import { MovementList } from './movement-list';
 import { PageTitle } from '../shell/page-title';
@@ -21,7 +20,6 @@ import { PageTitle } from '../shell/page-title';
 @Component({
   selector: 'mw-stock-summary',
   imports: [
-    Checks,
     Goods,
     Icon,
     ItemList,
@@ -101,7 +99,6 @@ import { PageTitle } from '../shell/page-title';
             </div>
           </mw-tile>
           <div class="grid min-w-0 gap-4">
-            <mw-checks [checks]="checks()" />
             <section class="panel" aria-label="Últimos movimientos">
               <h2 class="title border-line border-b">
                 <a
@@ -203,8 +200,4 @@ export class StockSummaryPage {
       return own.length ? [{ name, items, more: own.length - items.length, link }] : [];
     }),
   );
-  protected readonly checks = computed(() => [
-    ...expiryChecks(this.lots.value()!.items),
-    ...lowChecks(this.items.value()!),
-  ]);
 }

@@ -45,7 +45,7 @@ test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('searchbox').fill(name);
-  const row = page.getByRole('region', { name: 'Artículos' }).getByRole('listitem').filter({ hasText: name });
+  const row = page.getByRole('region', { name: 'Artículos' }).getByRole('row').filter({ hasText: name });
   await expect(row).toContainText('Bajo mínimo');
   await row.getByRole('link', { name }).click();
 
@@ -69,9 +69,13 @@ test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }
   const tabs = page.getByRole('navigation', { name: 'Ficha del artículo' });
   // Los movimientos tienen su pestaña.
   await tabs.getByRole('link', { name: 'Movimientos' }).click();
-  await page.getByRole('button', { name: /^Anular Merma/ }).click();
+  await page
+    .getByRole('row', { name: /Merma/ })
+    .getByRole('button', { name: /^Acciones de/ })
+    .click();
+  await page.getByRole('button', { name: 'Anular', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Anular movimiento' }).click();
-  const moves = page.getByRole('list', { name: 'Movimientos' }).getByRole('listitem');
+  const moves = page.getByRole('main').locator('tbody tr');
   await expect(moves).toHaveCount(3);
   await expect(moves.filter({ hasText: 'Anulado' })).toHaveCount(1);
 
@@ -93,7 +97,8 @@ test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }
   await expect(page).toHaveURL(/almacen\/material$/);
   await page.getByRole('link', { name: /^Archivados/ }).click();
   await page.getByRole('searchbox').fill(name);
-  await expect(page.getByRole('button', { name: `Recuperar ${name}` })).toBeVisible();
+  await page.getByRole('button', { name: `Acciones de ${name}` }).click();
+  await expect(page.getByRole('button', { name: 'Recuperar' })).toBeVisible();
 });
 
 test('una herramienta se añade desde su página y está también en el resumen del almacén', async ({
@@ -158,7 +163,11 @@ test('una cosecha entra en el almacén al anotarla y su lote dice de dónde vien
     .getByRole('navigation', { name: 'Ficha del lote' })
     .getByRole('link', { name: 'Movimientos' })
     .click();
-  await page.getByRole('button', { name: /^Anular Cosecha/ }).click();
+  await page
+    .getByRole('row', { name: /Cosecha/ })
+    .getByRole('button', { name: /^Acciones de/ })
+    .click();
+  await page.getByRole('button', { name: 'Anular', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Anular movimiento' }).click();
   await page
     .getByRole('navigation', { name: 'Ficha del lote' })
@@ -219,10 +228,10 @@ test('desde el móvil, lo que gasta una labor baja las existencias y vuelve al b
     .getByRole('navigation', { name: 'Almacén', exact: true })
     .getByRole('link', { name: 'Detalle' })
     .click();
-  await phone.getByRole('button', { name: new RegExp(copper) }).click();
+  await phone.getByRole('button', { name: new RegExp(`^${copper}`) }).click();
   await phone.getByRole('link', { name: 'Movimientos' }).click();
   await expect(phone.getByText('Tratamiento en Los Almendros').first()).toBeVisible();
-  await expect(phone.getByRole('button', { name: /Anular|Editar|Entrada/ })).toHaveCount(0);
+  await expect(phone.getByRole('button', { name: /^(Anular|Editar|Entrada$)/ })).toHaveCount(0);
 
   await phone.goto('/agenda');
   await saved.click();
@@ -255,7 +264,7 @@ test('Almacén reúne los productos, el material y los lotes', async ({ page }) 
   await expect(metrics.locator('.figure').first()).toHaveText(/ kg$/);
   await metrics.getByRole('link', { name: 'Entradas' }).click();
   await expect(page).toHaveURL(/almacen\/movimientos\?.*kind=entrada/);
-  const moves = main.getByRole('list', { name: 'Movimientos' }).getByRole('listitem');
+  const moves = main.locator('tbody tr');
   await expect(moves.first()).toContainText('+');
   // Lo guardado dice de qué parcelas viene; las cosechas son de Campo.
   await page.goto('/almacen/productos');

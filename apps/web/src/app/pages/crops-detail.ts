@@ -80,7 +80,7 @@ import { PageTitle } from '../shell/page-title';
             <div class="flex min-w-0 flex-col p-4 sm:p-5">
               <h2 class="title text-lg">
                 <a
-                  class="-my-2 inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:underline"
+                  class="-my-2 inline-flex items-center gap-1 py-2 underline-offset-4 hover:underline"
                   [routerLink]="['/campo/cultivos', r.crop.id]"
                   >{{ r.crop.name }}<mw-icon name="right" [size]="18"
                 /></a>

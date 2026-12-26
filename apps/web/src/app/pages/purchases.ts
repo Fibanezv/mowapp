@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { PURCHASE_STATUS_LABELS, PURCHASE_STATUSES } from '@mowapp/shared';
+import { chosen, Filters } from '../ui/filters';
 import { DateRange } from '../ui/date-range';
 import { Icon } from '../ui/icon';
 import { CostsEditors } from './costs-editors';
@@ -10,7 +11,7 @@ import { PageTitle } from '../shell/page-title';
 /** Los filtros viven en la dirección, como en los pedidos. */
 @Component({
   selector: 'mw-purchases-page',
-  imports: [DateRange, Icon, PageTitle, PurchaseList, RouterLink],
+  imports: [Filters, DateRange, Icon, PageTitle, PurchaseList, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <a class="text-ink-2 -mt-1 mb-1 inline-flex min-h-11 items-center gap-1 font-medium" routerLink="/costes"
@@ -22,8 +23,8 @@ import { PageTitle } from '../shell/page-title';
         <mw-icon name="plus" />Nueva compra
       </button>
     </header>
-    <div class="mb-4 flex flex-wrap items-end gap-3">
-      <label class="basis-64 max-sm:w-full max-sm:basis-full"
+    <mw-filters class="mb-4" [count]="chosen(status(), from() || to())">
+      <label search class="basis-64 max-sm:w-full max-sm:basis-full"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
         <input
           class="field"
@@ -46,11 +47,12 @@ import { PageTitle } from '../shell/page-title';
       @if (active()) {
         <button class="btn btn-quiet" (click)="clear()">Quitar filtros</button>
       }
-    </div>
+    </mw-filters>
     <mw-purchases class="panel" [filters]="filters()" />
   `,
 })
 export class PurchasesPage {
+  protected readonly chosen = chosen;
   readonly q = input<string>();
   readonly status = input<string>();
   readonly from = input<string>();

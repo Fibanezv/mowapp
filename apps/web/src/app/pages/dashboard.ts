@@ -10,19 +10,23 @@ import { Icon } from '../ui/icon';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FarmCard } from '../widgets/farm-card';
+import { Overview } from '../widgets/overview';
 import { TaskCalendar } from '../widgets/task-calendar';
 import { WeatherSource } from '../widgets/weather';
 
 /** De un vistazo: cada finca y las tareas. Los gráficos y los filtros están en cada finca y sección. */
 @Component({
   selector: 'mw-dashboard',
-  imports: [FarmCard, Icon, RouterLink, Scene, State, TaskCalendar, WeatherSource],
+  imports: [FarmCard, Icon, Overview, RouterLink, Scene, State, TaskCalendar, WeatherSource],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="sr-only">Dashboard</h1>
     @if (farm.data()) {
       <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div class="grid min-w-0 gap-4">
+          @if (farm.sites().length) {
+            <mw-overview [figures]="year.shown()" />
+          }
           @for (s of farm.sites(); track s.id) {
             <mw-farm-card [site]="s" [figures]="year.shown()" />
           } @empty {
@@ -51,7 +55,7 @@ import { WeatherSource } from '../widgets/weather';
                 Trabajo, riego, cosecha y ventas de los últimos 12 meses.
                 @if (others()) {
                   <a class="underline underline-offset-4" routerLink="/ventas"
-                    >Otras ventas, sin finca: {{ eur(others()) }}</a
+                    >Ventas sin finca: {{ eur(others()) }}</a
                   >
                 }
               </p>
@@ -79,7 +83,7 @@ export class DashboardPage {
   protected readonly session = inject(Session);
   protected readonly eur = eur;
   protected readonly year = figures(() => lastYear(todayIso()));
-  /** Lo vendido sin lote, o de un lote que no viene de una cosecha. */
+  /** Lo vendido que no es de ninguna parcela. */
   protected readonly others = computed(() => {
     const sales = this.year.shown()?.sales ?? [];
     return this.farm

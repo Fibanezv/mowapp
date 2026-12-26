@@ -4,7 +4,7 @@ export const UPDATES: { id: string; date: string; title: string; text: string; l
     id: 'avisos',
     date: '2026-12-26',
     title: 'Avisos y novedades en la campana',
-    text: 'La campana de la cabecera reúne lo que pide atención en la empresa y lo que cambia en Mowapp.',
+    text: 'La campana de la cabecera reúne lo que pide atención, con el enlace para resolverlo, y lo que cambia en Mowapp.',
     link: null,
   },
 ];

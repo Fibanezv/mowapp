@@ -70,7 +70,7 @@ function around(x: number, y: number, w: number, h: number, turn: number): Point
 }
 
 /** Tractor que mira hacia la derecha cuando `turn` es 0. */
-function tractor(s: Sheet, x: number, y: number, turn: number, k = 1) {
+export function tractor(s: Sheet, x: number, y: number, turn: number, k = 1) {
   const at = spin(x, y, turn);
   const part = (dx: number, dy: number, w: number, h: number, fill: string, shape: Shape = {}) =>
     s.box(...at(dx * k, dy * k), w * k, h * k, fill, turn, { ...shape, round: (shape.round ?? 1) * k });
@@ -141,7 +141,7 @@ function pallet(s: Sheet, x: number, y: number, turn: number) {
 }
 
 /** Copas sueltas, para caminos y lindes. */
-function shrubs(s: Sheet, points: [number, number, number][]) {
+export function shrubs(s: Sheet, points: [number, number, number][]) {
   for (const [x, y, r] of points) {
     s.dots([[x + r * 0.35, y + r * 0.45]], r * 2, 'shade', 0.26);
     const lobes = [0, 1, 2, 3, 4].map((i): Point => {
@@ -155,20 +155,20 @@ function shrubs(s: Sheet, points: [number, number, number][]) {
 }
 
 /** Camino de tierra con sus dos rodadas. */
-function road(s: Sheet, d: string, w: number) {
+export function road(s: Sheet, d: string, w: number) {
   s.path(d, 'wild', w * 1.35);
   s.path(d, 'road', w);
   s.path(d, 'rut', w * 0.62, 0.8);
   s.path(d, 'road', w * 0.34);
 }
 
-function stream(s: Sheet, d: string, w: number) {
+export function stream(s: Sheet, d: string, w: number) {
   s.path(d, 'wild-dark', w * 1.28);
   s.path(d, 'water-deep', w);
   s.path(d, 'water', w * 0.6);
 }
 
-function house(s: Sheet, x: number, y: number, turn: number, k = 1) {
+export function house(s: Sheet, x: number, y: number, turn: number, k = 1) {
   const at = spin(x, y, turn);
   s.box(x, y, 24 * k, 16 * k, 'tile-dark', turn, { lift: 2.2 * k });
   s.box(...at(0, -4 * k), 24 * k, 8 * k, 'tile', turn);
@@ -180,7 +180,7 @@ function house(s: Sheet, x: number, y: number, turn: number, k = 1) {
   s.box(...at(6 * k, -3.6 * k), 2.6 * k, 2.6 * k, 'pale', turn, { lift: 0.8 * k });
 }
 
-function shed(s: Sheet, x: number, y: number, w: number, h: number, turn: number) {
+export function shed(s: Sheet, x: number, y: number, w: number, h: number, turn: number) {
   const at = spin(x, y, turn);
   s.box(x, y, w, h, 'tin-dark', turn, { lift: 2.4 });
   s.box(...at(0, -h / 4), w, h / 2, 'tin', turn);

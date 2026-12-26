@@ -1,10 +1,11 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { OrderFigures } from '@mowapp/shared';
 import { eur, num, todayIso } from '../core/format';
-import { add, simpleCard, spanText } from '../core/metric';
+import { asBefore, add, simpleCard, spanText, versus, yearBefore } from '../core/metric';
 import { share, sums } from '../core/parts';
 import { ranged } from '../core/ranged';
 import { lastYear, monthly, readPeriod } from '../core/series';
+import { PALE, TONE } from '../core/tones';
 import type { MetricCard } from '../ui/metric-cards';
 import { MetricBlock } from './metric-block';
 
@@ -46,6 +47,9 @@ export class SalesMetrics {
     '/api/v1/orders/figures',
     () => readPeriod(this.from(), this.to()) ?? lastYear(todayIso()),
   );
+  private readonly before = ranged<OrderFigures>('/api/v1/orders/figures', () =>
+    yearBefore(readPeriod(this.from(), this.to()) ?? lastYear(todayIso())),
+  );
   protected readonly info = computed(() => {
     const range = this.data.shown()?.range;
     const name = this.fixed()
@@ -60,6 +64,8 @@ export class SalesMetrics {
     const { data, range } = shown;
     const one = this.customerId();
     const own = data.orders.filter((o) => !one || o.customerId === one);
+    const old = this.before.shown();
+    const prior = asBefore(old, range) ? old!.data.orders.filter((o) => !one || o.customerId === one) : [];
     const products = data.products.filter((p) => !one || p.customerId === one);
     const go = one
       ? { link: `/clientes/${one}/pedidos`, query: {} }
@@ -81,13 +87,18 @@ export class SalesMetrics {
       total: eur(add(paid) + add(pending)),
       note: '',
       legend: [
-        { label: 'Cobrado', text: eur(add(paid)), fill: 'var(--mark)', edge: 'var(--mark)' },
-        { label: 'Pendiente', text: eur(add(pending)), fill: 'var(--mark-soft)', edge: 'var(--mark)' },
+        { label: 'Cobrado', text: eur(add(paid)), fill: TONE.sales, edge: TONE.sales },
+        { label: 'Pendiente', text: eur(add(pending)), fill: PALE, edge: TONE.sales },
       ],
       months: paid,
       extra: pending,
       beside: [],
-      color: 'var(--mark)',
+      color: TONE.sales,
+      before: versus(
+        add(paid) + add(pending),
+        prior.reduce((s, o) => s + o.paidCents + o.pendingCents, 0),
+        eur,
+      ),
       none: 'Sin ventas.',
       describe: (cashed, due) => `Cobrado ${eur(cashed)}\nPendiente ${eur(due)}`,
       parts:
@@ -103,18 +114,26 @@ export class SalesMetrics {
           : byCustomer((o) => o.paidCents + o.pendingCents, eur),
       ...go,
     };
-    const placed = simpleCard(own, range, (o) => o.orders, count, {
-      describe: orders,
-      title: 'Pedidos',
-      icon: 'orders',
-      none: 'Sin pedidos.',
-      parts: byCustomer((o) => o.orders, count),
-      ...go,
-    });
+    const placed = simpleCard(
+      own,
+      range,
+      (o) => o.orders,
+      count,
+      {
+        describe: orders,
+        title: 'Pedidos',
+        icon: 'orders',
+        color: TONE.harvest,
+        none: 'Sin pedidos.',
+        parts: byCustomer((o) => o.orders, count),
+        ...go,
+      },
+      prior,
+    );
     return [
       sales,
       placed,
-      this.by() === 'customer' && !one ? this.owed(own, range) : this.mean(own, range, go),
+      this.by() === 'customer' && !one ? this.owed(own, range) : this.mean(own, prior, range, go),
     ];
   });
 
@@ -123,6 +142,7 @@ export class SalesMetrics {
     return simpleCard(own, range, (o) => o.pendingCents, eur, {
       title: 'Pendiente de cobro',
       icon: 'payments',
+      color: TONE.material,
       none: 'Todo cobrado.',
       parts: share(
         sums(
@@ -138,6 +158,7 @@ export class SalesMetrics {
   }
   private mean(
     own: OrderFigures['orders'],
+    prior: OrderFigures['orders'],
     range: { from: string; to: string },
     go: Pick<MetricCard, 'link' | 'query'>,
   ): MetricCard {
@@ -155,16 +176,20 @@ export class SalesMetrics {
         const rows = own.filter((o) => o.customerId === id);
         return { name: rows[0]!.customer, text: eur(value / rows.reduce((s, o) => s + o.orders, 0)) };
       });
+    const mean = (rows: typeof own) =>
+      rows.reduce((s, o) => s + o.paidCents + o.pendingCents, 0) /
+      (rows.reduce((s, o) => s + o.orders, 0) || 1);
     return {
       title: 'Importe medio por pedido',
       icon: 'chart',
-      total: eur(add(cents) / (add(times) || 1)),
+      total: eur(mean(own)),
+      before: versus(mean(own), mean(prior), eur),
       note: top.value ? `Máximo en ${top.label}: ${eur(top.value)}` : 'Nada en estas fechas',
       legend: [],
       months,
       extra: [],
       beside: [],
-      color: 'var(--ink-2)',
+      color: TONE.expense,
       none: 'Sin pedidos.',
       describe: eur,
       parts: this.customerId() ? [] : each,

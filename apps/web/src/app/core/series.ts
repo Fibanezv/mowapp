@@ -1,7 +1,11 @@
-import { cropFamily, type CropFamily, type PlotView } from '@mowapp/shared';
+import { cropFamily, type LandDesign, type PlotView } from '@mowapp/shared';
 import { MONTHS } from './format';
 
 /* Cálculos puros que alimentan los gráficos. No dependen de Angular y tienen pruebas propias. */
+
+/** Manda lo elegido para la parcela; después, lo de su cultivo y, si no, lo que dice su nombre. */
+export const coverOf = (plot: Pick<PlotView, 'design' | 'cropDesign' | 'crop'>) =>
+  plot.design ?? plot.cropDesign ?? cropFamily(plot.crop);
 
 /** Para dibujar parcelas que no salen de la base de datos. */
 export const SAMPLE_PLOT: PlotView = {
@@ -18,6 +22,8 @@ export const SAMPLE_PLOT: PlotView = {
   irrigation: null,
   soil: null,
   reference: null,
+  design: null,
+  cropDesign: null,
   notes: null,
   archived: false,
   center: null,
@@ -26,8 +32,8 @@ export const SAMPLE_PLOT: PlotView = {
 
 export interface PlotShape {
   plot: PlotView;
-  /** `null`: sin cultivo. */
-  family: CropFamily | null;
+  /** Cómo se dibuja: `null`, tierra sin sembrar. */
+  cover: LandDesign | null;
   points: string;
   corners: [number, number][];
   cx: number;
@@ -63,7 +69,7 @@ export function aerial(plots: PlotView[]): { shapes: PlotShape[]; height: number
       const xs = pts.map((p) => p[0]);
       return {
         plot,
-        family: cropFamily(plot.crop),
+        cover: coverOf(plot),
         corners: pts.map(([x, y]) => [x, y] as [number, number]),
         points: pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(' '),
         cx: xs.reduce((a, b) => a + b, 0) / pts.length,

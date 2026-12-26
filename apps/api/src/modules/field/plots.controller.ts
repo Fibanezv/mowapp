@@ -110,11 +110,15 @@ export class PlotsController {
       const { _count: used } = mustExist(
         await tx.plot.findFirst({
           where: { id, organizationId: who.organizationId },
-          include: { _count: { select: { plantings: true, tasks: true, activities: true, expenses: true } } },
+          include: {
+            _count: {
+              select: { plantings: true, tasks: true, activities: true, expenses: true, orderLines: true },
+            },
+          },
         }),
       );
-      if (used.plantings || used.tasks || used.activities || used.expenses)
-        throw inUse('Esta parcela tiene cultivos, tareas, labores o gastos anotados. Puedes archivarla.');
+      if (Object.values(used).some(Boolean))
+        throw inUse('Esta parcela tiene cultivos, tareas, labores, gastos o ventas. Puedes archivarla.');
       await tx.plot.delete({ where: { id } });
     });
   }

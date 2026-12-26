@@ -7,23 +7,41 @@ import {
   input,
   linkedSignal,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { MOVEMENT_LABELS, type MovementView, type Page } from '@mowapp/shared';
-import { longDate, num, price, quantity } from '../core/format';
+import { longDate, price, quantity } from '../core/format';
 import { live, Records } from '../core/records';
 import { Confirm } from '../ui/confirm';
-import { Icon } from '../ui/icon';
+import { type Column, DataTable } from '../ui/data-table';
+import type { Action } from '../ui/more';
+import { everything } from '../core/sheet';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 
 /** Movimientos de almacén, de todo o de un solo artículo o lote. Desde aquí se anulan. */
 @Component({
   selector: 'mw-movements',
-  imports: [Icon, RouterLink, Scene, State],
+  imports: [DataTable, RouterLink, Scene, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
-    @if (list.status() === 'error') {
+    @if (!brief() && (data()?.total || filtered())) {
+      <mw-table
+        caption="Movimientos"
+        file="Movimientos"
+        openLabel="Ver el artículo"
+        [columns]="columns()"
+        [page]="data()"
+        [every]="every"
+        [actions]="actions"
+        [busy]="list.isLoading()"
+        [failed]="list.status() === 'error'"
+        [editable]="opens"
+        (edit)="go('/almacen/articulos', $event.itemId)"
+        (go)="page.set($event)"
+        (retry)="list.reload()"
+      />
+    } @else if (list.status() === 'error') {
       <mw-state
         class="p-5"
         kind="error"
@@ -36,13 +54,8 @@ import { State } from '../ui/state';
     } @else {
       <ol [class.opacity-60]="list.isLoading()" [attr.aria-busy]="list.isLoading()" aria-label="Movimientos">
         @for (m of data()!.items; track m.id) {
-          <li
-            class="border-line grid grid-cols-[1fr_auto] items-center gap-x-4 border-b px-5 py-3"
-            [class.sm:grid-cols-[7rem_1fr_auto_6rem]]="!brief()"
-          >
-            <span class="text-ink-2 text-sm tabular-nums max-sm:col-span-2" [class.col-span-2]="brief()">{{
-              longDate(m.date)
-            }}</span>
+          <li class="border-line grid grid-cols-[1fr_auto] items-center gap-x-4 border-b px-5 py-3">
+            <span class="text-ink-2 text-sm tabular-nums col-span-2">{{ longDate(m.date) }}</span>
             <div class="min-w-0 leading-snug">
               <p class="font-medium break-words">
                 @if (!itemId() && !lotId()) {
@@ -91,17 +104,6 @@ import { State } from '../ui/state';
                 <span class="text-ink-2 block text-sm">Anulado</span>
               }
             </p>
-            <div class="text-right max-sm:col-span-2 max-sm:empty:hidden" [class.hidden]="brief()">
-              @if (m.reversible && !brief()) {
-                <button
-                  class="btn btn-danger px-3"
-                  [attr.aria-label]="'Anular ' + m.reason + ', ' + quantity(abs(m.delta), m.unit)"
-                  (click)="reverse(m)"
-                >
-                  Anular
-                </button>
-              }
-            </div>
           </li>
         } @empty {
           <li class="p-5">
@@ -120,29 +122,6 @@ import { State } from '../ui/state';
           </li>
         }
       </ol>
-      @if (!brief() && data()!.total > data()!.pageSize) {
-        <nav class="flex flex-wrap items-center justify-between gap-3 p-4" aria-label="Páginas">
-          <p class="text-ink-2 tabular-nums" aria-live="polite">{{ range() }}</p>
-          <div class="flex gap-2">
-            <button
-              class="btn btn-quiet btn-icon"
-              aria-label="Página anterior"
-              [disabled]="page() <= 1"
-              (click)="page.set(page() - 1)"
-            >
-              <mw-icon name="left" />
-            </button>
-            <button
-              class="btn btn-quiet btn-icon"
-              aria-label="Página siguiente"
-              [disabled]="page() * data()!.pageSize >= data()!.total"
-              (click)="page.set(page() + 1)"
-            >
-              <mw-icon name="right" />
-            </button>
-          </div>
-        </nav>
-      }
     }
   `,
 })
@@ -157,6 +136,7 @@ export class MovementList {
   readonly to = input<string>();
   readonly kind = input<string>();
   readonly q = input<string>();
+  private readonly router = inject(Router);
   private readonly records = inject(Records);
   private readonly confirm = inject(Confirm);
   protected readonly longDate = longDate;
@@ -186,12 +166,64 @@ export class MovementList {
     source: computed(() => (this.list.hasValue() ? this.list.value() : null)),
     computation: (now, before) => now ?? before?.value ?? null,
   });
-  protected readonly range = computed(() => {
-    const p = this.data()!;
-    const from = (p.page - 1) * p.pageSize + 1;
-    return `${num(from)}–${num(from + p.items.length - 1)} de ${num(p.total)}`;
-  });
 
+  protected readonly opens = () => !this.itemId() && !this.lotId();
+  protected readonly columns = computed((): Column<MovementView>[] => [
+    ...(this.itemId() || this.lotId() ? [] : [{ label: 'Artículo', text: (m: MovementView) => m.item }]),
+    { label: 'Movimiento', text: (m) => this.story(m) },
+    ...(this.lotId() ? [] : [{ label: 'Lote', text: (m: MovementView) => m.lot ?? '–' }]),
+    { label: 'Fecha', whole: true, text: (m) => longDate(m.date), raw: (m) => m.date },
+    ...(this.data()?.items.some((m) => m.reversed)
+      ? [
+          {
+            label: 'Estado',
+            text: (m: MovementView) => (m.reversed ? 'Anulado' : ''),
+            tag: (m: MovementView) => (m.reversed ? ('off' as const) : null),
+          },
+        ]
+      : []),
+    {
+      label: 'Cantidad',
+      numeric: true,
+      text: (m) => `${m.delta > 0 ? '+' : '−'}${quantity(Math.abs(m.delta), m.unit)}`,
+      raw: (m) => m.delta,
+    },
+  ]);
+  protected readonly every = () =>
+    everything<MovementView>(this.records, '/movements', { ...this.filters() });
+  protected readonly actions = (m: MovementView): Action[] => [
+    ...(m.lotId && !this.lotId()
+      ? [{ label: 'Ver el lote', icon: 'product' as const, run: () => this.go('/almacen/lotes', m.lotId!) }]
+      : []),
+    ...(m.orderId
+      ? [
+          {
+            label: 'Ver el pedido',
+            icon: 'orders' as const,
+            run: () => this.go('/ventas/pedidos', m.orderId!),
+          },
+        ]
+      : []),
+    ...(m.purchaseId
+      ? [
+          {
+            label: 'Ver la compra',
+            icon: 'truck' as const,
+            run: () => this.go('/costes/compras', m.purchaseId!),
+          },
+        ]
+      : []),
+    ...(m.reversible ? [{ label: 'Anular', icon: 'undo' as const, run: () => this.reverse(m) }] : []),
+  ];
+  protected go(path: string, id: string) {
+    void this.router.navigate([path, id]);
+  }
+
+  /** En una sola frase, para la tabla: el motivo va siempre. */
+  private story(m: MovementView) {
+    const alone = this.itemId() || this.lotId();
+    return [alone && m.reason, this.detail(m)].filter(Boolean).join(', ');
+  }
   protected detail(m: MovementView) {
     const label = MOVEMENT_LABELS[m.kind];
     const alone = this.itemId() || this.lotId();
