@@ -24,7 +24,6 @@ const SECTIONS: MenuSection[] = [
     pages: [{ path: '/labores', label: 'Labores', icon: 'work' }],
   },
   {
-    // No tiene pantalla propia: abre las parcelas.
     path: '/campo',
     label: 'Campo',
     icon: 'plots',
@@ -88,6 +87,6 @@ export class Menu {
   readonly siblings = computed<MenuPage[]>(() => {
     const s = this.section();
     if (!s?.pages.length) return [];
-    return s.path === '/campo' ? s.pages : [s, ...s.pages];
+    return [s, ...s.pages];
   });
 }

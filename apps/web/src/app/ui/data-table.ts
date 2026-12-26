@@ -102,27 +102,29 @@ export interface Column<T> {
           }
         </tbody>
       </table>
-      <nav class="flex flex-wrap items-center justify-between gap-3 p-4" aria-label="Páginas">
-        <p class="text-ink-2 tabular-nums" aria-live="polite">{{ range() }}</p>
-        <div class="flex gap-2">
-          <button
-            class="btn btn-quiet btn-icon"
-            aria-label="Página anterior"
-            [disabled]="page()!.page <= 1"
-            (click)="go.emit(page()!.page - 1)"
-          >
-            <mw-icon name="left" />
-          </button>
-          <button
-            class="btn btn-quiet btn-icon"
-            aria-label="Página siguiente"
-            [disabled]="page()!.page >= pages()"
-            (click)="go.emit(page()!.page + 1)"
-          >
-            <mw-icon name="right" />
-          </button>
-        </div>
-      </nav>
+      @if (paged()) {
+        <nav class="flex flex-wrap items-center justify-between gap-3 p-4" aria-label="Páginas">
+          <p class="text-ink-2 tabular-nums" aria-live="polite">{{ range() }}</p>
+          <div class="flex gap-2">
+            <button
+              class="btn btn-quiet btn-icon"
+              aria-label="Página anterior"
+              [disabled]="page()!.page <= 1"
+              (click)="go.emit(page()!.page - 1)"
+            >
+              <mw-icon name="left" />
+            </button>
+            <button
+              class="btn btn-quiet btn-icon"
+              aria-label="Página siguiente"
+              [disabled]="page()!.page >= pages()"
+              (click)="go.emit(page()!.page + 1)"
+            >
+              <mw-icon name="right" />
+            </button>
+          </div>
+        </nav>
+      }
     }
   `,
 })
@@ -132,6 +134,8 @@ export class DataTable<T> {
   readonly page = input.required<Page<T> | null>();
   readonly sort = input('');
   readonly busy = input(false);
+  /** Sin páginas, cuando la lista ya viene entera. */
+  readonly paged = input(true);
   readonly failed = input(false);
   /** Filas que se pueden abrir para editarlas. */
   readonly editable = input<((row: T) => boolean) | null>(null);

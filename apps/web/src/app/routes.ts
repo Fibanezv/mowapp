@@ -44,7 +44,17 @@ export const routes: Routes = [
         title: 'Agenda · Mowapp',
         loadComponent: () => import('./pages/agenda').then((m) => m.AgendaPage),
       },
-      { path: 'campo', pathMatch: 'full', redirectTo: 'campo/parcelas' },
+      {
+        path: 'campo',
+        pathMatch: 'full',
+        title: 'Campo · Mowapp',
+        loadComponent: () => import('./pages/field-summary').then((m) => m.FieldSummaryPage),
+      },
+      {
+        path: 'campo/detalle',
+        title: 'Detalle de Campo · Mowapp',
+        loadComponent: () => import('./pages/field-detail').then((m) => m.FieldDetailPage),
+      },
       {
         path: 'campo/parcelas',
         pathMatch: 'full',

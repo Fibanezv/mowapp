@@ -1,0 +1,286 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import {
+  type CampaignView,
+  type CropView,
+  type FarmView,
+  type Page,
+  type PlantingView,
+  type PlotView,
+} from '@mowapp/shared';
+import { Farm } from '../core/farm';
+import { figures } from '../core/figures';
+import { longDate, num, todayIso } from '../core/format';
+import { within } from '../core/place';
+import { live } from '../core/records';
+import { lastYear } from '../core/series';
+import type { Site } from '../core/sites';
+import { type Column, DataTable } from '../ui/data-table';
+import { Scene } from '../ui/scene';
+import { State } from '../ui/state';
+import { FIELD_TABS, Tabs } from '../ui/tabs';
+
+interface PlotRow {
+  plot: PlotView;
+  minutes: number;
+  liters: number;
+  harvestKg: number;
+  tasks: number;
+}
+interface CropRow {
+  crop: CropView;
+  plots: PlotView[];
+}
+interface CampaignRow {
+  campaign: CampaignView;
+  plantings: PlantingView[];
+}
+
+const whole = <T>(items: T[]): Page<T> => ({
+  items,
+  total: items.length,
+  page: 1,
+  pageSize: Math.max(1, items.length),
+});
+const NONE = '–';
+
+/** Todo lo de Campo en una página: cada finca con sus parcelas, los cultivos y las campañas. */
+@Component({
+  selector: 'mw-field-detail',
+  imports: [DataTable, RouterLink, Scene, State, Tabs],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <header class="mb-3 flex min-h-11 items-center">
+      <h1 class="title text-2xl">Campo</h1>
+    </header>
+    <mw-tabs label="Campo" [tabs]="tabs" />
+
+    <section class="mb-8" aria-labelledby="detalle-fincas">
+      <header class="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id="detalle-fincas" class="title text-lg">Fincas y parcelas</h2>
+        <p class="flex gap-4">
+          <a class="more" routerLink="/campo/fincas">Ver fincas</a>
+          <a class="more" routerLink="/campo/parcelas">Ver parcelas</a>
+        </p>
+      </header>
+      @if (farm.data()) {
+        <div class="grid gap-4">
+          @for (g of groups(); track g.site.id) {
+            <section class="panel" [attr.aria-label]="farm.nameOf(g.site)">
+              <header class="border-line flex flex-wrap items-baseline justify-between gap-x-6 border-b p-4">
+                <h3 class="title">{{ farm.nameOf(g.site) }}</h3>
+                <p class="text-ink-2 text-sm">{{ g.detail }}</p>
+              </header>
+              @if (g.page.items.length) {
+                <mw-table
+                  [caption]="'Parcelas de ' + farm.nameOf(g.site)"
+                  [columns]="plotColumns"
+                  [page]="g.page"
+                  [paged]="false"
+                  [editable]="always"
+                  openLabel="Ver la ficha"
+                  (edit)="open(g.site, $event)"
+                />
+              } @else {
+                <p class="text-ink-2 p-4">Sin parcelas</p>
+              }
+            </section>
+          } @empty {
+            <mw-state
+              class="panel p-5"
+              title="Todavía no hay parcelas"
+              text="Añade la primera y dibuja su contorno sobre la foto aérea."
+            >
+              <mw-scene name="plots" />
+            </mw-state>
+          }
+        </div>
+        @if (groups().length) {
+          <p class="text-ink-2 mt-2 text-sm">
+            @if (year.failed()) {
+              No se han podido cargar el trabajo, el riego y la cosecha.
+            } @else {
+              Trabajo, riego y cosecha de los últimos 12 meses.
+            }
+          </p>
+        }
+      } @else if (farm.board.status() === 'error') {
+        <mw-state
+          class="panel p-5"
+          kind="error"
+          title="No se han podido cargar las parcelas"
+          action="Reintentar"
+          (act)="farm.board.reload()"
+        />
+      } @else {
+        <mw-state class="panel p-5" kind="loading" />
+      }
+    </section>
+
+    <section class="mb-8" aria-labelledby="detalle-cultivos">
+      <header class="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id="detalle-cultivos" class="title text-lg">Cultivos</h2>
+        <a class="more" routerLink="/campo/cultivos">Ver cultivos</a>
+      </header>
+      <div class="panel">
+        @if (cropRows()?.items?.length === 0) {
+          <mw-state class="p-5" title="Todavía no hay cultivos" />
+        } @else {
+          <mw-table
+            caption="Cultivos"
+            [columns]="cropColumns"
+            [page]="cropRows()"
+            [paged]="false"
+            [failed]="crops.status() === 'error' || plantings.status() === 'error'"
+            (retry)="crops.reload(); plantings.reload()"
+          />
+        }
+      </div>
+    </section>
+
+    <section aria-labelledby="detalle-campanas">
+      <header class="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id="detalle-campanas" class="title text-lg">Campañas</h2>
+        <a class="more" routerLink="/campo/campanas">Ver campañas</a>
+      </header>
+      <div class="panel">
+        @if (campaignRows()?.items?.length === 0) {
+          <mw-state class="p-5" title="Todavía no hay campañas" />
+        } @else {
+          <mw-table
+            caption="Campañas"
+            [columns]="campaignColumns"
+            [page]="campaignRows()"
+            [paged]="false"
+            [failed]="campaigns.status() === 'error' || plantings.status() === 'error'"
+            (retry)="campaigns.reload(); plantings.reload()"
+          />
+        }
+      </div>
+      <p class="text-ink-2 mt-2 text-sm">Los cultivos que duran varios años no van en una campaña.</p>
+    </section>
+  `,
+  styles: `
+    .more {
+      display: inline-flex;
+      min-height: 2.75rem;
+      align-items: center;
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+  `,
+})
+export class FieldDetailPage {
+  protected readonly farm = inject(Farm);
+  private readonly router = inject(Router);
+  protected readonly tabs = FIELD_TABS;
+  protected readonly always = () => true;
+
+  protected readonly year = figures(() => lastYear(todayIso()));
+  private readonly farms = live<FarmView[]>(() => '/api/v1/farms?archived=false');
+  protected readonly crops = live<CropView[]>(() => '/api/v1/crops?archived=false');
+  protected readonly campaigns = live<CampaignView[]>(() => '/api/v1/campaigns');
+  protected readonly plantings = live<PlantingView[]>(() => '/api/v1/plantings');
+
+  protected readonly groups = computed(() => {
+    const work = this.year.shown()?.work ?? [];
+    const farms = new Map((this.farms.hasValue() ? this.farms.value() : []).map((f) => [f.id, f]));
+    const tasks = this.farm.data()?.tasks ?? [];
+    return this.farm.sites().map((site) => {
+      const rows = site.plots.map((plot): PlotRow => {
+        const own = within(work, { plotId: plot.id });
+        const sum = (key: 'minutes' | 'liters' | 'harvestKg') => own.reduce((s, w) => s + w[key], 0);
+        return {
+          plot,
+          minutes: sum('minutes'),
+          liters: sum('liters'),
+          harvestKg: sum('harvestKg'),
+          tasks: tasks.filter((t) => t.plotId === plot.id && t.status !== 'done').length,
+        };
+      });
+      const detail = [farms.get(site.id)?.location, this.farm.size(site)].filter(Boolean).join(', ');
+      return { site, detail, page: whole(rows) };
+    });
+  });
+  protected readonly plotColumns: Column<PlotRow>[] = [
+    { label: 'Parcela', text: (r) => r.plot.name },
+    {
+      label: 'Cultivo',
+      text: (r) => [r.plot.crop ?? 'Sin cultivo', r.plot.variety].filter(Boolean).join(', '),
+    },
+    {
+      label: 'Superficie',
+      numeric: true,
+      text: (r) => (r.plot.areaHa ? this.farm.area(r.plot.areaHa) : NONE),
+    },
+    { label: 'Trabajo', numeric: true, text: (r) => this.amount(r.minutes / 60, 'h') },
+    { label: 'Riego', numeric: true, text: (r) => this.amount(r.liters / 1000, 'm³') },
+    { label: 'Cosecha', numeric: true, text: (r) => this.amount(r.harvestKg, 'kg') },
+    { label: 'Tareas pendientes', numeric: true, text: (r) => (r.tasks ? num(r.tasks) : NONE) },
+  ];
+
+  protected readonly cropRows = computed<Page<CropRow> | null>(() => {
+    if (!this.crops.hasValue() || !this.plantings.hasValue() || !this.farm.data()) return null;
+    const plots = new Map(this.farm.plots().map((p) => [p.id, p]));
+    const active = this.plantings.value().filter((p) => p.status === 'active');
+    return whole(
+      this.crops.value().map((crop) => {
+        const ids = new Set(active.filter((p) => p.cropId === crop.id).map((p) => p.plotId));
+        return { crop, plots: [...ids].flatMap((id) => plots.get(id) ?? []) };
+      }),
+    );
+  });
+  protected readonly cropColumns: Column<CropRow>[] = [
+    { label: 'Cultivo', text: (r) => r.crop.name },
+    { label: 'Variedades', text: (r) => r.crop.varieties.join(', ') || NONE },
+    { label: 'Duración', text: (r) => (r.crop.permanent ? 'Varios años' : 'Una campaña') },
+    { label: 'Parcelas donde está', text: (r) => r.plots.map((p) => p.name).join(', ') || 'Ninguna' },
+    {
+      label: 'Superficie',
+      numeric: true,
+      text: (r) => {
+        const area = r.plots.reduce((sum, p) => sum + (p.areaHa ?? 0), 0);
+        return area ? this.farm.area(area) : NONE;
+      },
+    },
+  ];
+
+  protected readonly campaignRows = computed<Page<CampaignRow> | null>(() => {
+    if (!this.campaigns.hasValue() || !this.plantings.hasValue()) return null;
+    const plantings = this.plantings.value();
+    return whole(
+      this.campaigns.value().map((campaign) => ({
+        campaign,
+        plantings: plantings.filter((p) => p.campaignId === campaign.id),
+      })),
+    );
+  });
+  protected readonly campaignColumns: Column<CampaignRow>[] = [
+    { label: 'Campaña', text: (r) => r.campaign.name },
+    {
+      label: 'Fechas',
+      text: ({ campaign: c }) =>
+        [c.startDate, c.endDate].map((d) => (d ? longDate(d) : 'sin fecha')).join(' – '),
+    },
+    { label: 'Estado', text: (r) => (r.campaign.closed ? 'Cerrada' : 'Abierta') },
+    { label: 'Cultivos', text: (r) => [...new Set(r.plantings.map((p) => p.crop))].join(', ') || 'Ninguno' },
+    { label: 'Previstos', numeric: true, text: (r) => this.inStatus(r, 'planned') },
+    { label: 'En curso', numeric: true, text: (r) => this.inStatus(r, 'active') },
+    { label: 'Terminados', numeric: true, text: (r) => this.inStatus(r, 'finished') },
+  ];
+
+  /** Abre la ficha de la parcela. */
+  protected open(site: Site, { plot }: PlotRow) {
+    this.farm.chooseFarm(site.id);
+    this.farm.plotId.set(plot.id);
+    void this.router.navigate(['/campo/parcelas']);
+  }
+  private inStatus({ plantings }: CampaignRow, status: PlantingView['status']) {
+    return num(plantings.filter((p) => p.status === status).length);
+  }
+  private amount(value: number, unit: string) {
+    if (!this.year.shown()) return this.year.failed() ? NONE : '…';
+    return value ? `${num(value, 0)} ${unit}` : NONE;
+  }
+}

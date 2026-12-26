@@ -37,6 +37,10 @@ export class Tabs {
   } as const;
 }
 
+export const FIELD_TABS = [
+  { path: '/campo', label: 'Resumen' },
+  { path: '/campo/detalle', label: 'Detalle' },
+];
 export const WORK_TABS = [
   { path: '/labores', label: 'Resumen' },
   { path: '/labores/todas', label: 'Todas' },

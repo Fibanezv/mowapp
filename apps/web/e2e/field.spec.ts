@@ -56,7 +56,11 @@ test('desde el móvil se termina una tarea y su labor sale en la parcela', async
   await expect(dialog).toHaveCount(0);
   await expect(task).toHaveAttribute('aria-checked', 'true');
 
-  await phone.getByRole('link', { name: 'Campo' }).click();
+  await phone.getByRole('link', { name: 'Campo', exact: true }).click();
+  await phone
+    .getByRole('link', { name: /Parcelas/ })
+    .first()
+    .click();
   await phone
     .getByRole('list', { name: 'Lista de parcelas' })
     .getByRole('button', { name: /Los Almendros/ })
@@ -74,7 +78,7 @@ test('desde el móvil se termina una tarea y su labor sale en la parcela', async
 test('una parcela se dibuja, se corrige y se elimina', async ({ page }) => {
   await noTiles(page);
   const name = unique('Parcela de prueba');
-  await page.goto('/campo');
+  await page.goto('/campo/parcelas');
   await page.getByRole('link', { name: 'Nueva parcela' }).click();
   await page.getByLabel('Nombre').fill(name);
   const map = page.locator('mw-plot-map');
@@ -243,7 +247,7 @@ test('quien solo consulta no puede cambiar nada del campo', async ({ browser }) 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
   await signIn(page, 'consulta');
-  await page.goto('/campo');
+  await page.goto('/campo/parcelas');
   await page.getByRole('list', { name: 'Lista de parcelas' }).getByRole('button').first().click();
   await expect(page.getByRole('heading', { name: 'Últimas labores' })).toBeVisible();
   await expect(

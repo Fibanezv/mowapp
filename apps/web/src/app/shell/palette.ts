@@ -89,10 +89,7 @@ export class Palette {
 
   private readonly commands = computed<Command[]>(() => [
     ...this.menu.sections().flatMap((m) => [
-      // «Campo» no tiene pantalla propia.
-      ...(m.path === '/campo'
-        ? []
-        : [{ label: m.label, hint: 'Página', icon: m.icon, run: () => this.router.navigate([m.path]) }]),
+      { label: m.label, hint: 'Página', icon: m.icon, run: () => this.router.navigate([m.path]) },
       ...m.pages.map((p) => ({
         label: p.label,
         hint: m.label,
@@ -102,6 +99,7 @@ export class Palette {
     ]),
     ...(
       [
+        ['Detalle de Campo', '/campo/detalle'],
         ['Todas las labores', '/labores/todas'],
         ['Todas las cosechas', '/cosechas/todas'],
         ['Movimientos', '/almacen/movimientos'],

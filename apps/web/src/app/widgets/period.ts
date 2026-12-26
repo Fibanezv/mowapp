@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -24,7 +25,7 @@ const OTHER = 'otras';
   host: { class: 'flex flex-wrap items-end gap-3 max-sm:w-full' },
   template: `
     <label class="basis-56 max-sm:w-full max-sm:basis-full"
-      ><span class="mb-1 block text-sm font-semibold">{{ label() }}</span>
+      ><span [class]="bare() ? 'sr-only' : 'mb-1 block text-sm font-semibold'">{{ label() }}</span>
       <select class="field" (change)="choose($event)">
         @for (o of options(); track o.id) {
           <option [value]="o.id" [selected]="o.id === chosen()">{{ o.label }}</option>
@@ -47,6 +48,8 @@ const OTHER = 'otras';
 })
 export class PeriodPicker {
   readonly label = input.required<string>();
+  /** Sin el nombre a la vista, cuando ya se entiende por el sitio. */
+  readonly bare = input(false, { transform: booleanAttribute });
   readonly failed = input(false);
   readonly retry = output();
   readonly from = input('');

@@ -99,7 +99,11 @@ test('la unidad de superficie de la empresa cambia los planos', async ({ page })
   await page.getByLabel('Unidad de superficie').selectOption('m2');
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByRole('status')).toContainText('Datos guardados');
-  await page.getByRole('link', { name: 'Campo' }).click();
+  await page.getByRole('link', { name: 'Campo', exact: true }).click();
+  await page
+    .getByRole('link', { name: /Parcelas/ })
+    .first()
+    .click();
   await expect(page.getByRole('button', { name: /^Huerto de Casa.*m²/ }).first()).toBeVisible();
 });
 

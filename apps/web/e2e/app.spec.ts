@@ -86,7 +86,6 @@ test('los resúmenes de labores y ventas llevan a su detalle', async ({ page }) 
 
 test('el menú agrupa las páginas por secciones', async ({ page }) => {
   await page.goto('/campo');
-  await expect(page).toHaveURL(/campo\/parcelas$/);
   const menu = page.getByRole('navigation', { name: 'Principal' });
   await expect(menu.locator('a')).toHaveText([
     'Dashboard',
@@ -106,11 +105,49 @@ test('el menú agrupa las páginas por secciones', async ({ page }) => {
     'Equipo',
   ]);
   const current = menu.locator('[aria-current=page]');
+  await expect(current).toHaveText('Campo');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Campo');
+  await menu.getByRole('link', { name: 'Parcelas' }).click();
   await expect(current).toHaveText('Parcelas');
   await menu.getByRole('link', { name: 'Labores' }).click();
   await expect(current).toHaveText('Labores');
   await page.goto('/almacen/lotes');
   await expect(current).toHaveText('Almacén');
+});
+
+test('Campo tiene su resumen y una pestaña con todo el detalle', async ({ page }) => {
+  await page.goto('/campo');
+  const main = page.getByRole('main');
+  const tabs = main.getByRole('navigation', { name: 'Campo', exact: true }).getByRole('link');
+  await expect(tabs).toHaveText(['Resumen', 'Detalle']);
+  const accesses = main.getByRole('navigation', { name: 'Páginas de Campo' }).getByRole('link');
+  await expect(accesses).toHaveCount(4);
+  await expect(accesses.first()).toContainText('Fincas');
+  const tile = (title: string) => page.locator('mw-tile').filter({ hasText: title });
+  await expect(tile('Superficie por cultivo')).toContainText('Trigo blando');
+  await expect(tile('Superficie por finca')).toContainText('Las Vegas');
+  const chart = page.getByRole('region', { name: 'Actividad por meses' });
+  // Primero las tres a la vez; al pulsar una, solo esa.
+  await expect(chart.getByRole('button', { name: 'Resumen' })).toHaveAttribute('aria-pressed', 'true');
+  for (const name of ['Cosecha', 'Trabajo', 'Riego'])
+    await expect(chart.getByRole('list', { name, exact: true }).getByRole('listitem')).toHaveCount(12);
+  await chart.getByRole('button', { name: /^Riego\s*[\d.]+\s*m³/ }).click();
+  await expect(chart.locator('mw-bars li').first()).toContainText('m³');
+  const water = chart.getByRole('button', { name: /^Riego/ });
+  const all = await water.textContent();
+  await chart.getByLabel('Fechas del gráfico').selectOption({ label: 'Otras fechas' });
+  await chart.getByLabel('Desde').fill('2026-01-01');
+  await chart.getByLabel('Hasta').fill('2026-02-28');
+  await expect(water).not.toHaveText(all!);
+
+  await tabs.filter({ hasText: 'Detalle' }).click();
+  await expect(page).toHaveURL(/campo\/detalle$/);
+  await expect(page.getByRole('table', { name: 'Cultivos', exact: true })).toContainText('Lavandín');
+  await expect(page.getByRole('table', { name: 'Campañas', exact: true })).toContainText('Abierta');
+  const plots = page.getByRole('table', { name: 'Parcelas de Las Vegas' });
+  await expect(plots.getByRole('row', { name: /El Llano/ })).toContainText('Trigo blando');
+  await plots.getByRole('button', { name: /^El Llano/ }).click();
+  await expect(page.getByRole('region', { name: 'Ficha de El Llano' })).toBeVisible();
 });
 
 test('las cosechas tienen su sección, con resumen y lista', async ({ page }) => {
@@ -173,7 +210,7 @@ test('la cabecera cambia el modo y da acceso a la cuenta', async ({ page }) => {
 });
 
 test('cada parcela se dibuja con sus plantas', async ({ page }) => {
-  await page.goto('/campo');
+  await page.goto('/campo/parcelas');
   await page
     .getByRole('button', { name: /^Huerto de Casa/ })
     .first()
@@ -267,6 +304,8 @@ for (const path of [
   '/agenda',
   '/agenda?vista=semana',
   '/agenda?vista=lista',
+  '/campo',
+  '/campo/detalle',
   '/campo/parcelas',
   '/campo/parcelas/nueva',
   '/campo/cultivos',
