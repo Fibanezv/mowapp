@@ -3,6 +3,7 @@ import { CROP_FAMILIES } from '@mowapp/shared';
 import { describe, expect, it } from 'vitest';
 import { field } from './field';
 import type { Layer, Point } from './layer';
+import { type Good, goods, GOODS, goodsKind } from './goods';
 import { farmland, scene, SCENES } from './scenes';
 
 const square: Point[] = [
@@ -12,6 +13,12 @@ const square: Point[] = [
   [0, 20],
 ];
 const all = [...CROP_FAMILIES, null];
+const stored = (category: Good['category'], unit: string, crop: string | null = null): Good => ({
+  name: 'Prueba',
+  category,
+  unit,
+  crop,
+});
 const size = (layers: Layer[]) => layers.reduce((sum, l) => sum + l.d.length, 0);
 
 describe('dibujo de parcelas', () => {
@@ -51,12 +58,43 @@ describe('dibujo de parcelas', () => {
         expect(size(layers)).toBeLessThan(200_000);
       }
   });
+  it('cada artículo del almacén se dibuja según lo que es', () => {
+    const kinds = [
+      stored('cosecha', 'kg'),
+      stored('insumo', 't'),
+      stored('insumo', 'L'),
+      stored('insumo', 'rollos'),
+      stored('material', 'uds'),
+    ].map(goodsKind);
+    expect(kinds).toEqual([...GOODS]);
+    expect(goodsKind(stored('cosecha', 'l'))).toBe('drums');
+  });
   it('todos los colores existen en art.css', () => {
     const css = readFileSync('src/art.css', 'utf8');
     const layers = [
       ...all.flatMap((f) => field(square, f, 0)),
       ...SCENES.flatMap((name) => scene(name)),
       ...farmland(),
+      ...[
+        stored('material', 'uds'),
+        stored('insumo', 'l'),
+        stored('insumo', 'kg'),
+        stored('insumo', 'uds'),
+        ...[
+          'trufa',
+          'oliva',
+          'almendra',
+          'manzana',
+          'uva',
+          'lavanda',
+          'trigo',
+          'maíz',
+          'girasol',
+          'patata',
+          'heno',
+          'tomate',
+        ].map((c) => stored('cosecha', 'kg', c)),
+      ].flatMap(goods),
     ];
     for (const tone of new Set(layers.flatMap((l) => [l.fill, l.stroke])))
       if (tone) expect(css).toContain(`--art-${tone}:`);

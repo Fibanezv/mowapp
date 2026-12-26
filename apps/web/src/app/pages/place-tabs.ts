@@ -19,14 +19,25 @@ export const CROP_PAGES = FARM_PAGES.filter((p) => p.id !== 'cultivos' && p.id !
 /** Las de una campaña: sus siembras y lo que se hizo entre sus fechas. */
 export const CAMPAIGN_PAGES = FARM_PAGES.filter((p) => p.id !== 'parcelas' && p.id !== 'tareas');
 
-/** `/campo/<sección>/:id` y, detrás, una de sus pestañas. */
-const file = (section: string, pages: readonly { id: string }[]) => (url: UrlSegment[]) => {
-  const [campo, own, id, ver] = url;
-  if (campo?.path !== 'campo' || own?.path !== section || !id || url.length > 4) return null;
-  if (ver && !pages.some((p) => p.id === ver.path)) return null;
-  return { consumed: url, posParams: { id, ...(ver && { ver }) } };
-};
+/** Las de un artículo y las de un lote del almacén. */
+export const ITEM_PAGES = [
+  { id: 'lotes', label: 'Lotes' },
+  { id: 'movimientos', label: 'Movimientos' },
+] as const;
+export const LOT_PAGES = ITEM_PAGES.filter((p) => p.id === 'movimientos');
+
+/** `/<parte>/<sección>/:id` y, detrás, una de sus pestañas. */
+const file =
+  (section: string, pages: readonly { id: string }[], part = 'campo') =>
+  (url: UrlSegment[]) => {
+    const [root, own, id, ver] = url;
+    if (root?.path !== part || own?.path !== section || !id || url.length > 4) return null;
+    if (ver && !pages.some((p) => p.id === ver.path)) return null;
+    return { consumed: url, posParams: { id, ...(ver && { ver }) } };
+  };
 export const farmFile = file('fincas', FARM_PAGES);
 export const campaignFile = file('campanas', CAMPAIGN_PAGES);
 export const cropFile = file('cultivos', CROP_PAGES);
 export const plotFile = file('parcelas', PLOT_PAGES);
+export const itemFile = file('articulos', ITEM_PAGES, 'almacen');
+export const lotFile = file('lotes', LOT_PAGES, 'almacen');

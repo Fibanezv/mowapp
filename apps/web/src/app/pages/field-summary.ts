@@ -1,12 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
 import type { CampaignView, CropView } from '@mowapp/shared';
+import type { Good } from '../art/goods';
 import { areaBy, currentCampaign } from '../core/areas';
 import { Farm } from '../core/farm';
+import { figures } from '../core/figures';
 import { dayDiff, longDate, num, todayIso } from '../core/format';
 import { live } from '../core/records';
+import { lastYear } from '../core/series';
 import { Amounts } from '../ui/amounts';
 import { CropTexture } from '../ui/crop-texture';
+import { Goods } from '../ui/goods';
 import { Icon } from '../ui/icon';
 import { PlotDrawing, PlotPlan } from '../ui/plot-drawing';
 import { Scene } from '../ui/scene';
@@ -34,7 +38,20 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 /** Campo de un vistazo: entradas a sus páginas, reparto de la superficie y actividad. */
 @Component({
   selector: 'mw-field-summary',
-  imports: [Amounts, CropTexture, Metrics, Icon, PlotDrawing, PlotPlan, RouterLink, Scene, State, Tabs, Tile],
+  imports: [
+    Amounts,
+    CropTexture,
+    Goods,
+    Metrics,
+    Icon,
+    PlotDrawing,
+    PlotPlan,
+    RouterLink,
+    Scene,
+    State,
+    Tabs,
+    Tile,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center">
@@ -42,9 +59,12 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
     </header>
     <mw-tabs label="Campo" [tabs]="tabs" />
     @if (farm.data()) {
-      <nav class="mb-4 grid grid-cols-2 gap-4 xl:grid-cols-4" aria-label="Páginas de Campo">
+      <nav class="mb-4 grid grid-cols-2 gap-4 xl:grid-cols-5" aria-label="Páginas de Campo">
         @for (a of accesses(); track a.link) {
-          <a class="panel group flex min-w-0 flex-col overflow-hidden" [routerLink]="a.link">
+          <a
+            class="panel group flex min-w-0 flex-col overflow-hidden last:max-xl:col-span-2"
+            [routerLink]="a.link"
+          >
             <span class="border-line flex h-24 items-stretch border-b bg-(--land) sm:h-28" aria-hidden="true">
               @switch (a.link) {
                 @case ('/campo/fincas') {
@@ -68,6 +88,11 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
                     <mw-crop-texture class="min-w-0 flex-1" [crop]="c" />
                   }
                 }
+                @case ('/campo/cosechas') {
+                  @for (g of picked(); track g.name) {
+                    <mw-goods class="min-w-0 flex-1" [item]="g" />
+                  }
+                }
                 @default {
                   @if (progress(); as p) {
                     <span class="flex min-w-0 flex-1 flex-col justify-center gap-2 px-4 text-sm sm:px-5">
@@ -89,7 +114,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
                 }}</span
                 ><span class="text-ink-2 block text-sm">{{ a.note }}</span></span
               >
-              <mw-icon class="text-ink-2 max-sm:hidden" name="right" [size]="18" />
+              <mw-icon class="text-ink-2 max-sm:hidden xl:max-2xl:hidden" name="right" [size]="18" />
             </span>
           </a>
         }
@@ -102,7 +127,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
           [farmId]="farmId() ?? ''"
           [plotId]="plotId() ?? ''"
         />
-        <div class="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
+        <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="farm.many() || checks().length">
           <mw-tile title="Superficie por cultivo" [note]="total()">
             <ul class="grid gap-x-10 2xl:grid-cols-2">
               @for (c of byCrop(); track c.name) {
@@ -130,25 +155,25 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
                 ><mw-amounts [items]="byFarm()"
               /></mw-tile>
             }
-            <mw-tile title="Por revisar">
-              <ul>
-                @for (c of checks(); track c.label) {
-                  <li class="border-line border-t">
-                    <a
-                      class="flex min-h-11 items-center justify-between gap-3 underline-offset-4 hover:underline"
-                      [routerLink]="c.link"
-                      [queryParams]="c.query"
-                      ><span>{{ c.label }}</span
-                      ><span class="font-medium tabular-nums" [class.text-danger]="c.warn">{{
-                        c.count
-                      }}</span></a
-                    >
-                  </li>
-                } @empty {
-                  <li class="text-ink-2">No hay nada pendiente.</li>
-                }
-              </ul>
-            </mw-tile>
+            @if (checks().length) {
+              <mw-tile title="Por revisar">
+                <ul>
+                  @for (c of checks(); track c.label) {
+                    <li class="border-line border-t">
+                      <a
+                        class="flex min-h-11 items-center justify-between gap-3 underline-offset-4 hover:underline"
+                        [routerLink]="c.link"
+                        [queryParams]="c.query"
+                        ><span>{{ c.label }}</span
+                        ><span class="font-medium tabular-nums" [class.text-danger]="c.warn">{{
+                          c.count
+                        }}</span></a
+                      >
+                    </li>
+                  }
+                </ul>
+              </mw-tile>
+            }
           </div>
         </div>
       } @else {
@@ -224,6 +249,23 @@ export class FieldSummaryPage {
   protected readonly samples = computed(() =>
     [...this.farm.shapes().values()].sort((a, b) => (b.plot.areaHa ?? 0) - (a.plot.areaHa ?? 0)).slice(0, 3),
   );
+  private readonly year = figures(() => lastYear(todayIso()));
+  private readonly harvests = computed(
+    () => this.year.shown()?.work.filter((w) => w.kind === 'cosecha') ?? [],
+  );
+  /** Lo que más veces se ha recogido; si no hay nada, lo que está plantado. */
+  protected readonly picked = computed(() => {
+    const times = (id: string) =>
+      this.harvests().reduce((sum, w) => sum + (w.cropId === id ? w.count : 0), 0);
+    const cut = (this.crops.hasValue() ? this.crops.value() : [])
+      .map((c) => ({ name: c.name, times: times(c.id) }))
+      .filter((c) => c.times)
+      .sort((a, b) => b.times - a.times)
+      .map((c) => c.name);
+    return (cut.length ? cut : this.inUse())
+      .slice(0, 3)
+      .map((name): Good => ({ name, category: 'cosecha', unit: 'kg', crop: name }));
+  });
   /** Cuánto ha pasado de la campaña y cuánto queda. */
   protected readonly progress = computed(() => {
     const c = this.campaign();
@@ -259,6 +301,12 @@ export class FieldSummaryPage {
         value: campaigns ? num(campaigns.length) : '–',
         note: campaigns ? count(campaigns.filter((c) => !c.closed).length, 'abierta', 'abiertas') : '',
         link: '/campo/campanas',
+      },
+      {
+        label: 'Cosechas',
+        value: this.year.shown() ? num(this.harvests().reduce((sum, w) => sum + w.count, 0)) : '–',
+        note: 'En 12 meses',
+        link: '/campo/cosechas',
       },
     ];
   });

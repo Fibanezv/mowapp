@@ -16,15 +16,13 @@ import { CROP_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
 import { Archived } from '../widgets/archived';
 import { Metrics } from '../widgets/metrics';
+import { Checks } from './checks';
 import { Editors } from './editors';
-
-/** Avisos que se enseñan de una vez. */
-const TOP = 8;
 
 /** Los cultivos de un vistazo: dónde están, lo que dan y lo que falta por anotar. */
 @Component({
   selector: 'mw-crops-summary',
-  imports: [Archived, Amounts, CropTexture, Icon, Metrics, RouterLink, Scene, State, Tabs, Tile],
+  imports: [Checks, Archived, Amounts, CropTexture, Icon, Metrics, RouterLink, Scene, State, Tabs, Tile],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -95,7 +93,7 @@ const TOP = 8;
         [from]="from() ?? ''"
         [to]="to() ?? ''"
       />
-      <div class="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
+      <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="checks().length">
         <mw-tile title="Superficie por variedad">
           @if (varieties().length) {
             <mw-amounts [items]="varieties()" />
@@ -103,29 +101,7 @@ const TOP = 8;
             <p class="text-ink-2">No hay nada plantado ahora.</p>
           }
         </mw-tile>
-        <mw-tile title="Por revisar">
-          <ul>
-            @for (c of checks().slice(0, top); track c.id) {
-              <li class="border-line border-t">
-                <a class="group flex min-h-11 items-center justify-between gap-3 py-2" [routerLink]="c.link"
-                  ><span class="min-w-0 leading-snug"
-                    ><span class="block font-medium underline-offset-4 group-hover:underline">{{
-                      c.name
-                    }}</span
-                    ><span class="text-sm" [class]="c.warn ? 'text-danger font-medium' : 'text-ink-2'">{{
-                      c.text
-                    }}</span></span
-                  ><mw-icon class="text-ink-2" name="right" [size]="16"
-                /></a>
-              </li>
-            } @empty {
-              <li class="text-ink-2">No hay nada pendiente.</li>
-            }
-          </ul>
-          @if (checks().length > top) {
-            <p class="text-ink-2 mt-2 text-sm">Y {{ checks().length - top }} más.</p>
-          }
-        </mw-tile>
+        <mw-checks [checks]="checks()" />
       </div>
     }
   `,
@@ -140,7 +116,6 @@ export class CropsSummaryPage {
   protected readonly editors = inject(Editors);
   private readonly session = inject(Session);
   protected readonly tabs = CROP_TABS;
-  protected readonly top = TOP;
   protected readonly canEdit = computed(() => this.session.can('field.edit'));
   protected readonly plantings = live<PlantingView[]>(() => '/api/v1/plantings');
 

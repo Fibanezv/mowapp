@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { CROP_FAMILIES, type CropFamily } from '@mowapp/shared';
 import { type PlotShape, SAMPLE_PLOT } from '../core/series';
 import { Confirm } from '../ui/confirm';
+import type { Good } from '../art/goods';
 import { SCENES } from '../art/scenes';
+import { Goods } from '../ui/goods';
 import { Icon, ICON_NAMES } from '../ui/icon';
 import { Mark } from '../ui/mark';
 import { PlotPlan } from '../ui/plot-drawing';
@@ -51,7 +53,7 @@ function sample(family: CropFamily | null): PlotShape {
 /** Referencia viva de los componentes; cada módulo nuevo se construye con estas piezas. */
 @Component({
   selector: 'mw-system',
-  imports: [PlotPlan, Icon, Mark, Scene, State],
+  imports: [Goods, PlotPlan, Icon, Mark, Scene, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1 class="title text-2xl">Componentes</h1>
@@ -84,6 +86,17 @@ function sample(family: CropFamily | null): PlotShape {
     <section class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Ilustraciones">
       @for (name of scenes; track name) {
         <div class="panel p-4"><mw-scene class="w-full" [name]="name" /></div>
+      }
+    </section>
+
+    <section class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Dibujo de artículos">
+      @for (g of stored; track g.name) {
+        <figure class="panel overflow-hidden">
+          <mw-goods class="h-28" [item]="g" />
+          <figcaption class="flex items-center gap-3 p-3 text-sm font-medium">
+            <mw-goods class="rounded-plot size-12" close [item]="g" />{{ g.name }}
+          </figcaption>
+        </figure>
       }
     </section>
 
@@ -167,6 +180,16 @@ export class SystemPage {
   protected readonly toasts = inject(Toasts);
   private readonly confirm = inject(Confirm);
   protected readonly samples = [...CROP_FAMILIES, null].map((family) => sample(family));
+  protected readonly stored: Good[] = [
+    { name: 'Trufa negra', category: 'cosecha', unit: 'kg', crop: 'Encina micorrizada' },
+    { name: 'Uva', category: 'cosecha', unit: 'kg', crop: 'Viña' },
+    { name: 'Tomate', category: 'cosecha', unit: 'kg', crop: 'Tomate' },
+    { name: 'Trigo', category: 'cosecha', unit: 't', crop: 'Trigo' },
+    { name: 'Abono', category: 'insumo', unit: 'kg', crop: null },
+    { name: 'Gasóleo', category: 'insumo', unit: 'l', crop: null },
+    { name: 'Cuerda', category: 'insumo', unit: 'rollos', crop: null },
+    { name: 'Tijeras', category: 'material', unit: 'uds', crop: null },
+  ];
   protected readonly scenes = SCENES;
   protected readonly icons = ICON_NAMES;
   protected readonly area = signal('');

@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { Router } from '@angular/router';
-import { MOVEMENT_KINDS, MOVEMENT_LABELS } from '@mowapp/shared';
+import { type ItemView, MOVEMENT_KINDS, MOVEMENT_LABELS } from '@mowapp/shared';
+import { live } from '../core/records';
 import { Session } from '../core/session';
+import { DateRange } from '../ui/date-range';
 import { Icon } from '../ui/icon';
 import { STOCK_TABS, Tabs } from '../ui/tabs';
 import { Editors } from './editors';
@@ -10,11 +12,11 @@ import { MovementList } from './movement-list';
 /** Los filtros viven en la dirección, como en las labores. */
 @Component({
   selector: 'mw-movements-page',
-  imports: [Icon, MovementList, Tabs],
+  imports: [DateRange, Icon, MovementList, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
-      <h1 class="title text-2xl">Movimientos</h1>
+      <h1 class="title text-2xl">Almacén</h1>
       @if (session.can('stock.manage')) {
         <button class="btn btn-primary" (click)="editors.movement()">
           <mw-icon name="plus" />Anotar movimiento
@@ -33,6 +35,16 @@ import { MovementList } from './movement-list';
           (input)="search($event)"
         />
       </label>
+      <label class="basis-56 max-sm:w-full max-sm:basis-full"
+        ><span class="mb-1 block text-sm font-semibold">Artículo</span>
+        <select class="field" (change)="pick($event)">
+          <option value="">Todos</option>
+          @for (i of items.value(); track i.id) {
+            <option [value]="i.id" [selected]="i.id === itemId()">{{ i.name }}</option>
+          }
+        </select>
+      </label>
+      <mw-date-range [from]="from() ?? ''" [to]="to() ?? ''" (changed)="filter($event)" />
       <div class="flex flex-wrap gap-1" role="group" aria-label="Tipo de movimiento">
         @for (k of kinds; track k.id) {
           <button
@@ -46,14 +58,18 @@ import { MovementList } from './movement-list';
         }
       </div>
     </div>
-    <section class="panel max-w-5xl has-[mw-scene]:max-w-none" aria-label="Historial de movimientos">
-      <mw-movements [kind]="kind()" [q]="q()" />
+    <section class="panel" aria-label="Historial de movimientos">
+      <mw-movements [itemId]="itemId()" [kind]="kind()" [q]="q()" [from]="from()" [to]="to()" />
     </section>
   `,
 })
 export class MovementsPage {
   readonly q = input<string>();
   readonly kind = input<string>();
+  readonly itemId = input<string>();
+  readonly from = input<string>();
+  readonly to = input<string>();
+  protected readonly items = live<ItemView[]>(() => '/api/v1/items');
   protected readonly session = inject(Session);
   protected readonly editors = inject(Editors);
   private readonly router = inject(Router);
@@ -63,6 +79,9 @@ export class MovementsPage {
     ...MOVEMENT_KINDS.map((id) => ({ id: id as string, label: `${MOVEMENT_LABELS[id]}s` })),
   ];
 
+  protected pick(event: Event) {
+    this.filter({ itemId: (event.target as HTMLSelectElement).value });
+  }
   private timer?: ReturnType<typeof setTimeout>;
   protected search(event: Event) {
     const q = (event.target as HTMLInputElement).value.trim();

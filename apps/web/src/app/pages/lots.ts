@@ -6,7 +6,7 @@ import { live } from '../core/records';
 import { type Column, DataTable } from '../ui/data-table';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
-import { STOCK_TABS, Tabs } from '../ui/tabs';
+import { LOT_TABS, Tabs } from '../ui/tabs';
 
 /** Los lotes se crean al entrar el producto; aquí se buscan y se abren. */
 @Component({
@@ -15,7 +15,7 @@ import { STOCK_TABS, Tabs } from '../ui/tabs';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center"><h1 class="title text-2xl">Lotes</h1></header>
-    <mw-tabs label="Almacén" [tabs]="tabs" />
+    <mw-tabs label="Lotes" [tabs]="tabs" />
     <div class="mb-4 flex flex-wrap items-end gap-3">
       <label class="basis-64"
         ><span class="mb-1 block text-sm font-semibold">Buscar</span>
@@ -81,7 +81,7 @@ export class LotsPage {
   readonly state = input<string>();
   readonly page = input<string>();
   private readonly router = inject(Router);
-  protected readonly tabs = STOCK_TABS;
+  protected readonly tabs = LOT_TABS;
   protected readonly always = () => true;
   protected readonly states = [
     { id: 'stock', label: 'Con existencias' },

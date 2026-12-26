@@ -150,7 +150,7 @@ export class CostsEditors {
               key: 'receive',
               label: 'Ya la he recibido',
               type: 'check',
-              hint: 'Los productos entran en el almacén. Sin marcar queda por recibir.',
+              hint: 'Los artículos entran en el almacén. Sin marcar queda por recibir.',
             },
           ];
         },
@@ -192,7 +192,7 @@ export class CostsEditors {
       return [
         {
           key: `${at}.product`,
-          label: `Producto${n}`,
+          label: `Artículo${n}`,
           options: [none('Quitar de la compra'), ...choices],
         },
         ...(product
@@ -219,8 +219,8 @@ export class CostsEditors {
       ...list,
       {
         key: `lines.${written.length}.product`,
-        label: written.length ? 'Otro producto' : 'Producto',
-        options: [none(written.length ? 'Ninguno' : 'Elige un producto'), ...choices],
+        label: written.length ? 'Otro artículo' : 'Artículo',
+        options: [none(written.length ? 'Ninguno' : 'Elige un artículo'), ...choices],
         hint: written.length
           ? `Total de la compra: ${money(total)}`
           : 'Los artículos nuevos se crean en Almacén.',
@@ -264,7 +264,7 @@ export class CostsEditors {
             key: 'date',
             label: 'Fecha de entrada',
             type: 'date',
-            hint: 'Los productos entran en el almacén con el precio de esta compra.',
+            hint: 'Los artículos entran en el almacén con el precio de esta compra.',
           },
           ...row.lines.flatMap((l, i): FieldDef[] =>
             l.trackLots
@@ -330,7 +330,7 @@ export class CostsEditors {
             key: 'notes',
             label: 'Notas',
             type: 'area',
-            hint: 'Para cambiar los productos o las cantidades, deshaz antes la recepción.',
+            hint: 'Para cambiar los artículos o las cantidades, deshaz antes la recepción.',
           },
         ],
         input: (v) => ({

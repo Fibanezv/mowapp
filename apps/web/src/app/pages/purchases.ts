@@ -26,7 +26,7 @@ import { PurchaseList } from './purchase-list';
         <input
           class="field"
           type="search"
-          placeholder="Proveedor, factura o producto"
+          placeholder="Proveedor, factura o artículo"
           [value]="q() ?? ''"
           (input)="search($event)"
         />

@@ -5,7 +5,7 @@ import { duration, num, quantity } from '../core/format';
 export function measure(a: ActivityView): string {
   if (a.liters) return `${num(a.liters / 1000)} m³`;
   if (a.quantity) return `${num(a.quantity)} ${a.unit ?? ''}`;
-  if (a.inputs.length > 1) return `${a.inputs.length} productos`;
+  if (a.inputs.length > 1) return `${a.inputs.length} materiales`;
   return a.inputs[0] ? quantity(a.inputs[0].quantity, a.inputs[0].unit) : '';
 }
 

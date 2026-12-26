@@ -99,7 +99,7 @@ export class FarmCard {
         label: 'Cosecha',
         icon: 'harvest',
         value: value(`${num(sum('harvestKg'), 0)} kg`),
-        link: '/cosechas',
+        link: '/campo/cosechas',
         query: place,
       },
       ...(this.farm.seesSales()

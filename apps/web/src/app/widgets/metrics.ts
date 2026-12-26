@@ -1,5 +1,5 @@
 import { booleanAttribute, ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { type Params, Router, RouterLink } from '@angular/router';
+import { type Params, Router } from '@angular/router';
 import type { CampaignView, WorkFigure } from '@mowapp/shared';
 import { Farm } from '../core/farm';
 import { figures } from '../core/figures';
@@ -8,31 +8,12 @@ import { Crops } from '../core/crops';
 import { type Place, within } from '../core/place';
 import { lastYear, type Month, monthly, readPeriod } from '../core/series';
 import { Session } from '../core/session';
-import { Bars } from '../ui/bars';
-import { Icon, type IconName } from '../ui/icon';
+import { type MetricCard as Card, MetricCards } from '../ui/metric-cards';
 import { State } from '../ui/state';
 import { CropPicker } from './crop';
 import { PeriodPicker } from './period';
 import { PlacePicker } from './place';
 
-interface Card {
-  title: string;
-  icon: IconName;
-  total: string;
-  /** El mes más alto. */
-  note: string;
-  /** Lo cobrado, lo pendiente y los costes, que se dibujan juntos. */
-  legend: { label: string; text: string; fill: string; edge: string }[];
-  months: Month[];
-  extra: Month[];
-  beside: Month[];
-  color: string;
-  none: string;
-  describe: (value: number, extra: number, beside: number) => string;
-  parts: { name: string; text: string }[];
-  link: string;
-  query: Params;
-}
 interface Part {
   name: string;
   place: Place;
@@ -48,13 +29,13 @@ const sum = (months: Month[]) => months.reduce((s, m) => s + m.value, 0);
  */
 @Component({
   selector: 'mw-metrics',
-  imports: [Bars, CropPicker, Icon, PeriodPicker, PlacePicker, RouterLink, State],
+  imports: [CropPicker, MetricCards, PeriodPicker, PlacePicker, State],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block', role: 'region', 'aria-label': 'Actividad y resultados' },
+  host: { class: 'block', role: 'region', '[attr.aria-label]': 'title()' },
   template: `
     <header class="mb-3 pt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <div class="min-w-0">
-        <h2 class="title text-lg">Actividad y resultados</h2>
+        <h2 class="title text-lg">{{ title() }}</h2>
         <p class="text-ink-2 text-sm">{{ info() }}</p>
       </div>
       <div class="flex flex-wrap items-end gap-2 max-sm:w-full sm:justify-end">
@@ -86,63 +67,7 @@ const sum = (months: Month[]) => months.reduce((s, m) => s + m.value, 0);
       </div>
     </header>
     @if (data.shown()) {
-      <ul
-        class="grid gap-4 sm:grid-cols-2"
-        [class]="cards().length > 3 ? 'xl:grid-cols-4' : 'xl:grid-cols-3'"
-      >
-        @for (c of cards(); track c.title) {
-          <li class="panel flex min-w-0 flex-col p-5">
-            <h3>
-              <a
-                class="group -my-1.5 flex min-h-11 items-center gap-2.5 font-semibold"
-                [routerLink]="c.link"
-                [queryParams]="c.query"
-              >
-                <span
-                  class="bg-accent text-on-accent grid size-8 shrink-0 place-items-center rounded-md"
-                  aria-hidden="true"
-                  ><mw-icon [name]="c.icon" [size]="18"
-                /></span>
-                <span class="flex-1 underline-offset-4 group-hover:underline">{{ c.title }}</span>
-                <mw-icon class="text-ink-2" name="right" [size]="18" />
-              </a>
-            </h3>
-            <p class="figure mt-3 text-3xl whitespace-nowrap">{{ c.total }}</p>
-            <div class="text-ink-2 mt-1.5 mb-5 flex flex-col sm:min-h-15 text-sm">
-              @for (l of c.legend; track l.label) {
-                <p class="flex items-center gap-1.5">
-                  <i
-                    class="size-2.5 rounded-[2px] border"
-                    [style.border-color]="l.edge"
-                    [style.background]="l.fill"
-                  ></i
-                  >{{ l.label }}<span class="text-ink ml-auto font-medium tabular-nums">{{ l.text }}</span>
-                </p>
-              } @empty {
-                <p>{{ c.note }}</p>
-              }
-            </div>
-            <mw-bars
-              [beside]="c.beside"
-              [color]="c.color"
-              [none]="c.none"
-              [months]="c.months"
-              [extra]="c.extra"
-              [describe]="c.describe"
-            />
-            @if (c.parts.length) {
-              <dl class="mt-4 text-sm">
-                @for (p of c.parts; track p.name) {
-                  <div class="border-line flex items-baseline justify-between gap-3 border-t py-2">
-                    <dt class="min-w-0">{{ p.name }}</dt>
-                    <dd class="font-medium whitespace-nowrap tabular-nums">{{ p.text }}</dd>
-                  </div>
-                }
-              </dl>
-            }
-          </li>
-        }
-      </ul>
+      <mw-metric-cards [cards]="cards()" />
     } @else if (data.failed()) {
       <mw-state
         class="panel p-5"
@@ -166,6 +91,11 @@ export class Metrics {
   readonly cropId = input('');
   /** Por qué se reparte cada tarjeta. Con una finca o un cultivo elegido, por parcelas. */
   readonly by = input<'farm' | 'plot' | 'crop'>('farm');
+  /** Todo lo de un sitio o solo lo que se recoge en él. */
+  readonly show = input<'all' | 'harvest'>('all');
+  protected readonly title = computed(() =>
+    this.show() === 'harvest' ? 'Lo cosechado' : 'Actividad y resultados',
+  );
   /** La finca o la parcela no se puede cambiar: es la de la página. */
   readonly fixed = input(false, { transform: booleanAttribute });
   /** Con ella, las fechas son las suyas y no se pueden cambiar. */
@@ -222,7 +152,8 @@ export class Metrics {
     const { range } = shown;
     const place = this.place();
     const query = { ...range, ...place };
-    const work = within(shown.work, place);
+    const only = this.show() === 'harvest';
+    const work = within(shown.work, place).filter((w) => !only || w.kind === 'cosecha');
     const simple = (
       amount: (w: WorkFigure) => number,
       unit: string,
@@ -230,7 +161,7 @@ export class Metrics {
     ): Card => {
       const months = monthly(work, range, amount);
       const top = months.reduce((a, b) => (b.value > a.value ? b : a));
-      const write = (n: number) => `${num(n, n && n < 10 ? 1 : 0)} ${unit}`;
+      const write = (n: number) => `${num(n, n && n < 10 ? 1 : 0)} ${unit}`.trim();
       return {
         query,
         ...more,
@@ -244,34 +175,49 @@ export class Metrics {
         parts: this.share((p) => within(work, p).reduce((s, w) => s + amount(w), 0), sum(months), write),
       };
     };
+    const harvest = simple((w) => w.harvestKg, 'kg', {
+      title: 'Cosecha',
+      icon: 'harvest',
+      color: 'var(--mark)',
+      none: 'Sin cosechas en kilos.',
+      link: '/campo/cosechas/detalle',
+    });
+    const water = simple((w) => w.liters / 1000, 'm³', {
+      title: 'Riego',
+      icon: 'water',
+      color: 'var(--water)',
+      none: 'Sin riegos.',
+      link: '/labores/todas',
+      query: { ...query, kind: 'riego' },
+    });
+    const times = only
+      ? [
+          simple((w) => w.count, '', {
+            title: 'Recogidas',
+            icon: 'agenda',
+            color: 'var(--mark)',
+            none: 'Sin cosechas.',
+            link: '/campo/cosechas/detalle',
+          }),
+        ]
+      : [];
     const cards = [
-      simple((w) => w.harvestKg, 'kg', {
-        title: 'Cosecha',
-        icon: 'harvest',
-        color: 'var(--mark)',
-        none: 'Sin cosechas en kilos.',
-        link: '/cosechas/todas',
-      }),
+      harvest,
+      ...times,
       simple((w) => w.minutes / 60, 'h', {
-        title: 'Trabajo',
+        title: only ? 'Trabajo al cosechar' : 'Trabajo',
         icon: 'today',
         color: 'var(--mark)',
         none: 'Sin horas anotadas.',
-        link: '/labores/todas',
+        link: only ? '/campo/cosechas/detalle' : '/labores/todas',
       }),
-      simple((w) => w.liters / 1000, 'm³', {
-        title: 'Riego',
-        icon: 'water',
-        color: 'var(--water)',
-        none: 'Sin riegos.',
-        link: '/labores/todas',
-        query: { ...query, kind: 'riego' },
-      }),
+      ...(only ? [] : [water]),
     ];
     // Cada persona ve lo que le permite su puesto: las dos cosas, solo las ventas o nada.
-    if (!shown.sales && !shown.costs) return cards;
+    if (!shown.sales && (only || !shown.costs)) return cards;
     const sales = within(shown.sales ?? [], place);
-    const costs = within(shown.costs ?? [], place);
+    // Los costes son de toda la parcela: no se sabe cuáles son de recoger.
+    const costs = only ? [] : within(shown.costs ?? [], place);
     const paid = monthly(sales, range, (s) => s.paidCents);
     const pending = monthly(sales, range, (s) => s.pendingCents);
     const spent = monthly(costs, range, (c) => c.cents);
@@ -286,14 +232,14 @@ export class Metrics {
             { label: 'Pendiente', text: eur(sum(pending)), fill: 'var(--mark-soft)', edge: mark },
           ]
         : []),
-      ...(shown.costs
+      ...(shown.costs && !only
         ? [{ label: 'Costes', text: eur(sum(spent)), fill: 'var(--ink-2)', edge: 'var(--ink-2)' }]
         : []),
     ];
     return [
       ...cards,
       {
-        title: !shown.costs ? 'Ventas' : shown.sales ? 'Resultado' : 'Costes',
+        title: !shown.costs || only ? 'Ventas' : shown.sales ? 'Resultado' : 'Costes',
         icon: 'payments',
         total: eur(balance({})),
         note: '',
@@ -302,26 +248,28 @@ export class Metrics {
         extra: pending,
         beside: spent,
         color: 'var(--mark)',
-        none: 'Sin ventas ni costes.',
+        none: only ? 'Sin ventas.' : 'Sin ventas ni costes.',
         describe: (cashed, due, out) =>
           [
             ...(shown.sales ? [`Cobrado ${eur(cashed)}`, `Pendiente ${eur(due)}`] : []),
-            ...(shown.costs ? [`Costes ${eur(out)}`] : []),
+            ...(shown.costs && !only ? [`Costes ${eur(out)}`] : []),
           ].join('\n'),
         parts: this.share(balance, balance({}), eur),
         // Una campaña, una finca, una parcela o un cultivo tiene su cuenta en su ficha; la de la empresa está en Costes.
-        link: this.campaign()
-          ? `/campo/campanas/${this.campaign()!.id}/resultado`
-          : place.cropId
-            ? `/campo/cultivos/${place.cropId}/resultado`
-            : place.plotId
-              ? `/campo/parcelas/${place.plotId}/resultado`
-              : place.farmId
-                ? `/campo/fincas/${place.farmId}/resultado`
-                : this.session.can('costs.manage')
-                  ? '/costes'
-                  : '/ventas',
-        query: this.campaign() ? place : place.cropId ? { ...query, cropId: null } : range,
+        link: only
+          ? '/ventas'
+          : this.campaign()
+            ? `/campo/campanas/${this.campaign()!.id}/resultado`
+            : place.cropId
+              ? `/campo/cultivos/${place.cropId}/resultado`
+              : place.plotId
+                ? `/campo/parcelas/${place.plotId}/resultado`
+                : place.farmId
+                  ? `/campo/fincas/${place.farmId}/resultado`
+                  : this.session.can('costs.manage')
+                    ? '/costes'
+                    : '/ventas',
+        query: only ? range : this.campaign() ? place : place.cropId ? { ...query, cropId: null } : range,
       },
     ];
   });

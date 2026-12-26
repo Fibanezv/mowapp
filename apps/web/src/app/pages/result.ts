@@ -179,7 +179,7 @@ const some = (cents: number) => (cents ? eur(cents) : '–');
           }}
         }
         @if (sees().costs) {
-          La mano de obra y los productos salen de las labores. Los costes generales
+          La mano de obra y el material salen de las labores. Los costes generales
           {{ whole() ? 'cuentan en el total, pero no se reparten por parcelas.' : 'no se reparten.' }}
         }
         @if (cropId()) {
@@ -296,7 +296,7 @@ export class Result {
         ? [
             { label: 'Costes', cents: spent(a), total: true, fill: GREY, edge: GREY },
             { label: 'Mano de obra', cents: a.labour },
-            { label: 'Productos usados', cents: a.inputs },
+            { label: 'Material usado', cents: a.inputs },
             { label: this.whole() ? 'Gastos de parcelas' : 'Gastos', cents: a.expenses },
             ...(this.whole() ? [{ label: 'Costes generales', cents: a.general }] : []),
           ]
@@ -328,7 +328,7 @@ export class Result {
     ...(this.sees().costs
       ? [
           { label: 'Mano de obra', numeric: true, text: (a: Account) => some(a.labour) },
-          { label: 'Productos', numeric: true, text: (a: Account) => some(a.inputs) },
+          { label: 'Material', numeric: true, text: (a: Account) => some(a.inputs) },
           { label: 'Gastos', numeric: true, text: (a: Account) => some(a.expenses) },
         ]
       : []),
@@ -344,7 +344,7 @@ export class Result {
     const { activities, items } = this.summary()?.missing ?? { activities: 0, items: [] };
     const list = [
       activities && `${num(activities)} ${activities === 1 ? 'labor' : 'labores'} con horas sin precio`,
-      items.length && `${num(items.length)} ${items.length === 1 ? 'producto' : 'productos'} sin coste`,
+      items.length && `${num(items.length)} ${items.length === 1 ? 'material' : 'materiales'} sin coste`,
     ].filter(Boolean);
     return list.length ? `El coste real puede ser mayor: en la empresa hay ${list.join(' y ')}.` : '';
   });

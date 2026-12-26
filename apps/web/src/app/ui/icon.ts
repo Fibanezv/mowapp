@@ -16,6 +16,7 @@ const ICONS = {
   check: 'M4 12.5l5 5L20 6.5',
   close: 'M5 5l14 14M19 5L5 19',
   plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
   edit: 'M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4',
   grip: 'M8 5v.01M16 5v.01M8 12v.01M16 12v.01M8 19v.01M16 19v.01',
   table: 'M3 5h18v14H3zM3 10h18M9 10v9',
@@ -36,6 +37,7 @@ const ICONS = {
   repeat: 'M5 11a7 7 0 0112-4l2 2M19 5v4h-4M19 13a7 7 0 01-12 4l-2-2M5 19v-4h4',
   water: 'M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z',
   harvest: 'M4 10h16l-2 10H6zM8 10c0-4 2-6 4-6s4 2 4 6',
+  product: 'M3 8h18v11H3zM3 13.500h18M7 8V5h10v3',
   sack: 'M8 4h8l-2 4h-4zM10 8c-4 2-5 5-5 8 0 3 2 4 7 4s7-1 7-4c0-3-1-6-5-8',
   stock: 'M3 7.5L12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9',
   more: 'M5 11a1 1 0 110 2 1 1 0 010-2zM12 11a1 1 0 110 2 1 1 0 010-2zM19 11a1 1 0 110 2 1 1 0 010-2z',
@@ -53,7 +55,7 @@ const ICONS = {
 export type IconName = keyof typeof ICONS;
 export const CATEGORY_ICONS: Record<ItemCategory, IconName> = {
   insumo: 'sack',
-  cosecha: 'harvest',
+  cosecha: 'product',
   material: 'tool',
 };
 export const ICON_NAMES = Object.keys(ICONS) as IconName[];

@@ -95,7 +95,7 @@ interface Check {
             [to]="to() ?? ''"
             [farmId]="farmId() ?? ''"
           />
-          <div class="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
+          <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="checks().length">
             <mw-tile title="Cultivos de cada finca">
               <ul class="flex flex-col gap-6">
                 @for (s of crops(); track s.id) {
@@ -110,26 +110,26 @@ interface Check {
                 }
               </ul>
             </mw-tile>
-            <mw-tile title="Por revisar">
-              <ul>
-                @for (c of checks(); track c.site.id + c.label) {
-                  <li class="border-line border-t">
-                    <a
-                      class="flex min-h-11 items-center justify-between gap-3 py-2 underline-offset-4 hover:underline"
-                      [routerLink]="c.link"
-                      [queryParams]="c.query"
-                      ><span class="leading-snug"
-                        >{{ c.label }} <span class="text-ink-2 block text-sm">{{ c.site.name }}</span></span
-                      ><span class="font-medium tabular-nums" [class.text-danger]="c.warn">{{
-                        c.count
-                      }}</span></a
-                    >
-                  </li>
-                } @empty {
-                  <li class="text-ink-2">No hay nada pendiente.</li>
-                }
-              </ul>
-            </mw-tile>
+            @if (checks().length) {
+              <mw-tile title="Por revisar">
+                <ul>
+                  @for (c of checks(); track c.site.id + c.label) {
+                    <li class="border-line border-t">
+                      <a
+                        class="flex min-h-11 items-center justify-between gap-3 py-2 underline-offset-4 hover:underline"
+                        [routerLink]="c.link"
+                        [queryParams]="c.query"
+                        ><span class="leading-snug"
+                          >{{ c.label }} <span class="text-ink-2 block text-sm">{{ c.site.name }}</span></span
+                        ><span class="font-medium tabular-nums" [class.text-danger]="c.warn">{{
+                          c.count
+                        }}</span></a
+                      >
+                    </li>
+                  }
+                </ul>
+              </mw-tile>
+            }
           </div>
         }
       } @else {

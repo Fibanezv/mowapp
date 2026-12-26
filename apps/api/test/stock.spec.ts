@@ -1,5 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
-import { type ItemView, type LotView, type MovementView, type Page, ROLES } from '@mowapp/shared';
+import {
+  type ItemView,
+  type LotView,
+  type MovementView,
+  type Page,
+  ROLES,
+  type StockFigure,
+} from '@mowapp/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PrismaService } from '../src/common/prisma.service.js';
 import { login, samples, start, tenant, unique } from './helpers.js';
@@ -286,6 +293,62 @@ describe('de la cosecha al almacén', () => {
       .expect(422);
     expect(res.body.fields['entry.itemId']).toBeTruthy();
     expect(await db.activity.count({ where: { notes } })).toBe(0);
+  });
+});
+
+describe('cifras del almacén', () => {
+  it('suma por meses lo que entra y sale, sin lo anulado, y restando lo devuelto', async () => {
+    const itemId = await newItem();
+    await enter(itemId, '10', { date: '2026-01-15' });
+    await enter(itemId, '2,5', { date: '2026-01-20' });
+    await post(itemId, { kind: 'salida', quantity: '1', date: '2026-02-03' }).expect(201);
+    const wrong = await post(itemId, { kind: 'salida', quantity: '4', date: '2026-02-03' }).expect(201);
+    await reverse(wrong.body.id).expect(200);
+    await as
+      .worker('post', '/activities')
+      .send({ ...forms.activity, date: '2026-02-10', inputs: [{ itemId, lotId: '', quantity: '3' }] })
+      .expect(201);
+    const figures = async (more = '') =>
+      (
+        await as
+          .viewer('get', `/movements/figures?from=2026-01-01&to=2026-02-28&itemId=${itemId}${more}`)
+          .expect(200)
+      ).body as StockFigure[];
+    expect((await figures()).map((f) => [f.month, f.flow, f.quantity, f.count, f.plot])).toEqual([
+      ['2026-01', 'in', 12.5, 2, null],
+      ['2026-02', 'other', 1, 1, null],
+      ['2026-02', 'work', 3, 1, 'Base'],
+    ]);
+    const dated = await as.viewer('get', `/movements?itemId=${itemId}&from=2026-02-01&to=2026-02-05`);
+    expect(dated.body.items.every((m: MovementView) => m.date === '2026-02-03')).toBe(true);
+    await as.viewer('get', '/movements/figures').expect(422);
+  });
+
+  it('una cosecha dice cuánto entró, sus lotes y a dónde fue lo demás', async () => {
+    const itemId = await newItem({ trackLots: true, category: 'cosecha' });
+    const { body } = await as
+      .worker('post', '/activities')
+      .send({
+        ...forms.activity,
+        kind: 'cosecha',
+        date: '2019-06-01',
+        quantity: '10',
+        unit: 'kg',
+        quality: 'Extra',
+        destination: 'Cooperativa',
+        entry: { itemId, quantity: '6', lotCode: 'D-1', expiresAt: '' },
+      })
+      .expect(201);
+    expect((await as.viewer('get', `/activities/${body.id}`).expect(200)).body.stored).toBe(6);
+    const [total] = (await as.viewer('get', '/activities/harvests?from=2019-06-01&to=2019-06-01')).body;
+    expect([total.stored, total.destinations, total.qualities]).toEqual([
+      6,
+      [{ name: 'Cooperativa', quantity: 4 }],
+      [{ name: 'Extra', quantity: 10 }],
+    ]);
+    const lots = (await as.viewer('get', `/lots?activityId=${body.id}`)).body as Page<LotView>;
+    expect(lots.items.map((l) => l.code)).toEqual(['D-1']);
+    await as.viewer('get', '/activities/00000000-0000-4000-8000-000000000000').expect(404);
   });
 });
 

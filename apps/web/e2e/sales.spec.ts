@@ -94,15 +94,14 @@ test('de la parcela al cobro', async ({ page }) => {
   await expect(sheet.getByRole('row').filter({ hasText: 'Entutorado' })).toContainText('3 h');
 
   // Artículo y cosecha, que entra en el almacén con su lote.
-  await page.goto('/almacen');
-  await page.getByRole('button', { name: 'Nuevo artículo' }).click();
+  await page.goto('/almacen/productos');
+  await page.getByRole('button', { name: 'Nuevo producto' }).click();
   await dialog.getByLabel('Nombre').fill(item);
-  await dialog.getByLabel('Categoría').selectOption({ label: 'Cosecha' });
   await dialog.getByLabel('Unidad', { exact: true }).fill('kg');
   await dialog.getByLabel('Cultivo').selectOption({ label: crop });
   await dialog.getByLabel(/Llevar por lotes/).check();
   await save();
-  await page.goto('/cosechas');
+  await page.goto('/campo/cosechas');
   await page.getByRole('button', { name: 'Anotar cosecha' }).click();
   await dialog.getByLabel('Parcela').selectOption({ label: plot });
   await dialog.getByLabel('Cantidad').fill('20');
@@ -167,6 +166,10 @@ test('de la parcela al cobro', async ({ page }) => {
   await page.getByRole('link', { name: 'Lote E2E-ROSA' }).click();
   await expect(page.getByRole('region', { name: 'Existencias' })).toContainText('10 kg');
   await expect(page.getByRole('region', { name: 'Origen' })).toContainText(plot);
+  await page
+    .getByRole('navigation', { name: 'Ficha del lote' })
+    .getByRole('link', { name: 'Movimientos' })
+    .click();
   const journey = page.getByRole('list', { name: 'Movimientos' }).getByRole('listitem');
   await expect(journey).toHaveCount(3);
   await expect(journey.filter({ hasText: buyer })).not.toHaveCount(0);
@@ -213,7 +216,7 @@ test('un borrador se confirma, se corrige, se anula y otro se elimina', async ({
   // Lo reservado no sale por otro lado.
   await page.goto(`/almacen/articulos/${item.id}`);
   const shelf = page.getByRole('region', { name: 'Existencias' });
-  await expect(shelf).toContainText('1 kg libres');
+  await expect(shelf).toContainText(/Libre\s*1 kg/);
   await shelf.getByRole('button', { name: 'Salida' }).click();
   await expect(dialog).toContainText('Hay 1 kg libres, 9 kg en pedidos.');
   await dialog.getByLabel('Cantidad').fill('2');

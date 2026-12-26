@@ -8,7 +8,7 @@ import { amount, summary } from './activity-text';
 const KINDS: [ActivityKind, string][] = [
   ['labor', 'Última labor'],
   ['riego', 'Último riego'],
-  ['insumo', 'Último producto'],
+  ['insumo', 'Último tratamiento'],
   ['cosecha', 'Última cosecha'],
 ];
 

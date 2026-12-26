@@ -26,7 +26,7 @@ import { State } from '../ui/state';
       <mw-state
         class="p-5"
         title="Todavía no hay compras"
-        text="Al recibir una, sus productos entran en el almacén con lo que han costado."
+        text="Al recibir una, sus artículos entran en el almacén con lo que han costado."
       >
         <mw-scene name="store" />
       </mw-state>

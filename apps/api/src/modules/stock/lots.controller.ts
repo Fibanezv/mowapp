@@ -3,7 +3,7 @@ import { type LotInput, lotInput, type LotQuery, lotQuery, type LotView, type Pa
 import { Allow, Anyone, type Identity, OrgId, Who } from '../../common/access.js';
 import { Audit } from '../../common/audit.js';
 import { codeTaken } from '../../common/errors.js';
-import { lotInclude, lotView, toDate } from '../../common/mappers.js';
+import { live, lotInclude, lotView, toDate } from '../../common/mappers.js';
 import { mustExist } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
@@ -21,11 +21,12 @@ export class LotsController {
   @Get()
   async list(
     @OrgId() organizationId: string,
-    @Query(new ZodPipe(lotQuery)) { page, pageSize, q, itemId, state }: LotQuery,
+    @Query(new ZodPipe(lotQuery)) { page, pageSize, q, itemId, activityId, state }: LotQuery,
   ): Promise<Page<LotView>> {
     const where: Prisma.LotWhereInput = {
       organizationId,
       ...(itemId && { itemId }),
+      ...(activityId && { movements: { some: { ...live, sourceActivityId: activityId, delta: { gt: 0 } } } }),
       ...(state === 'stock' && { quantity: { gt: 0 } }),
       ...(q && { OR: [{ code: { contains: q } }, { item: { name: { contains: q } } }] }),
     };

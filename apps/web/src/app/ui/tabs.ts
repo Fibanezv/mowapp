@@ -72,8 +72,8 @@ export const WORK_TABS = [
   { path: '/labores/todas', label: 'Todas' },
 ];
 export const HARVEST_TABS = [
-  { path: '/cosechas', label: 'Resumen' },
-  { path: '/cosechas/todas', label: 'Todas' },
+  { path: '/campo/cosechas', label: 'Resumen' },
+  { path: '/campo/cosechas/detalle', label: 'Detalle' },
 ];
 export const SALES_TABS = [
   { path: '/ventas', label: 'Resumen' },
@@ -87,7 +87,19 @@ export const COSTS_TABS = [
   { path: '/costes/proveedores', label: 'Proveedores' },
 ];
 export const STOCK_TABS = [
-  { path: '/almacen', label: 'Existencias' },
+  { path: '/almacen', label: 'Resumen' },
+  { path: '/almacen/detalle', label: 'Detalle' },
   { path: '/almacen/movimientos', label: 'Movimientos' },
-  { path: '/almacen/lotes', label: 'Lotes' },
+];
+export const PRODUCT_TABS = [
+  { path: '/almacen/productos', label: 'Resumen' },
+  { path: '/almacen/productos/detalle', label: 'Detalle' },
+];
+export const MATERIAL_TABS = [
+  { path: '/almacen/material', label: 'Resumen' },
+  { path: '/almacen/material/detalle', label: 'Detalle' },
+];
+export const LOT_TABS = [
+  { path: '/almacen/lotes', label: 'Resumen' },
+  { path: '/almacen/lotes/detalle', label: 'Detalle' },
 ];

@@ -114,7 +114,13 @@ export const newLotCode = (lots: Lots, date: string) => {
   return code;
 };
 
-/** Insumos de una labor. */
+const CATEGORY_HINTS: Record<ItemCategory, string> = {
+  insumo: 'Se gasta al usarlo: abono, gasóleo, cuerda… Se puede descontar en una labor.',
+  cosecha: 'Lo que recoges y guardas o vendes.',
+  material: 'Se usa muchas veces: tijeras, azadas… No se descuenta en las labores.',
+};
+
+/** Lo que gasta una labor. */
 const inputs = new FormRows('inputs', ['itemId', 'lotId', 'quantity']);
 type Line = ReturnType<typeof inputs.read>[number];
 
@@ -450,7 +456,13 @@ export class Editors {
           const extra = ACTIVITY_FIELDS[kind];
           const crops = inPlot(v['plotId']);
           const list: FieldDef[] = [
-            { key: 'kind', label: 'Tipo', half: true, options: options(ACTIVITY_KINDS, ACTIVITY_LABELS) },
+            {
+              key: 'kind',
+              label: 'Tipo',
+              half: true,
+              options: options(ACTIVITY_KINDS, ACTIVITY_LABELS),
+              hint: kind === 'insumo' ? 'Abonos, fitosanitarios y otros.' : '',
+            },
             { key: 'date', label: 'Fecha', type: 'date', half: true },
             {
               key: 'plotId',
@@ -501,7 +513,7 @@ export class Editors {
             ...list,
             {
               key: 'notes',
-              label: kind === 'insumo' && !used.length ? 'Producto y notas' : 'Notas',
+              label: kind === 'insumo' && !used.length ? 'Qué se aplicó y notas' : 'Notas',
               type: 'area',
             },
           ];
@@ -520,20 +532,25 @@ export class Editors {
       : `De cada persona. Vacío: ${price(company)}, el de la empresa.`;
   }
 
-  /** Productos que se pueden elegir: los del almacén y los que ya tenía la labor, aunque se hayan agotado. */
+  /** Lo que una labor puede gastar: lo del almacén, menos las herramientas, y los que ya tenía la labor, aunque se hayan agotado. */
   private products(items: ItemView[], row?: ActivityView) {
-    const rank = { insumo: 0, material: 1, cosecha: 2 };
-    const sorted = [...items].sort((a, b) => rank[a.category] - rank[b.category]);
+    // Una herramienta no se gasta al usarla.
+    const rank = { insumo: 0, cosecha: 1, material: 2 };
+    const sorted = items
+      .filter((i) => i.category !== 'material')
+      .sort((a, b) => rank[a.category] - rank[b.category]);
     const all = new Map(sorted.map((i) => [i.id, onlyFree(i)]));
     for (const l of row?.inputs ?? []) {
-      const item = all.get(l.itemId) ?? {
-        name: `${l.item} (archivado)`,
-        unit: l.unit,
-        trackLots: !!l.lotId,
-        left: 0,
-        reserved: 0,
-        lots: [],
-      };
+      const kept = items.find((i) => i.id === l.itemId);
+      const item = all.get(l.itemId) ??
+        (kept && onlyFree(kept)) ?? {
+          name: `${l.item} (archivado)`,
+          unit: l.unit,
+          trackLots: !!l.lotId,
+          left: 0,
+          reserved: 0,
+          lots: [],
+        };
       // Lo que ya gastó esta labor vuelve a estar disponible al corregirla.
       const lots = item.lots.map((x) =>
         x.id === l.lotId ? { ...x, quantity: add(x.quantity, l.quantity) } : x,
@@ -558,7 +575,7 @@ export class Editors {
       return [
         {
           key: `inputs.${i}.itemId`,
-          label: `Producto${n}`,
+          label: `Material${n}`,
           half: true,
           options: [none('Quitar de la lista'), ...choices],
         },
@@ -578,7 +595,7 @@ export class Editors {
       ...list,
       {
         key: `inputs.${used.length}.itemId`,
-        label: used.length ? 'Otro producto' : 'Producto del almacén',
+        label: used.length ? 'Otro material' : 'Material del almacén',
         options: [none(kind === 'insumo' && !used.length ? 'No está en el almacén' : 'Ninguno'), ...choices],
         hint: used.length ? '' : 'Al guardar se descuenta de las existencias.',
       },
@@ -661,6 +678,7 @@ export class Editors {
               label: 'Categoría',
               half: true,
               options: options(ITEM_CATEGORIES, ITEM_CATEGORY_LABELS),
+              hint: CATEGORY_HINTS[v['category'] as ItemCategory],
             },
             {
               key: 'unit',

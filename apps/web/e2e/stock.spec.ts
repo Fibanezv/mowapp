@@ -34,8 +34,8 @@ const left = async (page: Page, id: string) => (await api<ItemView>(page, 'GET',
 test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }) => {
   const name = unique('Sulfato');
   const dialog = page.getByRole('dialog');
-  await page.goto('/almacen');
-  await page.getByRole('button', { name: 'Nuevo artículo' }).click();
+  await page.goto('/almacen/material/detalle');
+  await page.getByRole('button', { name: 'Añadir material' }).click();
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialog.getByLabel('Nombre')).toBeFocused();
   await dialog.getByLabel('Nombre').fill(name);
@@ -45,9 +45,9 @@ test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('searchbox').fill(name);
-  const row = page.getByRole('link', { name: new RegExp(name) });
+  const row = page.getByRole('region', { name: 'Artículos' }).getByRole('listitem').filter({ hasText: name });
   await expect(row).toContainText('Bajo mínimo');
-  await row.click();
+  await row.getByRole('link', { name }).click();
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
   const stock = page.getByRole('region', { name: 'Existencias' });
@@ -66,12 +66,21 @@ test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(stock).toContainText('10 kg');
 
+  const tabs = page.getByRole('navigation', { name: 'Ficha del artículo' });
+  // Los movimientos tienen su pestaña.
+  await tabs.getByRole('link', { name: 'Movimientos' }).click();
   await page.getByRole('button', { name: /^Anular Merma/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Anular movimiento' }).click();
-  await expect(stock).toContainText('12,5 kg');
   const moves = page.getByRole('list', { name: 'Movimientos' }).getByRole('listitem');
   await expect(moves).toHaveCount(3);
   await expect(moves.filter({ hasText: 'Anulado' })).toHaveCount(1);
+
+  await tabs.getByRole('link', { name: 'Resumen' }).click();
+  await expect(stock).toContainText('12,5 kg');
+  // Las cifras no cuentan lo anulado.
+  const metrics = page.getByRole('region', { name: 'Entradas y salidas' });
+  await expect(metrics.getByRole('listitem').filter({ hasText: 'Entradas' })).toContainText('12,5 kg');
+  await expect(metrics.getByRole('listitem').filter({ hasText: 'Otras salidas' })).toContainText('0 kg');
 
   await page.getByRole('button', { name: 'Archivar' }).click();
   await expect(page.getByRole('status')).toContainText('Todavía quedan 12,5 kg');
@@ -81,29 +90,35 @@ test('un artículo se crea, entra, sale, se anula y se archiva', async ({ page }
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(stock).toContainText('0 kg');
   await page.getByRole('button', { name: 'Archivar' }).click();
-  await expect(page).toHaveURL(/almacen$/);
+  await expect(page).toHaveURL(/almacen\/material$/);
   await page.getByRole('link', { name: /^Archivados/ }).click();
   await page.getByRole('searchbox').fill(name);
   await expect(page.getByRole('button', { name: `Recuperar ${name}` })).toBeVisible();
 });
 
-test('una herramienta se añade desde su página y está también en el almacén', async ({ page }) => {
+test('una herramienta se añade desde su página y está también en el resumen del almacén', async ({
+  page,
+}) => {
   const name = unique('Tijeras');
+  // La dirección antigua sigue valiendo.
   await page.goto('/almacen/herramientas');
-  await page.getByRole('button', { name: 'Añadir', exact: true }).click();
+  await expect(page).toHaveURL(/almacen\/material$/);
+  await page.getByRole('button', { name: 'Añadir material' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByLabel('Categoría').locator('option:checked')).toHaveText('Material');
+  await dialog.getByLabel('Categoría').selectOption({ label: 'Herramienta' });
   await dialog.getByLabel('Nombre').fill(name);
   await dialog.getByLabel('Unidad', { exact: true }).fill('ud');
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialog).toHaveCount(0);
+  await page.goto('/almacen/material/detalle');
   const list = page.getByRole('region', { name: 'Artículos' });
-  await expect(list.getByRole('link', { name: new RegExp(name) })).toBeVisible();
-  await expect(list).not.toContainText('Insumo');
+  await page.getByRole('button', { name: 'Herramientas' }).click();
+  await expect(list.getByRole('link', { name })).toBeVisible();
+  await expect(list).not.toContainText('Consumible');
   await page.goto('/almacen');
-  await list.getByRole('link', { name: new RegExp(name) }).click();
+  await page.getByRole('region', { name: 'Herramientas' }).getByRole('link', { name }).click();
   await page.getByRole('button', { name: 'Archivar' }).click();
-  await expect(page).toHaveURL(/almacen$/);
+  await expect(page).toHaveURL(/almacen\/material$/);
 });
 
 test('una cosecha entra en el almacén al anotarla y su lote dice de dónde viene', async ({ page }) => {
@@ -124,13 +139,31 @@ test('una cosecha entra en el almacén al anotarla y su lote dice de dónde vien
   await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
-  await page.goto(`/almacen/lotes?itemId=${item.id}`);
+  await page.goto(`/almacen/lotes/detalle?itemId=${item.id}`);
   await page.getByRole('button', { name: /E2E-1/ }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lote E2E-1');
   await expect(page.getByRole('region', { name: 'Existencias' })).toContainText('3,25 kg');
-  await expect(page.getByRole('region', { name: 'Origen' })).toContainText('La Umbría');
+  // Del lote a su cosecha, que dice a dónde fue, y vuelta.
+  await page
+    .getByRole('region', { name: 'Origen' })
+    .getByRole('link', { name: /La Umbría/ })
+    .click();
+  await expect(page).toHaveURL(/\/cosechas\/[\w-]{36}$/);
+  await expect(page.getByRole('region', { name: 'A dónde fue' })).toContainText(/Almacén\s*3,25 kg/);
+  await page
+    .getByRole('list', { name: 'Lotes de esta cosecha' })
+    .getByRole('link', { name: /E2E-1/ })
+    .click();
+  await page
+    .getByRole('navigation', { name: 'Ficha del lote' })
+    .getByRole('link', { name: 'Movimientos' })
+    .click();
   await page.getByRole('button', { name: /^Anular Cosecha/ }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Anular movimiento' }).click();
+  await page
+    .getByRole('navigation', { name: 'Ficha del lote' })
+    .getByRole('link', { name: 'Resumen' })
+    .click();
   await expect(page.getByRole('region', { name: 'Existencias' })).toContainText('0 kg');
 
   const found = await api<Paged<ActivityView>>(page, 'GET', `/activities?q=${encodeURIComponent(notes)}`);
@@ -138,7 +171,7 @@ test('una cosecha entra en el almacén al anotarla y su lote dice de dónde vien
   await api(page, 'DELETE', `/activities/${found.items[0]!.id}`);
 });
 
-test('desde el móvil, los insumos de una labor bajan las existencias y vuelven al borrarla', async ({
+test('desde el móvil, lo que gasta una labor baja las existencias y vuelve al borrarla', async ({
   page,
   browser,
 }) => {
@@ -157,12 +190,12 @@ test('desde el móvil, los insumos de una labor bajan las existencias y vuelven 
   const phone = await context.newPage();
   await signIn(phone, 'campo');
   await phone.goto('/agenda');
-  await phone.getByRole('button', { name: 'Insumo' }).click();
+  await phone.getByRole('button', { name: 'Tratamiento' }).click();
   const dialog = phone.getByRole('dialog');
   await dialog.getByLabel('Parcela').selectOption(plots.find((p) => p.name === 'Los Almendros')!.id);
-  await dialog.getByLabel('Producto del almacén').selectOption({ label: compost });
+  await dialog.getByLabel('Material del almacén').selectOption({ label: compost });
   await dialog.getByLabel('Cantidad (kg)').fill('101');
-  await dialog.getByLabel('Otro producto').selectOption({ label: copper });
+  await dialog.getByLabel('Otro material').selectOption({ label: copper });
   await expect(dialog.getByLabel('Lote 2')).toHaveValue(/.+/);
   await dialog.getByLabel('Cantidad 2 (kg)').fill('1,5');
   await dialog.getByRole('button', { name: 'Guardar' }).click();
@@ -175,15 +208,20 @@ test('desde el móvil, los insumos de una labor bajan las existencias y vuelven 
   // Al corregirla se quita el primer producto: sus existencias vuelven.
   const saved = phone.getByRole('button', { name: new RegExp(copper) });
   await saved.click();
-  await dialog.getByLabel('Producto', { exact: true }).selectOption({ label: 'Quitar de la lista' });
+  await dialog.getByLabel('Material', { exact: true }).selectOption({ label: 'Quitar de la lista' });
   await expect(dialog.getByLabel('Cantidad (kg)')).toHaveValue('1,5');
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialog).toHaveCount(0);
   expect([await left(page, a.id), await left(page, b.id)]).toEqual([100, 8.5]);
 
   await phone.getByRole('link', { name: /Almacén/ }).click();
-  await phone.getByRole('link', { name: new RegExp(copper) }).click();
-  await expect(phone.getByText('Insumo en Los Almendros').first()).toBeVisible();
+  await phone
+    .getByRole('navigation', { name: 'Almacén', exact: true })
+    .getByRole('link', { name: 'Detalle' })
+    .click();
+  await phone.getByRole('button', { name: new RegExp(copper) }).click();
+  await phone.getByRole('link', { name: 'Movimientos' }).click();
+  await expect(phone.getByText('Tratamiento en Los Almendros').first()).toBeVisible();
   await expect(phone.getByRole('button', { name: /Anular|Editar|Entrada/ })).toHaveCount(0);
 
   await phone.goto('/agenda');
@@ -194,4 +232,42 @@ test('desde el móvil, los insumos de una labor bajan las existencias y vuelven 
   await expect(saved).toHaveCount(0);
   expect(await left(page, b.id)).toBe(10);
   await context.close();
+});
+
+test('Almacén reúne los productos, el material y los lotes', async ({ page }) => {
+  await page.goto('/almacen');
+  const main = page.getByRole('main');
+  await expect(main.getByRole('navigation', { name: 'Almacén', exact: true }).getByRole('link')).toHaveText([
+    'Resumen',
+    'Detalle',
+    'Movimientos',
+  ]);
+  await expect(main.getByRole('navigation', { name: 'Páginas de Almacén' }).getByRole('link')).toHaveText([
+    /Productos/,
+    /Lotes/,
+    /Materiales/,
+  ]);
+  // Con un artículo elegido, las cifras van en su unidad.
+  const metrics = main.getByRole('region', { name: 'Entradas y salidas' });
+  await metrics.getByLabel('Artículo').selectOption({ label: 'Trufa negra' });
+  await expect(page).toHaveURL(/itemId=/);
+  await expect(metrics).toContainText('Trufa negra, del');
+  await expect(metrics.locator('.figure').first()).toHaveText(/ kg$/);
+  await metrics.getByRole('link', { name: 'Entradas' }).click();
+  await expect(page).toHaveURL(/almacen\/movimientos\?.*kind=entrada/);
+  const moves = main.getByRole('list', { name: 'Movimientos' }).getByRole('listitem');
+  await expect(moves.first()).toContainText('+');
+  // Lo guardado dice de qué parcelas viene; las cosechas son de Campo.
+  await page.goto('/almacen/productos');
+  await expect(main.locator('mw-tile').filter({ hasText: 'De qué parcelas viene' })).toContainText(
+    'Carrascal Alto',
+  );
+  await main.getByRole('link', { name: 'Ver cosechas' }).click();
+  await expect(page).toHaveURL(/campo\/cosechas$/);
+  await expect(main).not.toContainText('Guardado en el almacén');
+  await page.goto('/almacen/detalle');
+  for (const name of ['Productos', 'Lotes con existencias', 'Materiales'])
+    await expect(main.getByRole('table', { name })).toBeVisible();
+  await main.getByRole('table', { name: 'Lotes con existencias' }).getByRole('button').first().click();
+  await expect(main.getByRole('heading', { level: 1 })).toContainText('Lote');
 });

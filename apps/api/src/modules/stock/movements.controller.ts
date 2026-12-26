@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  type ItemCategory,
   MOVEMENT_LABELS,
   type MovementInput,
   movementInput,
@@ -18,11 +19,15 @@ import {
   movementQuery,
   type MovementView,
   type Page,
+  type StockFigure,
+  type StockFiguresQuery,
+  stockFiguresQuery,
+  type StockFlow,
 } from '@mowapp/shared';
 import { Allow, Anyone, type Identity, Who } from '../../common/access.js';
 import { Audit } from '../../common/audit.js';
 import { fieldError } from '../../common/errors.js';
-import { movementInclude, movementView } from '../../common/mappers.js';
+import { isoDate, live, movementInclude, movementView } from '../../common/mappers.js';
 import { mustExist } from '../../common/owned.js';
 import { PrismaService } from '../../common/prisma.service.js';
 import { ZodPipe } from '../../common/zod.pipe.js';
@@ -42,12 +47,16 @@ export class MovementsController {
     @Who() who: Identity,
     @Query(new ZodPipe(movementQuery)) query: MovementQuery,
   ): Promise<Page<MovementView>> {
-    const { page, pageSize, q, itemId, lotId, kind } = query;
+    const { page, pageSize, q, itemId, lotId, activityId, kind, from, to } = query;
     const where: Prisma.StockMovementWhereInput = {
       organizationId: who.organizationId,
       ...(itemId && { itemId }),
       ...(lotId && { lotId }),
+      ...(activityId && { sourceActivityId: activityId }),
       ...(kind && { kind }),
+      ...((from || to) && {
+        performedAt: { ...(from && { gte: new Date(from) }), ...(to && { lte: new Date(to) }) },
+      }),
       ...(q && {
         OR: [
           { reason: { contains: q } },
@@ -67,6 +76,62 @@ export class MovementsController {
       this.db.stockMovement.count({ where }),
     ]);
     return { items: rows.map(movementView(who)), total, page, pageSize };
+  }
+
+  /** Lo que entra y sale por meses. Cada pantalla suma lo que enseña, sin mezclar unidades. */
+  @Anyone()
+  @Get('figures')
+  async figures(
+    @Who() who: Identity,
+    @Query(new ZodPipe(stockFiguresQuery)) { from, to, itemId, lotId }: StockFiguresQuery,
+  ): Promise<StockFigure[]> {
+    const rows = await this.db.stockMovement.findMany({
+      where: {
+        ...live,
+        organizationId: who.organizationId,
+        performedAt: { gte: new Date(from), lte: new Date(to) },
+        ...(itemId && { itemId }),
+        ...(lotId && { lotId }),
+      },
+      select: {
+        delta: true,
+        performedAt: true,
+        orderId: true,
+        sourceActivityId: true,
+        itemId: true,
+        item: { select: { name: true, unit: true, category: true } },
+        lotId: true,
+        lot: { select: { code: true } },
+        sourceActivity: { select: { plot: { select: { name: true } } } },
+      },
+      orderBy: [{ performedAt: 'asc' }, { id: 'asc' }],
+    });
+    const groups = new Map<string, StockFigure>();
+    for (const m of rows) {
+      const month = isoDate(m.performedAt)!.slice(0, 7);
+      const gain = m.delta.greaterThan(0);
+      // Una devolución entra, pero es de la venta: resta de lo vendido.
+      const flow: StockFlow = m.orderId ? 'sale' : gain ? 'in' : m.sourceActivityId ? 'work' : 'other';
+      const plot = m.sourceActivity?.plot.name ?? null;
+      const key = [month, flow, m.itemId, m.lotId, plot].join('|');
+      const sum = groups.get(key) ?? {
+        month,
+        flow,
+        itemId: m.itemId,
+        item: m.item.name,
+        unit: m.item.unit,
+        category: m.item.category as ItemCategory,
+        lotId: m.lotId,
+        lot: m.lot?.code ?? null,
+        plot,
+        count: 0,
+        quantity: 0,
+      };
+      sum.count++;
+      sum.quantity = +(sum.quantity + m.delta.toNumber() * (flow === 'in' ? 1 : -1)).toFixed(3);
+      groups.set(key, sum);
+    }
+    return [...groups.values()];
   }
 
   @Allow('stock.manage')
@@ -127,7 +192,7 @@ export class MovementsController {
       if (before.orderId) throw refuse('Es de un pedido: se corrige desde el pedido');
       if (before.purchaseId) throw refuse('Es de una compra: se corrige desde la compra');
       if (before.sourceActivityId && before.delta.lessThan(0))
-        throw refuse('Es el insumo de una labor: se corrige desde la labor');
+        throw refuse('Lo gastó una labor: se corrige desde la labor');
       const created = await reverse(tx, who, before);
       return tx.stockMovement.findUniqueOrThrow({ where: { id: created.id }, include: movementInclude });
     });

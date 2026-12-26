@@ -35,7 +35,7 @@ import { Editors } from './editors';
         <input
           class="field"
           type="search"
-          placeholder="Nota, producto, parcela o cultivo"
+          placeholder="Nota, material, parcela o cultivo"
           [value]="q() ?? ''"
           (input)="search($event)"
         />

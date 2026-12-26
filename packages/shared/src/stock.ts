@@ -89,16 +89,30 @@ export type LotInput = z.infer<typeof lotInput>;
 export const movementQuery = listQuery.extend({
   itemId: z.uuid().optional(),
   lotId: z.uuid().optional(),
+  /** Lo que entró de una cosecha o gastó una labor. */
+  activityId: z.uuid().optional(),
   kind: z.enum(MOVEMENT_KINDS).optional(),
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
 });
 export type MovementQuery = z.infer<typeof movementQuery>;
 
 export const lotQuery = listQuery.extend({
   itemId: z.uuid().optional(),
+  /** Cosecha de la que vienen. */
+  activityId: z.uuid().optional(),
   /** `stock`: solo los que tienen existencias. */
   state: z.enum(['stock', 'all']).default('stock'),
 });
 export type LotQuery = z.infer<typeof lotQuery>;
+
+export const stockFiguresQuery = z.object({
+  from: z.iso.date(),
+  to: z.iso.date(),
+  itemId: z.uuid().optional(),
+  lotId: z.uuid().optional(),
+});
+export type StockFiguresQuery = z.infer<typeof stockFiguresQuery>;
 
 /** Sin mínimo no hay aviso, aunque no quede nada. */
 export const isLow = (item: Pick<StockView, 'quantity' | 'min'>) => item.quantity < item.min;
@@ -155,11 +169,34 @@ export interface MovementView {
   reversible: boolean;
 }
 
+/** Por qué se movió: entró, se vendió, se gastó en una labor o salió por otra cosa. */
+export type StockFlow = 'in' | 'sale' | 'work' | 'other';
+
+/** Lo movido en un mes de un artículo, sin lo anulado. */
+export interface StockFigure {
+  /** AAAA-MM. */
+  month: string;
+  flow: StockFlow;
+  itemId: string;
+  item: string;
+  unit: string;
+  category: ItemCategory;
+  lotId: string | null;
+  lot: string | null;
+  /** Parcela de la cosecha que entró o de la labor que lo gastó. */
+  plot: string | null;
+  count: number;
+  /** Sin signo. En las ventas puede ser negativa si ese mes se devolvió más de lo entregado. */
+  quantity: number;
+}
+
 export interface LotView {
   id: string;
   code: string;
   itemId: string;
   item: string;
+  category: ItemCategory;
+  crop: string | null;
   unit: string;
   quantity: number;
   reserved: number;

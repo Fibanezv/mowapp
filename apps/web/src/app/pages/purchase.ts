@@ -8,7 +8,7 @@ import { Icon } from '../ui/icon';
 import { State } from '../ui/state';
 import { CostsEditors } from './costs-editors';
 
-/** Ficha de una compra. Recibirla mete sus productos en el almacén. */
+/** Ficha de una compra. Recibirla mete sus artículos en el almacén. */
 @Component({
   selector: 'mw-purchase',
   imports: [Icon, RouterLink, State],
@@ -49,7 +49,7 @@ import { CostsEditors } from './costs-editors';
             {{
               p.status === 'pending'
                 ? 'Todavía no ha entrado en el almacén.'
-                : 'Los productos ya están en el almacén.'
+                : 'Los artículos ya están en el almacén.'
             }}
           </p>
           <dl class="mt-4 text-sm">
@@ -64,8 +64,8 @@ import { CostsEditors } from './costs-editors';
             <p class="border-line border-t pt-3 text-sm whitespace-pre-line">{{ p.notes }}</p>
           }
         </section>
-        <section class="panel min-w-0" aria-labelledby="productos">
-          <h2 id="productos" class="title border-line border-b px-5 py-4">Productos</h2>
+        <section class="panel min-w-0" aria-labelledby="articulos">
+          <h2 id="articulos" class="title border-line border-b px-5 py-4">Artículos</h2>
           <ul>
             @for (l of p.lines; track l.id) {
               <li
@@ -150,7 +150,7 @@ export class PurchasePage {
   protected async undo(p: PurchaseDetail) {
     const ok = await this.confirm.ask({
       title: '¿Deshacer la recepción?',
-      text: 'Los productos salen del almacén y la compra vuelve a estar por recibir.',
+      text: 'Los artículos salen del almacén y la compra vuelve a estar por recibir.',
       action: 'Deshacer recepción',
     });
     if (ok) await this.records.run('POST', `/purchases/${p.id}/undo-receipt`, 'Recepción deshecha');

@@ -1,0 +1,126 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import type { ItemView, LotView, Page } from '@mowapp/shared';
+import { quantity } from '../core/format';
+import { live } from '../core/records';
+import { Amounts } from '../ui/amounts';
+import { Scene } from '../ui/scene';
+import { State } from '../ui/state';
+import { LOT_TABS, Tabs } from '../ui/tabs';
+import { Tile } from '../ui/tile';
+import { StockMetrics } from '../widgets/stock-metrics';
+import { type Check, Checks, expiryChecks } from './checks';
+import { LotCards } from './lot-cards';
+
+/** Los lotes que tienen algo, de dónde vienen y cuándo caducan. */
+@Component({
+  selector: 'mw-lots-summary',
+  imports: [Amounts, Checks, LotCards, Scene, State, StockMetrics, Tabs, Tile],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <header class="mb-3 flex min-h-11 items-center"><h1 class="title text-2xl">Lotes</h1></header>
+    <mw-tabs label="Lotes" [tabs]="tabs" />
+    @if (failed()) {
+      <mw-state
+        class="panel p-5"
+        kind="error"
+        title="No se han podido cargar los lotes"
+        text="Comprueba la conexión y vuelve a intentarlo."
+        action="Reintentar"
+        (act)="lots.reload(); items.reload()"
+      />
+    } @else if (!lots.hasValue() || !items.hasValue()) {
+      <mw-state class="panel p-5" kind="loading" />
+    } @else if (!lots.value().total) {
+      <mw-state
+        class="panel p-5"
+        title="Todavía no hay lotes"
+        text="Se crean al entrar en el almacén un artículo que se guarda por lotes."
+      >
+        <mw-scene name="harvest" />
+      </mw-state>
+    } @else {
+      @if (stocked().length) {
+        <mw-lot-cards class="mb-6" label="Lotes con existencias" [lots]="stocked()" />
+      }
+      <mw-stock-metrics
+        class="mb-4"
+        lots
+        group="harvest"
+        [items]="tracked()"
+        [itemId]="itemId() ?? ''"
+        [from]="from() ?? ''"
+        [to]="to() ?? ''"
+      />
+      <div class="grid items-start gap-4" [class.lg:grid-cols-[1.7fr_1fr]]="checks().length">
+        <mw-tile title="De dónde viene lo que queda">
+          <div class="grid gap-x-10 gap-y-6 2xl:grid-cols-2">
+            @for (g of origins(); track g.name) {
+              <section [attr.aria-label]="g.name">
+                <h3 class="text-ink-2 mb-3 text-sm font-semibold">{{ g.name }}</h3>
+                <mw-amounts [items]="g.rows" />
+              </section>
+            } @empty {
+              <p class="text-ink-2">No quedan existencias en ningún lote.</p>
+            }
+          </div>
+        </mw-tile>
+        <mw-checks [checks]="checks()" />
+      </div>
+    }
+  `,
+})
+export class LotsSummaryPage {
+  readonly from = input<string>();
+  readonly to = input<string>();
+  readonly itemId = input<string>();
+  protected readonly tabs = LOT_TABS;
+  protected readonly lots = live<Page<LotView>>(() => '/api/v1/lots?state=all&pageSize=100');
+  protected readonly items = live<ItemView[]>(() => '/api/v1/items');
+  protected readonly failed = computed(() => [this.lots, this.items].some((r) => r.status() === 'error'));
+  /** Primero los que antes caducan. */
+  protected readonly stocked = computed(() =>
+    this.lots
+      .value()!
+      .items.filter((l) => l.quantity)
+      .sort((a, b) => (a.expiresAt ?? '9').localeCompare(b.expiresAt ?? '9') || a.code.localeCompare(b.code)),
+  );
+  protected readonly tracked = computed(() => this.items.value()!.filter((i) => i.trackLots));
+  /** Lo que se cosecha: lo demás no tiene por qué venir de una cosecha. */
+  private readonly products = computed(
+    () => new Set(this.items.value()!.flatMap((i) => (i.category === 'cosecha' ? [i.id] : []))),
+  );
+  /** De cada artículo, las parcelas de sus lotes. Un lote de varias parcelas va con todas juntas. */
+  protected readonly origins = computed(() => {
+    const items = new Map<string, { unit: string; plots: Map<string, { n: number; lots: number }> }>();
+    for (const l of this.stocked()) {
+      const item = items.get(l.item) ?? { unit: l.unit, plots: new Map() };
+      const name = [...new Set(l.origins.map((o) => o.plotName))].join(' y ') || 'Sin cosecha anotada';
+      const plot = item.plots.get(name) ?? { n: 0, lots: 0 };
+      item.plots.set(name, { n: plot.n + l.quantity, lots: plot.lots + 1 });
+      items.set(l.item, item);
+    }
+    return [...items].map(([name, { unit, plots }]) => ({
+      name,
+      rows: [...plots]
+        .map(([plot, p]) => ({
+          name: plot,
+          value: p.n,
+          text: quantity(+p.n.toFixed(3), unit),
+          detail: p.lots === 1 ? '1 lote' : `${p.lots} lotes`,
+        }))
+        .sort((a, b) => b.value - a.value),
+    }));
+  });
+  protected readonly checks = computed((): Check[] => [
+    ...expiryChecks(this.stocked()),
+    ...this.stocked()
+      .filter((l) => !l.origins.length && this.products().has(l.itemId))
+      .map((l) => ({
+        id: `origen-${l.id}`,
+        name: `Lote ${l.code}`,
+        text: 'No viene de una cosecha anotada',
+        link: ['/almacen/lotes', l.id],
+        warn: false,
+      })),
+  ]);
+}

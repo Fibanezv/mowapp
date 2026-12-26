@@ -97,9 +97,11 @@ test('el menú agrupa las páginas por secciones', async ({ page }) => {
     'Parcelas',
     'Cultivos',
     'Campañas',
-    'Almacén',
     'Cosechas',
-    'Herramientas',
+    'Almacén',
+    'Productos',
+    'Lotes',
+    'Materiales',
     'Empresa',
     'Costes',
     'Ventas',
@@ -113,6 +115,8 @@ test('el menú agrupa las páginas por secciones', async ({ page }) => {
   await menu.getByRole('link', { name: 'Labores' }).click();
   await expect(current).toHaveText('Labores');
   await page.goto('/almacen/lotes');
+  await expect(current).toHaveText('Lotes');
+  await page.goto('/almacen/movimientos');
   await expect(current).toHaveText('Almacén');
 });
 
@@ -122,7 +126,7 @@ test('Campo tiene su resumen y una pestaña con todo el detalle', async ({ page 
   const tabs = main.getByRole('navigation', { name: 'Campo', exact: true }).getByRole('link');
   await expect(tabs).toHaveText(['Resumen', 'Detalle']);
   const accesses = main.getByRole('navigation', { name: 'Páginas de Campo' }).getByRole('link');
-  await expect(accesses).toHaveCount(4);
+  await expect(accesses).toHaveCount(5);
   await expect(accesses.first()).toContainText('Fincas');
   const tile = (title: string) => page.locator('mw-tile').filter({ hasText: title });
   await expect(tile('Superficie por cultivo')).toContainText('Trigo blando');
@@ -266,14 +270,7 @@ test('la ficha de una finca reúne lo suyo y deja editarlo', async ({ page }) =>
   await expect(main.locator('tbody tr').first()).toBeVisible();
   await go('Resultado');
   const account = main.getByRole('region', { name: 'Resultado', exact: true });
-  for (const line of [
-    'Ventas',
-    'Cobrado',
-    'Pendiente de cobro',
-    'Costes',
-    'Mano de obra',
-    'Productos usados',
-  ])
+  for (const line of ['Ventas', 'Cobrado', 'Pendiente de cobro', 'Costes', 'Mano de obra', 'Material usado'])
     await expect(account.getByRole('term').filter({ hasText: line })).toBeVisible();
   await expect(main.getByRole('table', { name: 'Resultado por parcela' })).toContainText('El Llano');
   await expect(main.getByRole('button', { name: 'Anotar gasto' })).toBeVisible();
@@ -295,14 +292,14 @@ test('la ficha de una finca reúne lo suyo y deja editarlo', async ({ page }) =>
 test('las cosechas tienen su sección, con resumen y lista', async ({ page }) => {
   // La dirección antigua conserva los filtros.
   await page.goto('/labores/cosechas?from=2026-01-01&to=2026-12-31');
-  await expect(page).toHaveURL(/\/cosechas\?from=2026-01-01&to=2026-12-31$/);
+  await expect(page).toHaveURL(/campo\/cosechas\?from=2026-01-01&to=2026-12-31$/);
   const tabs = page.getByRole('navigation', { name: 'Cosechas' }).getByRole('link');
-  await expect(tabs).toHaveText(['Resumen', 'Todas']);
+  await expect(tabs).toHaveText(['Resumen', 'Detalle']);
   await expect(page.getByRole('list', { name: 'Totales por cultivo' })).toContainText('Trigo blando');
   const plots = page.locator('mw-tile').filter({ hasText: 'Por parcela' });
   await expect(plots).toContainText(/El Llano\s*[\d.]+ kg\/ha\s*[\d.]+ kg/);
   await plots.getByRole('link', { name: 'El Llano' }).click();
-  await expect(page).toHaveURL(/cosechas\/todas\?.*plotId=/);
+  await expect(page).toHaveURL(/cosechas\/detalle\?.*plotId=/);
   await expect(page.locator('tbody tr').first()).toContainText('El Llano');
   await expect(page.locator('tbody tr').filter({ hasNotText: 'El Llano' })).toHaveCount(0);
 });
@@ -699,8 +696,8 @@ for (const path of [
   '/campo/fincas/detalle',
   '/labores',
   '/labores/todas',
-  '/cosechas',
-  '/cosechas/todas',
+  '/campo/cosechas',
+  '/campo/cosechas/detalle',
   '/almacen',
   '/almacen/movimientos',
   '/almacen/lotes',
@@ -713,7 +710,12 @@ for (const path of [
   '/costes/compras',
   '/costes/proveedores',
   '/?from=2025-01-01&to=2026-12-31',
-  '/almacen/herramientas',
+  '/almacen/detalle',
+  '/almacen/material',
+  '/almacen/material/detalle',
+  '/almacen/lotes/detalle',
+  '/almacen/productos',
+  '/almacen/productos/detalle',
   '/equipo',
   '/empresa',
   '/cuenta',
@@ -736,9 +738,9 @@ for (const path of [
 
 test('una sección vacía se explica centrada, con su dibujo debajo y a todo el ancho', async ({ page }) => {
   await page.route('**/api/v1/items**', (route) => route.fulfill({ json: [] }));
-  await page.goto('/almacen/herramientas');
+  await page.goto('/almacen/material/detalle');
   const main = page.getByRole('main');
-  const title = main.getByText('Todavía no hay herramientas');
+  const title = main.getByText('Todavía no hay material');
   await expect(title).toBeVisible();
   const [text, scene, panel, header] = await Promise.all(
     [

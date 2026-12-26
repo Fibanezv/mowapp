@@ -66,16 +66,16 @@ test('de la compra al coste de la parcela', async ({ page }) => {
   await page.getByRole('button', { name: 'Nueva compra' }).click();
   await expect(dialog.getByLabel('Proveedor').locator('option:checked')).toHaveText(supplier);
   await dialog.getByLabel('Factura o albarán').fill('F-20');
-  await dialog.getByLabel('Producto', { exact: true }).selectOption({ label: plain });
+  await dialog.getByLabel('Artículo', { exact: true }).selectOption({ label: plain });
   await dialog.getByLabel('Cantidad (kg)').fill('100');
   await dialog.getByRole('button', { name: 'Guardar' }).click();
   await expect(dialog.getByLabel('Precio por kg (€)')).toBeFocused();
   await dialog.getByLabel('Precio por kg (€)').fill('0,5');
-  await dialog.getByLabel('Otro producto').selectOption({ label: tracked });
+  await dialog.getByLabel('Otro artículo').selectOption({ label: tracked });
   await dialog.getByLabel('Cantidad 2 (kg)').fill('4');
   await dialog.getByLabel('Precio por kg 2 (€)').fill('10');
   await expect(dialog.getByLabel('Lote 2')).toHaveValue(/^\d{6}$/);
-  await dialog.getByLabel('Otro producto').selectOption({ label: 'Otro concepto (sin almacén)' });
+  await dialog.getByLabel('Otro artículo').selectOption({ label: 'Otro concepto (sin almacén)' });
   await dialog.getByLabel('Concepto 3').fill('Portes');
   await dialog.getByLabel('Cantidad 3').fill('1');
   await dialog.getByLabel('Precio 3 (€)').fill('6');
@@ -99,15 +99,19 @@ test('de la compra al coste de la parcela', async ({ page }) => {
   expect(await stock(page, item.id)).toEqual([100, 0.5]);
   expect(await stock(page, lots.id)).toEqual([4, 10]);
   await page.getByRole('link', { name: 'Lote E2E-CU' }).click();
+  await page
+    .getByRole('navigation', { name: 'Ficha del lote' })
+    .getByRole('link', { name: 'Movimientos' })
+    .click();
   await expect(page.getByRole('list', { name: 'Movimientos' })).toContainText(`de ${supplier}`);
   await page.getByRole('link', { name: 'Ver compra' }).click();
 
   // Una labor gasta parte, con horas a su precio.
   await page.goto('/labores/todas');
   await page.getByRole('button', { name: 'Anotar labor' }).click();
-  await dialog.getByLabel('Tipo').selectOption({ label: 'Insumo' });
+  await dialog.getByLabel('Tipo').selectOption({ label: 'Tratamiento' });
   await dialog.getByLabel('Parcela').selectOption({ label: plot.name });
-  await dialog.getByLabel('Producto del almacén').selectOption({ label: plain });
+  await dialog.getByLabel('Material del almacén').selectOption({ label: plain });
   await dialog.getByLabel('Cantidad (kg)').fill('40');
   await expect(dialog.getByLabel('Coste por hora')).toHaveCount(0);
   await dialog.getByLabel('Horas').fill('2');
@@ -201,8 +205,9 @@ test('una entrada a mano con precio cambia el coste medio', async ({ page }) => 
     await dialog.getByRole('button', { name: 'Guardar' }).click();
     await expect(dialog).toHaveCount(0);
   }
-  await expect(shelf).toContainText('1,75 € por kg');
-  await expect(shelf).toContainText('70,00 €');
+  const facts = page.getByRole('region', { name: 'Datos del artículo' });
+  await expect(facts).toContainText('1,75 € por kg');
+  await expect(facts).toContainText('70,00 €');
 });
 
 test('quien trabaja en el campo no ve los costes', async ({ page, browser }) => {

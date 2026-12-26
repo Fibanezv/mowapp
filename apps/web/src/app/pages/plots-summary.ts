@@ -60,34 +60,36 @@ const TOP = 10;
           </mw-tile>
           <div class="grid min-w-0 gap-4">
             <mw-tile title="Superficie por riego"><mw-amounts [items]="irrigation()" /></mw-tile>
-            <mw-tile title="Por revisar">
-              <ul>
-                @for (c of checks().slice(0, top); track c.plot.id) {
-                  <li class="border-line border-t">
-                    <a
-                      class="group flex min-h-11 items-center justify-between gap-3 py-2"
-                      [routerLink]="['/campo/parcelas', c.plot.id]"
-                      ><span class="min-w-0 leading-snug"
-                        ><span class="block font-medium underline-offset-4 group-hover:underline">{{
-                          c.plot.name
-                        }}</span
-                        ><span class="text-sm">
-                          @if (c.late) {
-                            <span class="text-danger font-medium">{{ c.late }}</span>{{ c.text ? ', ' : '' }}
-                          }
-                          <span class="text-ink-2">{{ c.text }}</span></span
-                        ></span
-                      ><mw-icon class="text-ink-2" name="right" [size]="16"
-                    /></a>
-                  </li>
-                } @empty {
-                  <li class="text-ink-2">No hay nada pendiente.</li>
+            @if (checks().length) {
+              <mw-tile title="Por revisar">
+                <ul>
+                  @for (c of checks().slice(0, top); track c.plot.id) {
+                    <li class="border-line border-t">
+                      <a
+                        class="group flex min-h-11 items-center justify-between gap-3 py-2"
+                        [routerLink]="['/campo/parcelas', c.plot.id]"
+                        ><span class="min-w-0 leading-snug"
+                          ><span class="block font-medium underline-offset-4 group-hover:underline">{{
+                            c.plot.name
+                          }}</span
+                          ><span class="text-sm">
+                            @if (c.late) {
+                              <span class="text-danger font-medium">{{ c.late }}</span>{{
+                                c.text ? ', ' : ''
+                              }}
+                            }
+                            <span class="text-ink-2">{{ c.text }}</span></span
+                          ></span
+                        ><mw-icon class="text-ink-2" name="right" [size]="16"
+                      /></a>
+                    </li>
+                  }
+                </ul>
+                @if (checks().length > top) {
+                  <p class="text-ink-2 mt-2 text-sm">Y {{ checks().length - top }} más.</p>
                 }
-              </ul>
-              @if (checks().length > top) {
-                <p class="text-ink-2 mt-2 text-sm">Y {{ checks().length - top }} más.</p>
-              }
-            </mw-tile>
+              </mw-tile>
+            }
           </div>
         </div>
       } @else {

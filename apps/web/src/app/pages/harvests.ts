@@ -61,8 +61,9 @@ import { Editors } from './editors';
         [sort]="sort() ?? '-date'"
         [busy]="list.isLoading()"
         [failed]="list.status() === 'error'"
-        [editable]="canEdit"
-        (edit)="editors.activity($event)"
+        [editable]="always"
+        openLabel="Ver la ficha"
+        (edit)="open($event)"
         (sortChange)="filter({ sort: $event })"
         (go)="go($event)"
         (retry)="list.reload()"
@@ -75,7 +76,7 @@ export class HarvestsPage {
   protected readonly session = inject(Session);
   private readonly router = inject(Router);
   protected readonly tabs = HARVEST_TABS;
-  protected readonly canEdit = (a: ActivityView) => a.editable;
+  protected readonly always = () => true;
   readonly q = input<string>();
   readonly farmId = input<string>();
   readonly plotId = input<string>();
@@ -120,6 +121,9 @@ export class HarvestsPage {
       queryParamsHandling: 'merge',
       replaceUrl,
     });
+  }
+  protected open(a: ActivityView) {
+    void this.router.navigate(['/campo/cosechas', a.id]);
   }
   protected go(page: number) {
     void this.router.navigate([], { queryParams: { page }, queryParamsHandling: 'merge' });

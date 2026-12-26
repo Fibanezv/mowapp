@@ -21,7 +21,7 @@ const WAYS: { id: CostBy; param: string | null; label: string; column: string }[
   { id: 'crop', param: 'cultivo', label: 'Por cultivo', column: 'Cultivo' },
 ];
 
-/** Lo que cuesta cada finca, parcela o cultivo. Un producto cuenta cuando se gasta, no cuando se compra. */
+/** Lo que cuesta cada finca, parcela o cultivo. El material cuenta cuando se gasta, no cuando se compra. */
 @Component({
   selector: 'mw-costs',
   imports: [Icon, PeriodPicker, RouterLink, State, Tabs],
@@ -151,7 +151,7 @@ const WAYS: { id: CostBy; param: string | null; label: string; column: string }[
             <mw-state
               class="p-5"
               title="Nada en estas fechas"
-              text="Aquí se suman las labores con horas o productos y los gastos de cada parcela."
+              text="Aquí se suman las labores con horas o material y los gastos de cada parcela."
             />
           }
         </section>
@@ -216,7 +216,7 @@ export class CostsPage {
       (s?.rows ?? []).reduce((all, row) => all + row[key], 0);
     const parts = [
       { label: 'Mano de obra', cents: sum('labourCents') },
-      { label: 'Productos usados', cents: sum('inputsCents') },
+      { label: 'Material usado', cents: sum('inputsCents') },
       { label: 'Gastos de las parcelas', cents: sum('expensesCents') },
       { label: 'Costes generales', cents: (s?.general ?? []).reduce((all, g) => all + g.cents, 0) },
     ];
@@ -228,7 +228,7 @@ export class CostsPage {
       g.perHaCents === null ? '–' : money(m2 ? g.perHaCents / 10_000 : g.perHaCents);
     return [
       { label: 'Mano de obra', text: (g: CostGroup) => some(g.labourCents) },
-      { label: 'Productos', text: (g: CostGroup) => some(g.inputsCents) },
+      { label: 'Material', text: (g: CostGroup) => some(g.inputsCents) },
       { label: 'Gastos', text: (g: CostGroup) => some(g.expensesCents), expenses: true },
       { label: 'Total', text: (g: CostGroup) => money(g.totalCents), strong: true },
       { label: m2 ? 'Por m²' : 'Por hectárea', text: perArea },

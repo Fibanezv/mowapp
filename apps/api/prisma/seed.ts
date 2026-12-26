@@ -574,7 +574,7 @@ async function main() {
           kind: 'salida',
           delta: -120,
           unitCost: 0.42,
-          reason: 'Insumo en Los Almendros',
+          reason: 'Tratamiento en Los Almendros',
           performedAt: daysAgo(5),
           createdAt: daysAgo(5),
           createdById: people.get('worker')!,

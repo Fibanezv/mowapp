@@ -28,7 +28,7 @@ export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 export const ACTIVITY_LABELS: Record<ActivityKind, string> = {
   labor: 'Labor',
   riego: 'Riego',
-  insumo: 'Insumo',
+  insumo: 'Tratamiento',
   incidencia: 'Incidencia',
   cosecha: 'Cosecha',
 };
@@ -75,9 +75,9 @@ export const PLANTING_LABELS: Record<PlantingStatus, string> = {
 export const ITEM_CATEGORIES = ['insumo', 'cosecha', 'material'] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 export const ITEM_CATEGORY_LABELS: Record<ItemCategory, string> = {
-  insumo: 'Insumo',
-  cosecha: 'Cosecha',
-  material: 'Material',
+  insumo: 'Consumible',
+  cosecha: 'Producto',
+  material: 'Herramienta',
 };
 
 export const MOVEMENT_KINDS = ['entrada', 'salida', 'ajuste'] as const;

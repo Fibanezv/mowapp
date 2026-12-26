@@ -330,7 +330,7 @@ export const movementView =
   };
 
 export const lotInclude = {
-  item: { select: { name: true, unit: true } },
+  item: { select: { name: true, unit: true, category: true, crop: { select: { name: true } } } },
   movements: {
     where: { ...live, kind: 'entrada', orderId: null },
     include: {
@@ -354,6 +354,8 @@ export const lotView = (l: Prisma.LotGetPayload<{ include: typeof lotInclude }>)
     code: l.code,
     itemId: l.itemId,
     item: l.item.name,
+    category: l.item.category as LotView['category'],
+    crop: l.item.crop?.name ?? null,
     unit: l.item.unit,
     quantity: l.quantity.toNumber(),
     reserved: l.reserved.toNumber(),

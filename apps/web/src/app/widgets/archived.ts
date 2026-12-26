@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import type { ItemCategory } from '@mowapp/shared';
 import { live } from '../core/records';
+import { inGroup, type StockGroup } from '../core/stock';
 
 /** Lleva a lo archivado de una sección y vuelve. Si no hay nada archivado, no sale. */
 @Component({
@@ -27,11 +29,11 @@ export class Archived {
   readonly back = input('Volver a la lista');
   /** Se está viendo lo archivado. */
   readonly open = input(false);
-  /** Solo los de una categoría del almacén. */
-  readonly category = input<string>();
-  private readonly list = live<{ category?: string }[]>(() => `/api/v1/${this.path()}?archived=true`);
+  /** Solo los de una parte del almacén. */
+  readonly group = input<StockGroup>('all');
+  private readonly list = live<{ category?: ItemCategory }[]>(() => `/api/v1/${this.path()}?archived=true`);
   protected readonly count = computed(() => {
     const rows = this.list.hasValue() ? this.list.value() : [];
-    return rows.filter((r) => !this.category() || r.category === this.category()).length;
+    return rows.filter((r) => !r.category || inGroup(r.category, this.group())).length;
   });
 }

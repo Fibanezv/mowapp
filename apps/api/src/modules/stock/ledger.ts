@@ -245,7 +245,7 @@ export async function settleInputs(
     const lotId = await pickLot(tx, item, line.lotId, `inputs.${index}.lotId`);
     const entry = { index, itemId: item.id, lotId, quantity: line.quantity };
     if (wanted.has(key(entry)))
-      throw fieldError(`inputs.${index}.itemId`, 'Este producto ya está en la lista');
+      throw fieldError(`inputs.${index}.itemId`, 'Este material ya está en la lista');
     wanted.set(key(entry), entry);
   }
 

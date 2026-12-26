@@ -104,10 +104,13 @@ export class Palette {
         ['Detalle de Parcelas', '/campo/parcelas/detalle'],
         ['Detalle de Cultivos', '/campo/cultivos/detalle'],
         ['Detalle de Campañas', '/campo/campanas/detalle'],
+        ['Detalle de Cosechas', '/campo/cosechas/detalle'],
         ['Todas las labores', '/labores/todas'],
-        ['Todas las cosechas', '/cosechas/todas'],
+        ['Detalle de Almacén', '/almacen/detalle'],
         ['Movimientos', '/almacen/movimientos'],
-        ['Lotes', '/almacen/lotes'],
+        ['Detalle de Productos', '/almacen/productos/detalle'],
+        ['Detalle de Lotes', '/almacen/lotes/detalle'],
+        ['Detalle de Materiales', '/almacen/material/detalle'],
         ...(this.session.can('sales.view')
           ? ([
               ['Pedidos', '/ventas/pedidos'],

@@ -32,6 +32,7 @@ const SECTIONS: MenuSection[] = [
       { path: '/campo/parcelas', label: 'Parcelas', icon: 'plot' },
       { path: '/campo/cultivos', label: 'Cultivos', icon: 'crop' },
       { path: '/campo/campanas', label: 'Campañas', icon: 'repeat' },
+      { path: '/campo/cosechas', label: 'Cosechas', icon: 'harvest' },
     ],
   },
   {
@@ -39,8 +40,9 @@ const SECTIONS: MenuSection[] = [
     label: 'Almacén',
     icon: 'stock',
     pages: [
-      { path: '/cosechas', label: 'Cosechas', icon: 'harvest' },
-      { path: '/almacen/herramientas', label: 'Herramientas', icon: 'tool' },
+      { path: '/almacen/productos', label: 'Productos', icon: 'product' },
+      { path: '/almacen/lotes', label: 'Lotes', icon: 'orders' },
+      { path: '/almacen/material', label: 'Materiales', icon: 'tool' },
     ],
   },
   {

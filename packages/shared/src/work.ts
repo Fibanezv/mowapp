@@ -106,7 +106,7 @@ export const activityInput = z
     /** Tarea que se da por hecha al guardar la labor. */
     taskId: optionalId.optional(),
     /** Productos del almacén que se han gastado. */
-    inputs: z.array(inputLine).max(30, 'Son demasiados productos'),
+    inputs: z.array(inputLine).max(30, 'Son demasiados materiales'),
     /** Cosecha: lo que entra ahora en el almacén. */
     entry: entryInput.nullable().optional(),
   })
@@ -120,10 +120,10 @@ export const activityInput = z
           ctx.addIssue({
             code: 'custom',
             path: ['inputs', i, 'itemId'],
-            message: 'Este producto ya está en la lista',
+            message: 'Este material ya está en la lista',
           });
       });
-    // Un insumo se anota con productos del almacén o, si no está allí, con su cantidad y unidad.
+    // Un tratamiento se anota con material del almacén o, si no está allí, con su cantidad y unidad.
     if (fields.includes('quantity') && !listed) {
       if (!a.quantity) need('quantity', 'Escribe la cantidad');
       if (!a.unit) need('unit', 'Escribe la unidad: kg, l…');
@@ -229,6 +229,11 @@ export interface HarvestTotal {
   quantity: number;
   harvests: number;
   plots: { name: string; quantity: number }[];
+  /** Lo que entró en el almacén. */
+  stored: number;
+  /** Lo que no entró, según el destino anotado. Sin nombre: no se anotó ninguno. */
+  destinations: { name: string | null; quantity: number }[];
+  qualities: { name: string | null; quantity: number }[];
 }
 
 export interface PersonView {

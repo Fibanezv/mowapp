@@ -56,7 +56,7 @@ export const purchaseInput = z
     /** Número de factura o albarán del proveedor. */
     reference: optionalText(60),
     notes: optionalText(2000),
-    lines: z.array(purchaseLineInput).min(1, 'Añade al menos un producto').max(50, 'Son demasiadas líneas'),
+    lines: z.array(purchaseLineInput).min(1, 'Añade al menos un artículo').max(50, 'Son demasiadas líneas'),
     /** Meterla en el almacén al guardar, con la fecha de la compra. */
     receive: z.boolean(),
   })

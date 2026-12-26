@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MOVEMENT_LABELS, type MovementView, type Page } from '@mowapp/shared';
 import { longDate, num, price, quantity } from '../core/format';
@@ -29,9 +37,12 @@ import { State } from '../ui/state';
       <ol [class.opacity-60]="list.isLoading()" [attr.aria-busy]="list.isLoading()" aria-label="Movimientos">
         @for (m of data()!.items; track m.id) {
           <li
-            class="border-line grid grid-cols-[1fr_auto] items-center gap-x-4 border-b px-5 py-3 sm:grid-cols-[7rem_1fr_auto_6rem]"
+            class="border-line grid grid-cols-[1fr_auto] items-center gap-x-4 border-b px-5 py-3"
+            [class.sm:grid-cols-[7rem_1fr_auto_6rem]]="!brief()"
           >
-            <span class="text-ink-2 text-sm tabular-nums max-sm:col-span-2">{{ longDate(m.date) }}</span>
+            <span class="text-ink-2 text-sm tabular-nums max-sm:col-span-2" [class.col-span-2]="brief()">{{
+              longDate(m.date)
+            }}</span>
             <div class="min-w-0 leading-snug">
               <p class="font-medium break-words">
                 @if (!itemId() && !lotId()) {
@@ -80,8 +91,8 @@ import { State } from '../ui/state';
                 <span class="text-ink-2 block text-sm">Anulado</span>
               }
             </p>
-            <div class="text-right max-sm:col-span-2 max-sm:empty:hidden">
-              @if (m.reversible) {
+            <div class="text-right max-sm:col-span-2 max-sm:empty:hidden" [class.hidden]="brief()">
+              @if (m.reversible && !brief()) {
                 <button
                   class="btn btn-quiet px-3"
                   [attr.aria-label]="'Anular ' + m.reason + ', ' + quantity(abs(m.delta), m.unit)"
@@ -102,14 +113,14 @@ import { State } from '../ui/state';
                   : 'Cada entrada o salida del almacén aparecerá aquí.'
               "
             >
-              @if (!filtered() && !itemId() && !lotId()) {
+              @if (!filtered() && !itemId() && !lotId() && !activityId()) {
                 <mw-scene name="store" />
               }
             </mw-state>
           </li>
         }
       </ol>
-      @if (data()!.total > data()!.pageSize) {
+      @if (!brief() && data()!.total > data()!.pageSize) {
         <nav class="flex flex-wrap items-center justify-between gap-3 p-4" aria-label="Páginas">
           <p class="text-ink-2 tabular-nums" aria-live="polite">{{ range() }}</p>
           <div class="flex gap-2">
@@ -136,8 +147,14 @@ import { State } from '../ui/state';
   `,
 })
 export class MovementList {
+  /** Solo los últimos, sin anularlos ni pasar página. */
+  readonly brief = input(false, { transform: booleanAttribute });
   readonly itemId = input<string>();
   readonly lotId = input<string>();
+  /** Lo que entró de una cosecha o gastó una labor. */
+  readonly activityId = input<string>();
+  readonly from = input<string>();
+  readonly to = input<string>();
   readonly kind = input<string>();
   readonly q = input<string>();
   private readonly records = inject(Records);
@@ -147,14 +164,22 @@ export class MovementList {
   protected readonly abs = Math.abs;
 
   private readonly filters = computed(() => {
-    const all = { itemId: this.itemId(), lotId: this.lotId(), kind: this.kind(), q: this.q() };
+    const all = {
+      itemId: this.itemId(),
+      lotId: this.lotId(),
+      activityId: this.activityId(),
+      kind: this.kind(),
+      q: this.q(),
+      from: this.from(),
+      to: this.to(),
+    };
     return Object.fromEntries(Object.entries(all).filter(([, v]) => v)) as Record<string, string>;
   });
-  protected readonly filtered = computed(() => !!this.kind() || !!this.q());
+  protected readonly filtered = computed(() => [this.kind(), this.q(), this.from(), this.to()].some(Boolean));
   protected readonly page = linkedSignal({ source: this.filters, computation: () => 1 });
   protected readonly list = live<Page<MovementView>>(() => ({
     url: '/api/v1/movements',
-    params: { ...this.filters(), page: this.page(), pageSize: 15 },
+    params: { ...this.filters(), page: this.page(), pageSize: this.brief() ? 4 : 15 },
   }));
   /** Mantiene la página anterior a la vista mientras llega la siguiente. */
   protected readonly data = linkedSignal<Page<MovementView> | null, Page<MovementView> | null>({

@@ -16,7 +16,7 @@ interface Shape {
   o?: number;
 }
 
-class Sheet {
+export class Sheet {
   readonly layers: Layer[] = [];
   add(...layers: Layer[]) {
     this.layers.push(...layers);
@@ -57,7 +57,7 @@ class Sheet {
   }
 }
 
-function spin(x: number, y: number, turn: number) {
+export function spin(x: number, y: number, turn: number) {
   const a = (turn * Math.PI) / 180;
   return (dx: number, dy: number): Point => [
     x + dx * Math.cos(a) - dy * Math.sin(a),
@@ -88,7 +88,15 @@ function tractor(s: Sheet, x: number, y: number, turn: number, k = 1) {
 }
 
 type Load = 'black' | 'red' | 'huerta' | 'straw' | null;
-function crate(s: Sheet, x: number, y: number, turn: number, load: Load, k = 1) {
+/** Color del fruto y de su brillo. */
+export type Fruit = [base: string, light: string];
+const FRUITS: Record<NonNullable<Load>, Fruit> = {
+  black: ['black', 'black-light'],
+  red: ['red', 'red-light'],
+  huerta: ['tree', 'tree-light'],
+  straw: ['straw-dark', 'straw'],
+};
+export function crate(s: Sheet, x: number, y: number, turn: number, load: Load | Fruit, k = 1) {
   s.box(x, y, 16 * k, 12 * k, 'wood', turn, { round: 1.4 * k, lift: 1.5 * k });
   s.box(x, y, 13 * k, 9 * k, 'hollow', turn, { round: 0.8 * k });
   const at = spin(x, y, turn);
@@ -106,17 +114,12 @@ function crate(s: Sheet, x: number, y: number, turn: number, load: Load, k = 1) 
           (j - 1) * 2.8 * k + (chance(j, i + 9) - 0.5) * 0.8 * k,
         ),
       );
-  const [base, light] =
-    load === 'huerta'
-      ? ['tree', 'tree-light']
-      : load === 'straw'
-        ? ['straw-dark', 'straw']
-        : [load, `${load}-light`];
-  s.dots(points, 3.3 * k, base!);
+  const [base, light] = typeof load === 'string' ? FRUITS[load] : load;
+  s.dots(points, 3.3 * k, base);
   s.dots(
     points.map(([px, py]) => [px - 0.5 * k, py - 0.6 * k]),
     1.5 * k,
-    light!,
+    light,
   );
 }
 

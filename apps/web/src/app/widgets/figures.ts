@@ -38,14 +38,14 @@ interface List {
   text?: string;
   wide?: boolean;
 }
-type Amount = 'count' | 'minutes' | 'harvestKg';
+type Amount = 'count' | 'minutes';
 
 /** Parcelas que se nombran en cada lista. */
 const TOP = 8;
 const add = (rows: WorkFigure[], key: Amount) => rows.reduce((s, r) => s + r[key], 0);
 const sum = (rows: { value: number }[]) => rows.reduce((s, m) => s + m.value, 0);
 
-/** Horas, riego, cosecha y ventas por mes, de la empresa, de una finca o de una parcela, con sus fechas. */
+/** Horas, riego y ventas por mes, de la empresa, de una finca o de una parcela, con sus fechas. */
 @Component({
   selector: 'mw-figures',
   imports: [Bars, NgTemplateOutlet, PeriodPicker, RouterLink, State, Tile],
@@ -164,7 +164,7 @@ const sum = (rows: { value: number }[]) => rows.reduce((s, m) => s + m.value, 0)
 })
 export class FiguresPanel {
   readonly place = input<Place>({});
-  readonly show = input<'all' | 'work' | 'harvest' | 'sales'>('all');
+  readonly show = input<'all' | 'work' | 'sales'>('all');
   readonly label = input('Periodo');
   readonly from = input('');
   readonly to = input('');
@@ -188,20 +188,6 @@ export class FiguresPanel {
     const sales = shown.sales && within(shown.sales, this.place());
     const charts: Chart[] = [];
     const query = { ...range, ...this.place() };
-    if (this.show() === 'harvest') {
-      const kilos = monthly(work, range, (w) => w.harvestKg);
-      charts.push({
-        title: 'Cosecha',
-        total: `${num(sum(kilos))} kg`,
-        link: '/cosechas/todas',
-        query,
-        months: kilos,
-        extra: [],
-        color: 'var(--mark)',
-        none: 'No hay cosechas en kilos en estas fechas.',
-        describe: (kg) => `${num(kg)} kg`,
-      });
-    }
     if (this.show() === 'all' || this.show() === 'work') {
       const hours = monthly(work, range, (w) => w.minutes);
       const water = monthly(work, range, (w) => w.liters / 1000);
@@ -289,17 +275,6 @@ export class FiguresPanel {
             })),
           },
         ];
-      case 'harvest':
-        return [
-          {
-            title: 'Por parcela',
-            none: 'No hay cosechas en kilos en estas fechas.',
-            rows: this.byPlot(work, 'harvestKg', '/cosechas/todas', query, (kg, areaHa) => ({
-              value: `${num(kg)} kg`,
-              detail: areaHa ? this.farm.perArea(kg, areaHa) : '',
-            })),
-          },
-        ];
       case 'sales':
         return this.whole() && this.farm.many()
           ? [
@@ -323,7 +298,7 @@ export class FiguresPanel {
     key: Amount,
     link: string,
     query: Params,
-    show: (amount: number, areaHa: number | null) => { value: string; detail?: string },
+    show: (amount: number) => { value: string; detail?: string },
   ): Row[] {
     const known = new Map(this.farm.plots().map((p) => [p.id, p]));
     const all = [...new Set(work.map((w) => w.plotId!))]
@@ -336,7 +311,7 @@ export class FiguresPanel {
     return [
       ...top.map(({ id, plot, amount }) => ({
         name: plot!.name,
-        ...show(amount, plot!.areaHa),
+        ...show(amount),
         link,
         query: { ...query, plotId: id },
       })),
@@ -344,10 +319,7 @@ export class FiguresPanel {
         ? [
             {
               name: 'Otras parcelas',
-              ...show(
-                rest.reduce((s, p) => s + p.amount, 0),
-                null,
-              ),
+              ...show(rest.reduce((s, p) => s + p.amount, 0)),
             },
           ]
         : []),

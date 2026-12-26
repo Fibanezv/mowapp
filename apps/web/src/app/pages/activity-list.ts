@@ -8,6 +8,7 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { ACTIVITY_LABELS, type ActivityView, type Page } from '@mowapp/shared';
 import { duration, longDate, money, num } from '../core/format';
 import { live } from '../core/records';
@@ -58,7 +59,7 @@ export const HARVEST_COLUMNS: Column<ActivityView>[] = [
   },
 ];
 
-/** Labores o cosechas de una finca o de una parcela. Al abrir una se corrige o se borra. */
+/** Labores o cosechas de una finca o de una parcela. Al abrir una labor se corrige; una cosecha lleva a su ficha. */
 @Component({
   selector: 'mw-activity-list',
   imports: [DataTable],
@@ -72,9 +73,10 @@ export const HARVEST_COLUMNS: Column<ActivityView>[] = [
       [sort]="sort()"
       [busy]="list.isLoading()"
       [failed]="list.status() === 'error'"
-      [editable]="canEdit"
+      [editable]="canOpen()"
+      [openLabel]="harvests() ? 'Ver la ficha' : 'Editar'"
       [empty]="harvests() ? 'Sin cosechas anotadas' : 'Sin labores anotadas'"
-      (edit)="editors.activity($event)"
+      (edit)="open($event)"
       (sortChange)="order($event)"
       (go)="page.set($event)"
       (retry)="list.reload()"
@@ -85,9 +87,11 @@ export class ActivityList {
   /** Los que admite la API: finca, parcela, tipo y fechas. */
   readonly filters = input.required<Record<string, string>>();
   readonly harvests = input(false, { transform: booleanAttribute });
-  protected readonly editors = inject(Editors);
+  private readonly editors = inject(Editors);
+  private readonly router = inject(Router);
   private readonly session = inject(Session);
-  protected readonly canEdit = (a: ActivityView) => a.editable;
+  /** Una cosecha tiene su ficha; una labor solo se corrige. */
+  protected readonly canOpen = computed(() => (a: ActivityView) => this.harvests() || a.editable);
   protected readonly sort = signal('-date');
   protected readonly page = linkedSignal({ source: this.filters, computation: () => 1 });
   protected readonly columns = computed(() =>
@@ -108,6 +112,10 @@ export class ActivityList {
     computation: (now, before) => now ?? before?.value ?? null,
   });
 
+  protected open(a: ActivityView) {
+    if (this.harvests()) void this.router.navigate(['/campo/cosechas', a.id]);
+    else void this.editors.activity(a);
+  }
   protected order(sort: string) {
     this.sort.set(sort);
     this.page.set(1);

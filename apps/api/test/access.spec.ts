@@ -150,6 +150,7 @@ describe('todas las rutas', () => {
       'put /tasks/{id}': { id: task.id, body: bodies.task },
       'patch /tasks/{id}/date': { id: task.id, body: { dueAt: '2026-01-01' } },
       'delete /tasks/{id}': { id: task.id },
+      'get /activities/{id}': { id: activity.id },
       'put /activities/{id}': { id: activity.id, body: bodies.activity },
       'delete /activities/{id}': { id: activity.id },
       'patch /plantings/{id}': { id: planting.id, body: bodies.planting },

@@ -4,6 +4,7 @@ import {
   type CampaignView,
   type CropView,
   type FarmView,
+  type HarvestTotal,
   type Page,
   type PlantingView,
   type PlotView,
@@ -45,7 +46,7 @@ const whole = <T>(items: T[]): Page<T> => ({
 });
 const NONE = '–';
 
-/** Todo lo de Campo en una página: cada finca con sus parcelas, los cultivos y las campañas. */
+/** Todo lo de Campo en una página: cada finca con sus parcelas, los cultivos, las campañas y las cosechas. */
 @Component({
   selector: 'mw-field-detail',
   imports: [DataTable, RouterLink, Scene, State, Tabs],
@@ -148,7 +149,7 @@ const NONE = '–';
       </div>
     </section>
 
-    <section aria-labelledby="detalle-campanas">
+    <section class="mb-8" aria-labelledby="detalle-campanas">
       <header class="mb-3 flex flex-wrap items-center justify-between gap-x-4">
         <h2 id="detalle-campanas" class="title text-lg">Campañas</h2>
         <a class="more" routerLink="/campo/campanas">Ver campañas</a>
@@ -171,6 +172,27 @@ const NONE = '–';
         }
       </div>
       <p class="text-ink-2 mt-2 text-sm">Los cultivos que duran varios años no van en una campaña.</p>
+    </section>
+
+    <section aria-labelledby="detalle-cosechas">
+      <header class="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id="detalle-cosechas" class="title text-lg">Cosechas de los últimos 12 meses</h2>
+        <a class="more" routerLink="/campo/cosechas">Ver cosechas</a>
+      </header>
+      <div class="panel">
+        @if (totals()?.items?.length === 0) {
+          <mw-state class="p-5" title="No hay cosechas en estas fechas" />
+        } @else {
+          <mw-table
+            caption="Cosechas"
+            [columns]="harvestColumns"
+            [page]="totals()"
+            [paged]="false"
+            [failed]="harvests.status() === 'error'"
+            (retry)="harvests.reload()"
+          />
+        }
+      </div>
     </section>
   `,
   styles: `
@@ -290,6 +312,25 @@ export class FieldDetailPage {
     { label: 'Previstos', numeric: true, text: (r) => this.inStatus(r, 'planned') },
     { label: 'En curso', numeric: true, text: (r) => this.inStatus(r, 'active') },
     { label: 'Terminados', numeric: true, text: (r) => this.inStatus(r, 'finished') },
+  ];
+
+  protected readonly harvests = live<HarvestTotal[]>(() => ({
+    url: '/api/v1/activities/harvests',
+    params: { ...lastYear(todayIso()) },
+  }));
+  protected readonly totals = computed(() =>
+    this.harvests.hasValue() ? whole(this.harvests.value()) : null,
+  );
+  protected readonly harvestColumns: Column<HarvestTotal>[] = [
+    { label: 'Cultivo', text: (t) => t.crop ?? 'Sin cultivo indicado' },
+    { label: 'Parcelas', text: (t) => t.plots.map((p) => p.name).join(', ') },
+    { label: 'Recogidas', numeric: true, text: (t) => num(t.harvests) },
+    { label: 'Cantidad', numeric: true, text: (t) => `${num(t.quantity)} ${t.unit}` },
+    { label: 'Al almacén', numeric: true, text: (t) => (t.stored ? `${num(t.stored)} ${t.unit}` : NONE) },
+    {
+      label: 'Otro destino',
+      text: (t) => t.destinations.flatMap((d) => d.name ?? []).join(', ') || NONE,
+    },
   ];
 
   /** Abren la ficha de cada uno. */

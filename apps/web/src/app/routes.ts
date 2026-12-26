@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import type { CanDeactivateFn, Routes } from '@angular/router';
-import { campaignFile, cropFile, farmFile, plotFile } from './pages/place-tabs';
+import { campaignFile, cropFile, farmFile, plotFile, itemFile, lotFile } from './pages/place-tabs';
 import { allowed, passwordPending, signedIn, signedOut } from './core/session';
 import { Confirm } from './ui/confirm';
 
@@ -136,6 +136,22 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/farm').then((m) => m.FarmPage),
       },
       {
+        path: 'campo/cosechas',
+        pathMatch: 'full',
+        title: 'Cosechas · Mowapp',
+        loadComponent: () => import('./pages/harvest-summary').then((m) => m.HarvestSummaryPage),
+      },
+      {
+        path: 'campo/cosechas/detalle',
+        title: 'Detalle de Cosechas · Mowapp',
+        loadComponent: () => import('./pages/harvests').then((m) => m.HarvestsPage),
+      },
+      {
+        path: 'campo/cosechas/:id',
+        title: 'Cosecha · Mowapp',
+        loadComponent: () => import('./pages/harvest').then((m) => m.HarvestPage),
+      },
+      {
         path: 'labores',
         pathMatch: 'full',
         title: 'Labores · Mowapp',
@@ -146,35 +162,24 @@ export const routes: Routes = [
         title: 'Todas las labores · Mowapp',
         loadComponent: () => import('./pages/activities').then((m) => m.ActivitiesPage),
       },
-      {
-        path: 'cosechas',
-        pathMatch: 'full',
-        title: 'Cosechas · Mowapp',
-        loadComponent: () => import('./pages/harvest-summary').then((m) => m.HarvestSummaryPage),
-      },
-      {
-        path: 'cosechas/todas',
-        title: 'Todas las cosechas · Mowapp',
-        loadComponent: () => import('./pages/harvests').then((m) => m.HarvestsPage),
-      },
       // Direcciones antiguas.
       { path: 'labores/resumen', redirectTo: 'labores' },
-      { path: 'labores/cosechas', redirectTo: 'cosechas' },
+      { path: 'labores/cosechas', redirectTo: 'campo/cosechas' },
+      { path: 'cosechas', pathMatch: 'full', redirectTo: 'campo/cosechas' },
+      { path: 'cosechas/todas', redirectTo: 'campo/cosechas/detalle' },
+      { path: 'cosechas/productos', redirectTo: 'almacen/productos' },
+      { path: 'cosechas/:id', redirectTo: 'campo/cosechas/:id' },
+      { path: 'almacen/herramientas', redirectTo: 'almacen/material' },
       {
         path: 'almacen',
+        pathMatch: 'full',
         title: 'Almacén · Mowapp',
-        loadComponent: () => import('./pages/stock').then((m) => m.StockPage),
+        loadComponent: () => import('./pages/stock-summary').then((m) => m.StockSummaryPage),
       },
       {
-        path: 'almacen/herramientas',
-        title: 'Herramientas · Mowapp',
-        data: { category: 'material' },
-        loadComponent: () => import('./pages/stock').then((m) => m.StockPage),
-      },
-      {
-        path: 'almacen/articulos/:id',
-        title: 'Artículo · Mowapp',
-        loadComponent: () => import('./pages/stock-item').then((m) => m.StockItemPage),
+        path: 'almacen/detalle',
+        title: 'Detalle de Almacén · Mowapp',
+        loadComponent: () => import('./pages/stock-detail').then((m) => m.StockDetailPage),
       },
       {
         path: 'almacen/movimientos',
@@ -182,12 +187,47 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/movements').then((m) => m.MovementsPage),
       },
       {
+        path: 'almacen/productos',
+        pathMatch: 'full',
+        title: 'Productos · Mowapp',
+        loadComponent: () => import('./pages/products-summary').then((m) => m.ProductsSummaryPage),
+      },
+      {
+        path: 'almacen/productos/detalle',
+        title: 'Detalle de Productos · Mowapp',
+        data: { group: 'harvest' },
+        loadComponent: () => import('./pages/items').then((m) => m.ItemsPage),
+      },
+      {
+        path: 'almacen/material',
+        pathMatch: 'full',
+        title: 'Materiales · Mowapp',
+        loadComponent: () => import('./pages/material-summary').then((m) => m.MaterialSummaryPage),
+      },
+      {
+        path: 'almacen/material/detalle',
+        title: 'Detalle de Materiales · Mowapp',
+        data: { group: 'material' },
+        loadComponent: () => import('./pages/items').then((m) => m.ItemsPage),
+      },
+      {
+        matcher: itemFile,
+        title: 'Artículo · Mowapp',
+        loadComponent: () => import('./pages/stock-item').then((m) => m.StockItemPage),
+      },
+      {
         path: 'almacen/lotes',
+        pathMatch: 'full',
         title: 'Lotes · Mowapp',
+        loadComponent: () => import('./pages/lots-summary').then((m) => m.LotsSummaryPage),
+      },
+      {
+        path: 'almacen/lotes/detalle',
+        title: 'Detalle de Lotes · Mowapp',
         loadComponent: () => import('./pages/lots').then((m) => m.LotsPage),
       },
       {
-        path: 'almacen/lotes/:id',
+        matcher: lotFile,
         title: 'Lote · Mowapp',
         loadComponent: () => import('./pages/lot').then((m) => m.LotPage),
       },

@@ -44,6 +44,14 @@ const between = ({ from, to }: PeriodQuery) =>
     ? { performedAt: { ...(from && { gte: new Date(from) }), ...(to && { lte: new Date(to) }) } }
     : {};
 
+/** Suma una cantidad a la parte que lleva ese nombre. */
+function share<T extends string | null>(parts: { name: T; quantity: number }[], name: T, quantity: number) {
+  if (quantity <= 0) return;
+  const part = parts.find((p) => p.name === name);
+  if (part) part.quantity = +(part.quantity + quantity).toFixed(3);
+  else parts.push({ name, quantity: +quantity.toFixed(3) });
+}
+
 @Controller('activities')
 export class ActivitiesController {
   constructor(
@@ -116,16 +124,42 @@ export class ActivitiesController {
       const unit = row.quantityUnit ?? '';
       const quantity = toNumber(row.quantity)!;
       const key = `${crop}|${unit}`;
-      const total = totals.get(key) ?? { crop, unit, quantity: 0, harvests: 0, plots: [] };
+      const total = totals.get(key) ?? {
+        crop,
+        unit,
+        quantity: 0,
+        harvests: 0,
+        plots: [],
+        stored: 0,
+        destinations: [],
+        qualities: [],
+      };
       total.quantity = +(total.quantity + quantity).toFixed(2);
       total.harvests++;
-      const plot = total.plots.find((p) => p.name === row.plot.name);
-      if (plot) plot.quantity = +(plot.quantity + quantity).toFixed(2);
-      else total.plots.push({ name: row.plot.name, quantity });
+      const stored = Math.min(
+        quantity,
+        row.movements.reduce((sum, m) => sum + Math.max(0, m.delta.toNumber()), 0),
+      );
+      total.stored = +(total.stored + stored).toFixed(3);
+      share(total.plots, row.plot.name, quantity);
+      share(total.qualities, row.quality, quantity);
+      share(total.destinations, row.destination, quantity - stored);
       totals.set(key, total);
     }
-    for (const total of totals.values()) total.plots.sort((a, b) => b.quantity - a.quantity);
+    for (const { plots, qualities, destinations } of totals.values())
+      for (const parts of [plots, qualities, destinations]) parts.sort((a, b) => b.quantity - a.quantity);
     return [...totals.values()].sort((a, b) => (a.crop ?? 'zz').localeCompare(b.crop ?? 'zz', 'es'));
+  }
+
+  @Anyone()
+  @Get(':id')
+  async read(@Who() who: Identity, @Param('id', new ParseUUIDPipe()) id: string): Promise<ActivityView> {
+    const { organizationId } = who;
+    const row = await this.db.activity.findFirst({
+      where: { id, organizationId },
+      include: activityInclude,
+    });
+    return activityView(who)(mustExist(row));
   }
 
   @Allow('activities.register')
