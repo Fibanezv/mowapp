@@ -33,7 +33,9 @@ describe('avisos', () => {
   it('da la bienvenida con los pasos de cada puesto', async () => {
     const [mine, theirs, read] = await Promise.all([list(owner), list(worker), list(viewer)]);
     const steps = (n: NoticeView[]) => n.find((x) => x.kind === 'welcome')!.steps;
-    expect(steps(mine).map((s) => s.done)).toEqual([false, false, false, false, false, true, false]);
+    expect(steps(mine).map((s) => s.done)).toEqual([false, false, false, false, false, false, true, false]);
+    // El orden del Dashboard: finca, parcelas y cultivos.
+    expect(steps(mine)[1]!.title).toBe('Crea tu finca');
     expect(steps(theirs).map((s) => s.title)).toEqual(['Anota tu primera labor']);
     expect(steps(read)).toEqual([]);
     expect(mine.every((n) => n.section === 'mowapp' && !n.state && !n.read)).toBe(true);

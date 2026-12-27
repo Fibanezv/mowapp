@@ -20,6 +20,7 @@ import { FIELD_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
 import { Metrics } from '../widgets/metrics';
 import { PageTitle } from '../shell/page-title';
+import { NoPlots } from '../widgets/no-plots';
 
 interface Access {
   label: string;
@@ -33,6 +34,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 @Component({
   selector: 'mw-field-summary',
   imports: [
+    NoPlots,
     Amounts,
     CropTexture,
     FarmArt,
@@ -154,13 +156,7 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
           }
         </div>
       } @else {
-        <mw-state
-          class="panel p-5"
-          title="Todavía no hay parcelas"
-          text="Al añadir la primera verás aquí su superficie, sus cultivos y su actividad."
-        >
-          <mw-scene name="plots" />
-        </mw-state>
+        <mw-no-plots class="panel p-5" />
       }
     } @else if (farm.board.status() === 'error') {
       <mw-state

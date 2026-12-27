@@ -11,12 +11,12 @@ import { Session } from '../core/session';
 import { CropTexture } from '../ui/crop-texture';
 import { Icon } from '../ui/icon';
 import { PlotPlan } from '../ui/plot-drawing';
-import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { PLOT_TABS, Tabs } from '../ui/tabs';
 import { Archived } from '../widgets/archived';
 import { PlacePicker } from '../widgets/place';
 import { PageTitle } from '../shell/page-title';
+import { NoPlots } from '../widgets/no-plots';
 
 interface Fact {
   label: string;
@@ -27,7 +27,7 @@ interface Fact {
 /** Cada parcela con sus datos. Aquí se editan y se archivan. */
 @Component({
   selector: 'mw-plots-detail',
-  imports: [CropTexture, Archived, Icon, PageTitle, PlacePicker, PlotPlan, RouterLink, Scene, State, Tabs],
+  imports: [NoPlots, CropTexture, Archived, Icon, PageTitle, PlacePicker, PlotPlan, RouterLink, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 flex-wrap items-center justify-between gap-3">
@@ -40,7 +40,7 @@ interface Fact {
           back="Volver a las parcelas"
           [open]="archived()"
         />
-        @if (canEdit()) {
+        @if (canEdit() && farm.sites().length) {
           <a class="btn btn-primary" routerLink="/campo/parcelas/nueva"
             ><mw-icon name="plus" />Nueva parcela</a
           >
@@ -148,14 +148,14 @@ interface Fact {
           </li>
         } @empty {
           <li class="panel p-5 xl:col-span-2">
-            <mw-state
-              [title]="farm.plots().length ? 'Esta finca no tiene parcelas' : 'Todavía no hay parcelas'"
-              text="Al añadir una se dibuja su contorno sobre la foto aérea."
-            >
-              @if (!farm.plots().length) {
-                <mw-scene name="plots" />
-              }
-            </mw-state>
+            @if (farm.plots().length) {
+              <mw-state
+                title="Esta finca no tiene parcelas"
+                text="Al añadir una se dibuja su contorno sobre la foto aérea."
+              />
+            } @else {
+              <mw-no-plots />
+            }
           </li>
         }
       </ul>

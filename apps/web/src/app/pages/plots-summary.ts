@@ -9,7 +9,6 @@ import { coverOf } from '../core/series';
 import { Session } from '../core/session';
 import { Amounts } from '../ui/amounts';
 import { Icon } from '../ui/icon';
-import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { PLOT_TABS, Tabs } from '../ui/tabs';
 import { Tile } from '../ui/tile';
@@ -18,6 +17,7 @@ import { FarmPlans } from '../widgets/farm-plans';
 import { Metrics } from '../widgets/metrics';
 import { type ListItem, Listing } from '../widgets/listing';
 import { PageTitle } from '../shell/page-title';
+import { NoPlots } from '../widgets/no-plots';
 
 /** Parcelas que se nombran; el resto está en el detalle. */
 const TOP = 6;
@@ -26,6 +26,7 @@ const TOP = 6;
 @Component({
   selector: 'mw-plots-summary',
   imports: [
+    NoPlots,
     Amounts,
     Archived,
     FarmPlans,
@@ -34,7 +35,6 @@ const TOP = 6;
     Metrics,
     PageTitle,
     RouterLink,
-    Scene,
     State,
     Tabs,
     Tile,
@@ -45,7 +45,7 @@ const TOP = 6;
       <h1 mwTitle>Parcelas</h1>
       <div class="flex flex-wrap gap-2">
         <mw-archived path="plots" to="/campo/parcelas/detalle" label="Archivadas" />
-        @if (canEdit()) {
+        @if (canEdit() && farm.sites().length) {
           <a class="btn btn-primary" routerLink="/campo/parcelas/nueva"
             ><mw-icon name="plus" />Nueva parcela</a
           >
@@ -86,13 +86,7 @@ const TOP = 6;
           <mw-farm-plans class="mt-4" />
         }
       } @else {
-        <mw-state
-          class="panel p-5"
-          title="Todavía no hay parcelas"
-          text="Añade la primera y dibuja su contorno sobre la foto aérea."
-        >
-          <mw-scene name="plots" />
-        </mw-state>
+        <mw-no-plots class="panel p-5" />
       }
     } @else if (farm.board.status() === 'error') {
       <mw-state

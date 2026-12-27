@@ -19,10 +19,10 @@ import { cents, within } from '../core/place';
 import { live } from '../core/records';
 import { lastYear } from '../core/series';
 import { type Column, DataTable, whole } from '../ui/data-table';
-import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { FIELD_TABS, Tabs } from '../ui/tabs';
 import { PageTitle } from '../shell/page-title';
+import { NoPlots } from '../widgets/no-plots';
 
 interface PlotRow {
   plot: PlotView;
@@ -54,7 +54,7 @@ const NONE = '–';
 /** Todo lo de Campo en una página: cada finca con sus parcelas, los cultivos, las campañas, las cosechas y las labores. */
 @Component({
   selector: 'mw-field-detail',
-  imports: [DataTable, PageTitle, RouterLink, Scene, State, Tabs],
+  imports: [NoPlots, DataTable, PageTitle, RouterLink, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center">
@@ -100,13 +100,7 @@ const NONE = '–';
               }
             </section>
           } @empty {
-            <mw-state
-              class="panel p-5"
-              title="Todavía no hay parcelas"
-              text="Añade la primera y dibuja su contorno sobre la foto aérea."
-            >
-              <mw-scene name="plots" />
-            </mw-state>
+            <mw-no-plots class="panel p-5" />
           }
         </div>
         @if (groups().length) {

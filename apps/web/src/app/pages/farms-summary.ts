@@ -75,7 +75,7 @@ import { PageTitle } from '../shell/page-title';
         <mw-state
           class="panel p-5"
           title="Todavía no hay fincas"
-          text="Sirven para agrupar parcelas. Si solo tienes una explotación, no hacen falta."
+          text="Crea la primera y después añade sus parcelas."
         >
           <mw-scene name="plots" />
         </mw-state>

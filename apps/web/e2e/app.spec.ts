@@ -832,3 +832,62 @@ test('los listados se ven en tarjetas o en lista', async ({ page }) => {
   await expect(page).toHaveURL(/almacen\/articulos\//);
   await expect(page.getByRole('contentinfo')).toContainText(`Copyright © ${new Date().getFullYear()}`);
 });
+
+test('sin datos, el Dashboard dice por dónde empezar: finca, parcelas, cultivos y labores', async ({
+  page,
+}) => {
+  await page.goto('/');
+  type Board = { farms: object[]; plots: { id: string; crop: string | null }[]; tasks: object[] };
+  const full = await api<Board>(page, 'GET', '/dashboard');
+  let board: Board = { ...full, farms: [], plots: [], tasks: [] };
+  let crops: unknown[] = [];
+  let work = false;
+  await page.route('**/api/v1/dashboard', (r) => r.fulfill({ json: board }));
+  await page.route('**/api/v1/crops**', (r) => (crops.length ? r.continue() : r.fulfill({ json: [] })));
+  await page.route('**/api/v1/figures**', async (r) => {
+    const response = await r.fetch();
+    const json = (await response.json()) as object;
+    await r.fulfill({ response, json: work ? json : { ...json, work: [] } });
+  });
+  const main = page.getByRole('main');
+  const steps = main.getByRole('region', { name: 'Primeros pasos' });
+  const current = steps.locator('[aria-current="step"]');
+  await page.reload();
+  await expect(main.getByRole('region', { name: 'Lo importante' })).toBeVisible();
+  await expect(steps.getByRole('listitem')).toHaveCount(4);
+  await expect(steps).toContainText('0 de 4 hechos');
+  await expect(main).not.toContainText('Todavía no hay parcelas');
+  await current.getByRole('button', { name: 'Nueva finca' }).click();
+  await expect(page.getByRole('dialog', { name: 'Nueva finca' })).toBeVisible();
+
+  board = { ...board, farms: full.farms.slice(0, 1) };
+  await page.reload();
+  await expect(current.getByRole('link', { name: 'Nueva parcela' })).toHaveAttribute('href', /finca=/);
+
+  board = { ...board, plots: full.plots.slice(0, 1).map((p) => ({ ...p, crop: null })) };
+  await page.reload();
+  await expect(current.getByRole('button', { name: 'Nuevo cultivo' })).toBeVisible();
+  crops = [1];
+  await page.reload();
+  await current.getByRole('button', { name: 'Añadir a una parcela' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Añadir cultivo a la parcela');
+
+  board = full;
+  await page.reload();
+  await expect(current.getByRole('button', { name: 'Anotar labor' })).toBeVisible();
+  work = true;
+  await page.reload();
+  await expect(main.getByRole('region', { name: 'Las Vegas' })).toBeVisible();
+  await expect(steps).toHaveCount(0);
+});
+
+test('sin fincas, Parcelas manda a crear la finca primero', async ({ page }) => {
+  await page.route('**/api/v1/dashboard', (r) => r.fulfill({ json: { farms: [], plots: [], tasks: [] } }));
+  for (const path of ['/campo', '/campo/detalle', '/campo/parcelas', '/campo/parcelas/detalle']) {
+    await page.goto(path);
+    const main = page.getByRole('main');
+    await expect(main).toContainText('Crea antes la finca y después dibuja en ella sus parcelas.');
+    await expect(main.getByRole('button', { name: 'Nueva finca' })).toBeVisible();
+    await expect(main.getByRole('link', { name: 'Nueva parcela' })).toHaveCount(0);
+  }
+});

@@ -213,7 +213,12 @@ export class PlotEditorPage {
         if (plot) {
           this.values.set(this.toValues(plot));
           this.ring.set(plot.ring.slice(0, -1));
-        } else this.values.update((v) => ({ ...v, farmId: (this.finca() ?? '').replace('none', '') }));
+        } else {
+          // Con una sola finca, la parcela será suya.
+          const farms = this.farm.data()!.farms;
+          const farmId = this.finca() ?? (farms.length === 1 ? farms[0]!.id : '');
+          this.values.update((v) => ({ ...v, farmId: farmId.replace('none', '') }));
+        }
         this.initial = this.snapshot();
         this.started.set(true);
       });

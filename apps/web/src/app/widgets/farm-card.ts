@@ -60,62 +60,66 @@ interface Total {
         }
       </a>
     </header>
-    <div class="border-line grid border-y @2xl/farm:grid-cols-[17rem_minmax(0,1fr)]">
-      <div class="flex flex-col justify-between gap-3 p-4">
-        <ul class="grid gap-1.5" aria-label="Cultivos">
-          @for (c of crops(); track c.name) {
-            <li class="flex items-center gap-2.5 text-sm">
-              <mw-crop-texture
-                class="border-line size-7 shrink-0 rounded-[6px] border"
-                [crop]="c.crop"
-                [design]="c.design"
-              />
-              <span class="min-w-0 flex-1 truncate font-medium">{{ c.name }}</span>
-              <span class="text-ink-2 tabular-nums">{{ c.size }}</span>
-            </li>
-          } @empty {
-            <li class="text-ink-2 text-sm">Sin parcelas todavía.</li>
-          }
-          @if (rest()) {
-            <li class="text-ink-2 text-sm">y {{ rest() }} más</li>
-          }
-        </ul>
-        <dl
-          class="border-line grid grid-cols-2 gap-x-3 border-t pt-2"
-          aria-label="Totales de los últimos 12 meses"
-        >
-          @for (t of totals(); track t.icon) {
-            <div class="flex min-w-0 items-center gap-2">
-              <i class="tint grid size-8 shrink-0 place-items-center rounded-md" [style.--tint]="t.tone"
-                ><mw-icon [name]="t.icon" [size]="18"
-              /></i>
-              <div class="min-w-0">
-                <dt class="sr-only">{{ t.label }}</dt>
-                <dd class="leading-tight">
-                  <a
-                    class="group flex min-h-11 flex-col justify-center"
-                    [routerLink]="t.link"
-                    [queryParams]="t.query"
-                    [title]="t.label"
-                  >
-                    <span class="text-ink-2 truncate text-xs" aria-hidden="true">{{ t.short }}</span>
-                    <span class="figure whitespace-nowrap underline-offset-4 group-hover:underline">{{
-                      t.value
-                    }}</span>
-                  </a>
-                </dd>
+    @if (site().plots.length) {
+      <div class="border-line grid border-y @2xl/farm:grid-cols-[17rem_minmax(0,1fr)]">
+        <div class="flex flex-col justify-between gap-3 p-4">
+          <ul class="grid gap-1.5" aria-label="Cultivos">
+            @for (c of crops(); track c.name) {
+              <li class="flex items-center gap-2.5 text-sm">
+                <mw-crop-texture
+                  class="border-line size-7 shrink-0 rounded-[6px] border"
+                  [crop]="c.crop"
+                  [design]="c.design"
+                />
+                <span class="min-w-0 flex-1 truncate font-medium">{{ c.name }}</span>
+                <span class="text-ink-2 tabular-nums">{{ c.size }}</span>
+              </li>
+            }
+            @if (rest()) {
+              <li class="text-ink-2 text-sm">y {{ rest() }} más</li>
+            }
+          </ul>
+          <dl
+            class="border-line grid grid-cols-2 gap-x-3 border-t pt-2"
+            aria-label="Totales de los últimos 12 meses"
+          >
+            @for (t of totals(); track t.icon) {
+              <div class="flex min-w-0 items-center gap-2">
+                <i class="tint grid size-8 shrink-0 place-items-center rounded-md" [style.--tint]="t.tone"
+                  ><mw-icon [name]="t.icon" [size]="18"
+                /></i>
+                <div class="min-w-0">
+                  <dt class="sr-only">{{ t.label }}</dt>
+                  <dd class="leading-tight">
+                    <a
+                      class="group flex min-h-11 flex-col justify-center"
+                      [routerLink]="t.link"
+                      [queryParams]="t.query"
+                      [title]="t.label"
+                    >
+                      <span class="text-ink-2 truncate text-xs" aria-hidden="true">{{ t.short }}</span>
+                      <span class="figure whitespace-nowrap underline-offset-4 group-hover:underline">{{
+                        t.value
+                      }}</span>
+                    </a>
+                  </dd>
+                </div>
               </div>
-            </div>
-          }
-        </dl>
+            }
+          </dl>
+        </div>
+        <mw-farm-plan
+          class="border-line min-h-54 rounded-none! max-@2xl/farm:border-t @2xl/farm:border-l"
+          [margin]="4"
+          [site]="site()"
+        />
       </div>
-      <mw-farm-plan
-        class="border-line min-h-54 rounded-none! max-@2xl/farm:border-t @2xl/farm:border-l"
-        [margin]="4"
-        [site]="site()"
-      />
-    </div>
-    <mw-weather [site]="site()" />
+      <mw-weather [site]="site()" />
+    } @else {
+      <p class="border-line text-ink-2 border-t px-4 py-3 text-sm">
+        Al añadir parcelas verás aquí el plano, los cultivos y el tiempo.
+      </p>
+    }
   `,
 })
 export class FarmCard {

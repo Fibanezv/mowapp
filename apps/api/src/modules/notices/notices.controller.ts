@@ -926,6 +926,14 @@ export class NoticesController {
         const o = await organization();
         return !!(o.taxId && o.phone && o.address);
       }),
+      ask(
+        field,
+        'Crea tu finca',
+        '/campo/fincas',
+        async () =>
+          (await some(this.db.farm.findFirst({ where, select }))) ||
+          (await some(this.db.plot.findFirst({ where, select }))),
+      ),
       ask(field, 'Dibuja tus parcelas', '/campo/parcelas', () =>
         some(this.db.plot.findFirst({ where, select })),
       ),
