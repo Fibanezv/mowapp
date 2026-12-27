@@ -891,3 +891,33 @@ test('sin fincas, Parcelas manda a crear la finca primero', async ({ page }) => 
     await expect(main.getByRole('link', { name: 'Nueva parcela' })).toHaveCount(0);
   }
 });
+
+test('sin datos, las tarjetas de Campo, Almacén y Empresa llevan un dibujo', async ({ page }) => {
+  const empty = { items: [], total: 0, page: 1, pageSize: 100 };
+  for (const [url, json] of [
+    ['dashboard', { farms: [], plots: [], tasks: [] }],
+    ['crops**', []],
+    ['campaigns**', []],
+    ['items**', []],
+    ['customers**', []],
+    ['lots**', empty],
+  ] as const)
+    await page.route(`**/api/v1/${url}`, (r) => r.fulfill({ json }));
+  await page.route('**/api/v1/figures**', async (r) => {
+    const response = await r.fetch();
+    const json = (await response.json()) as object;
+    await r.fulfill({ response, json: { ...json, work: [], sales: [], costs: [] } });
+  });
+  for (const [path, name, count] of [
+    ['/campo', 'Campo', 6],
+    ['/almacen', 'Almacén', 3],
+    ['/empresa', 'Empresa', 5],
+  ] as const) {
+    await page.goto(path);
+    const cards = page.getByRole('navigation', { name: `Páginas de ${name}` }).getByRole('link');
+    await expect(cards).toHaveCount(count);
+    for (const card of await cards.all())
+      // Equipo enseña a las personas, que siempre hay alguna.
+      await expect(card.locator('> span').first().locator('path, mw-initials').first()).toBeAttached();
+  }
+});

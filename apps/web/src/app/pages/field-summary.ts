@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import type { CampaignView, CropView } from '@mowapp/shared';
+import type { CampaignView, CropView, LandDesign } from '@mowapp/shared';
 import type { Good } from '../art/goods';
 import { areaBy, currentCampaign } from '../core/areas';
 import { Farm } from '../core/farm';
@@ -29,6 +29,12 @@ interface Access {
   link: string;
 }
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Lo que enseñan las tarjetas mientras no hay nada propio que dibujar. Una campaña: la tierra, la mies y el rastrojo. */
+const SAMPLES: Record<'crops' | 'campaign', LandDesign[]> = {
+  crops: ['olivar', 'vina', 'cereal', 'huerta'],
+  campaign: ['barbecho', 'cereal', 'rastrojo'],
+};
 
 /** Campo de un vistazo: entradas a sus páginas, reparto de la superficie y actividad. */
 @Component({
@@ -73,23 +79,37 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
                         }
                       </svg>
                     }
+                  } @empty {
+                    <mw-farm-art class="min-w-0 flex-1" design="caserio" />
                   }
                 }
                 @case ('/campo/parcelas') {
-                  <span class="flex min-w-0 flex-1 items-center justify-center gap-3 px-3">
-                    @for (s of samples(); track s.plot.id) {
-                      <mw-plot-plan class="h-16 min-w-0 flex-1 sm:h-20" [shape]="s" [scale]="1.8" />
-                    }
-                  </span>
+                  @if (samples().length) {
+                    <span class="flex min-w-0 flex-1 items-center justify-center gap-3 px-3">
+                      @for (s of samples(); track s.plot.id) {
+                        <mw-plot-plan class="h-16 min-w-0 flex-1 sm:h-20" [shape]="s" [scale]="1.8" />
+                      }
+                    </span>
+                  } @else {
+                    <mw-farm-art class="min-w-0 flex-1" design="llanura" />
+                  }
                 }
                 @case ('/campo/cultivos') {
                   @for (c of inUse().slice(0, 4); track c) {
                     <mw-crop-texture class="min-w-0 flex-1" [crop]="c" />
+                  } @empty {
+                    @for (d of samplesOf.crops; track d) {
+                      <mw-crop-texture class="min-w-0 flex-1" [crop]="null" [design]="d" />
+                    }
                   }
                 }
                 @case ('/campo/cosechas') {
                   @for (g of picked(); track g.name) {
                     <mw-goods class="min-w-0 flex-1" [item]="g" />
+                  } @empty {
+                    @if (year.shown()) {
+                      <mw-scene class="min-w-0 flex-1" fill name="harvest" />
+                    }
                   }
                 }
                 @case ('/campo/labores') {
@@ -104,6 +124,10 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
                       ></span>
                       <span class="text-ink-2">{{ p.left }}</span>
                     </span>
+                  } @else if (campaigns.hasValue()) {
+                    @for (d of samplesOf.campaign; track d) {
+                      <mw-crop-texture class="min-w-0 flex-1" [crop]="null" [design]="d" />
+                    }
                   }
                 }
               }
@@ -179,6 +203,7 @@ export class FieldSummaryPage {
   readonly to = input<string>();
   protected readonly farm = inject(Farm);
   protected readonly tabs = FIELD_TABS;
+  protected readonly samplesOf = SAMPLES;
 
   protected readonly campaigns = live<CampaignView[]>(() => '/api/v1/campaigns');
   private readonly crops = live<CropView[]>(() => '/api/v1/crops?archived=false');
@@ -222,7 +247,7 @@ export class FieldSummaryPage {
   protected readonly samples = computed(() =>
     [...this.farm.shapes().values()].sort((a, b) => (b.plot.areaHa ?? 0) - (a.plot.areaHa ?? 0)).slice(0, 3),
   );
-  private readonly year = figures(() => lastYear(todayIso()));
+  protected readonly year = figures(() => lastYear(todayIso()));
   private readonly harvests = computed(
     () => this.year.shown()?.work.filter((w) => w.kind === 'cosecha') ?? [],
   );

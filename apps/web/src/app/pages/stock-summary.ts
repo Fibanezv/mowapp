@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { isLow, type ItemView, type LotView, type Page } from '@mowapp/shared';
+import { type GoodsDesign, isLow, type ItemView, type LotView, type Page } from '@mowapp/shared';
 import { num } from '../core/format';
 import { live } from '../core/records';
-import { goodsKind } from '../art/goods';
+import { type Good, goodsKind } from '../art/goods';
 import { inGroup } from '../core/stock';
 import { Goods } from '../ui/goods';
 import { Icon } from '../ui/icon';
@@ -15,6 +15,15 @@ import { StockMetrics } from '../widgets/stock-metrics';
 import { ItemList } from './item-list';
 import { MovementList } from './movement-list';
 import { PageTitle } from '../shell/page-title';
+
+const drawn = (...designs: GoodsDesign[]) =>
+  designs.map((design): Good => ({ name: '', category: 'cosecha', unit: 'kg', crop: null, design }));
+/** Lo que enseñan las tarjetas mientras no hay nada guardado. */
+const SAMPLES = {
+  products: drawn('cajas-verdura', 'cajas-rojo', 'cajas-dorado'),
+  lots: drawn('carton'),
+  material: drawn('herramientas', 'sacos', 'bidones'),
+};
 
 /** Todo lo que tiene la empresa guardado: entradas a sus páginas, movimiento y existencias. */
 @Component({
@@ -45,16 +54,28 @@ import { PageTitle } from '../shell/page-title';
                 @case ('/almacen/productos') {
                   @for (i of products().slice(0, 4); track i.id) {
                     <mw-goods class="min-w-0 flex-1" [item]="i" />
+                  } @empty {
+                    @for (g of samples.products; track g.design) {
+                      <mw-goods class="min-w-0 flex-1" [item]="g" />
+                    }
                   }
                 }
                 @case ('/almacen/material') {
                   @for (i of kinds(); track i.id) {
                     <mw-goods class="min-w-0 flex-1" [item]="i" />
+                  } @empty {
+                    @for (g of samples.material; track g.design) {
+                      <mw-goods class="min-w-0 flex-1" [item]="g" />
+                    }
                   }
                 }
                 @default {
                   @for (i of lotted(); track i.id) {
                     <mw-goods class="min-w-0 flex-1" [item]="i" />
+                  } @empty {
+                    @for (g of samples.lots; track g.design) {
+                      <mw-goods class="min-w-0 flex-1" [item]="g" />
+                    }
                   }
                 }
               }
@@ -139,6 +160,7 @@ export class StockSummaryPage {
   readonly to = input<string>();
   readonly itemId = input<string>();
   protected readonly tabs = STOCK_TABS;
+  protected readonly samples = SAMPLES;
   protected readonly items = live<ItemView[]>(() => '/api/v1/items');
   protected readonly lots = live<Page<LotView>>(() => '/api/v1/lots?pageSize=100');
   protected readonly ready = computed(() => this.items.hasValue() && this.lots.hasValue());

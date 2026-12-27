@@ -17,13 +17,14 @@ import { goodsOf } from '../core/parts';
 import { cents } from '../core/place';
 import { ranged } from '../core/ranged';
 import { live } from '../core/records';
-import { lastYear, monthly } from '../core/series';
+import { lastYear, type Month, monthly } from '../core/series';
 import { Session } from '../core/session';
 import { cardColumns } from '../core/stock';
 import { Goods } from '../ui/goods';
 import { Icon } from '../ui/icon';
 import { Initials } from '../ui/initials';
 import { MiniBars } from '../ui/mini-bars';
+import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
 import { COMPANY_TABS, Tabs } from '../ui/tabs';
 import { Metrics } from '../widgets/metrics';
@@ -48,7 +49,20 @@ const SACKS = ['Abono', 'Semilla'].map((name) => ({
 /** La empresa de un vistazo: entradas a sus páginas, ventas, costes y resultado, y lo que falta por cobrar. */
 @Component({
   selector: 'mw-company-summary',
-  imports: [Goods, Icon, Initials, Metrics, MiniBars, Owed, PageTitle, RouterLink, SalesMetrics, State, Tabs],
+  imports: [
+    Goods,
+    Icon,
+    Initials,
+    Metrics,
+    MiniBars,
+    Owed,
+    PageTitle,
+    RouterLink,
+    SalesMetrics,
+    Scene,
+    State,
+    Tabs,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center"><h1 mwTitle>Empresa</h1></header>
@@ -63,10 +77,18 @@ const SACKS = ['Abono', 'Semilla'].map((name) => ({
             <span class="border-line flex h-24 items-stretch border-b bg-(--land) sm:h-28" aria-hidden="true">
               @switch (a.link) {
                 @case ('/costes') {
-                  <mw-mini-bars class="min-w-0 flex-1" [color]="tone.costs" [months]="costs()" />
+                  @if (some(costs())) {
+                    <mw-mini-bars class="min-w-0 flex-1" [color]="tone.costs" [months]="costs()" />
+                  } @else {
+                    <mw-scene class="min-w-0 flex-1" fill name="costs" />
+                  }
                 }
                 @case ('/ventas') {
-                  <mw-mini-bars class="min-w-0 flex-1" [months]="sales()" />
+                  @if (some(sales())) {
+                    <mw-mini-bars class="min-w-0 flex-1" [months]="sales()" />
+                  } @else {
+                    <mw-scene class="min-w-0 flex-1" fill name="orders" />
+                  }
                 }
                 @case ('/proveedores') {
                   @for (g of bought(); track g.name) {
@@ -76,6 +98,10 @@ const SACKS = ['Abono', 'Semilla'].map((name) => ({
                 @case ('/clientes') {
                   @for (g of sold(); track g.name) {
                     <mw-goods class="min-w-0 flex-1" [item]="g" />
+                  } @empty {
+                    @if (items.hasValue()) {
+                      <mw-scene class="min-w-0 flex-1" fill name="customers" />
+                    }
                   }
                 }
                 @default {
@@ -162,7 +188,7 @@ export class CompanySummaryPage {
   protected readonly customers = live<CustomerView[]>(() => '/api/v1/customers');
   private readonly suppliers = live<SupplierView[]>(this.ifCosts('/api/v1/suppliers'));
   private readonly members = live<MemberView[]>(() => (this.seesTeam ? '/api/v1/team' : undefined));
-  private readonly items = live<ItemView[]>(() => '/api/v1/items');
+  protected readonly items = live<ItemView[]>(() => '/api/v1/items');
   private readonly orders = ranged<OrderFigures>('/api/v1/orders/figures', () => lastYear(todayIso()));
   private readonly supplies = ranged<SupplierFigures>('/api/v1/suppliers/figures', () =>
     this.seesCosts ? lastYear(todayIso()) : null,
@@ -171,6 +197,7 @@ export class CompanySummaryPage {
     this.seesCosts ? lastYear(todayIso()) : null,
   );
 
+  protected readonly some = (months: Month[]) => months.some((m) => m.value > 0);
   protected readonly costs = computed(() => {
     const y = this.year.shown()!;
     return monthly(y.costs ?? [], y.range, (c) => c.cents);

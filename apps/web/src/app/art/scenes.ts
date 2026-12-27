@@ -4,8 +4,8 @@ import { chance, closed, type Layer, n, type Point } from './layer';
 
 /* Ilustraciones. Todo se ve desde arriba, como las parcelas, y ocupa 160 × 100. */
 
-/** `orders` y `customers` son para las secciones de ventas. */
-export const SCENES = ['plots', 'work', 'harvest', 'store', 'team', 'orders', 'customers'] as const;
+/** `orders` y `customers` son para las secciones de ventas; `costs`, para la de costes. */
+export const SCENES = ['plots', 'work', 'harvest', 'store', 'team', 'orders', 'customers', 'costs'] as const;
 export type SceneName = (typeof SCENES)[number];
 
 interface Shape {
@@ -383,6 +383,36 @@ const DRAW: Record<SceneName, (s: Sheet) => void> = {
     hat(s, 48, 69, 1);
     hat(s, 66, 73, 1, 'tile-dark');
     hat(s, 112, 65, 1, 'dark');
+  },
+  costs(s) {
+    s.area(BASE, 'floor', { round: 3 });
+    const bill = (x: number, y: number, turn: number, tone: string) => {
+      const at = spin(x, y, turn);
+      s.box(x, y, 24, 31, 'pale', turn, { round: 1, lift: 1.2 });
+      s.box(...at(-4, -10.5), 11, 3.4, tone, turn, { round: 1 });
+      for (let i = 0; i < 4; i++) {
+        s.line([at(-9, -4 + i * 3.6), at(3, -4 + i * 3.6)], 'pale-dark', 1);
+        s.line([at(6, -4 + i * 3.6), at(9, -4 + i * 3.6)], 'pale-dark', 1);
+      }
+      s.line([at(3, 11.6), at(9, 11.6)], tone, 1.6);
+    };
+    bill(43, 48, -9, 'tile');
+    bill(64, 45, 5, 'machine');
+    const at = spin(92, 45, -4);
+    s.box(92, 45, 21, 29, 'dark', -4, { round: 2.4, lift: 1.8 });
+    s.box(...at(0, -9.2), 16, 5.4, 'glass', -4, { round: 1 });
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++)
+        s.box(...at(-6 + i * 4, -2.6 + j * 4.3), 2.8, 2.8, i === 3 ? 'tile' : 'pale', -4, { round: 0.8 });
+    for (const [x, y] of [
+      [113, 38],
+      [122, 47],
+      [111, 53],
+    ] as const) {
+      s.dots([[x + 1, y + 1.3]], 9, 'shade', 0.26);
+      s.dots([[x, y]], 9, 'straw-dark');
+      s.dots([[x, y]], 6.4, 'straw');
+    }
   },
   team(s) {
     s.field(BASE, 'huerta', -4, 1.55);
