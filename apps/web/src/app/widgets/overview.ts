@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { type Params, RouterLink } from '@angular/router';
-import { type Figures, isLow, type ItemView } from '@mowapp/shared';
+import { type Figures, isLow, type ItemView, type OrderView, type Page } from '@mowapp/shared';
 import { eur, num, todayIso } from '../core/format';
 import { cents } from '../core/place';
 import { live } from '../core/records';
+import { Session } from '../core/session';
 import { TONE } from '../core/tones';
 import { Icon, type IconName } from '../ui/icon';
 
@@ -54,12 +55,18 @@ interface Fact {
 export class Overview {
   /** `null` mientras se cargan. */
   readonly figures = input.required<Figures | null>();
+  private readonly session = inject(Session);
+  /** Lo confirmado que falta por llevar. */
+  private readonly orders = live<Page<OrderView>>(() =>
+    this.session.can('sales.view') ? '/api/v1/orders?status=confirmed&pageSize=100' : undefined,
+  );
   private readonly items = live<ItemView[]>(() => '/api/v1/items');
 
   protected readonly facts = computed((): Fact[] => {
     const all = this.figures();
     const month = todayIso().slice(0, 7);
     const low = this.items.hasValue() ? this.items.value().filter(isLow).length : null;
+    const waiting = this.orders.hasValue() ? this.orders.value().total : null;
     return [
       ...(all?.sales
         ? [
@@ -84,6 +91,19 @@ export class Overview {
               tone: TONE.material,
               link: '/ventas/pedidos',
               query: { payment: all.owed.overdueCents ? 'overdue' : 'pending' },
+            },
+          ]
+        : []),
+      ...(this.session.can('sales.view')
+        ? [
+            {
+              label: 'Por entregar',
+              value: waiting === null ? '…' : num(waiting),
+              note: waiting === null ? '' : waiting === 1 ? 'pedido' : 'pedidos',
+              icon: 'truck' as const,
+              tone: TONE.water,
+              link: '/ventas/pedidos',
+              query: { status: 'confirmed' },
             },
           ]
         : []),

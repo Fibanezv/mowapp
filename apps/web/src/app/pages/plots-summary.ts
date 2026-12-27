@@ -55,33 +55,36 @@ const TOP = 6;
     <mw-tabs label="Parcelas" [tabs]="tabs" />
     @if (farm.data()) {
       @if (farm.plots().length) {
-        <mw-metrics
-          class="mb-4"
-          by="plot"
-          [from]="from() ?? ''"
-          [to]="to() ?? ''"
-          [farmId]="farmId() ?? ''"
-          [plotId]="plotId() ?? ''"
-        />
-        <div class="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
-          <mw-tile title="Superficie por parcela" [note]="total()">
-            <mw-amounts [items]="sizes()" />
-            @if (farm.plots().length > sizes().length) {
-              <a
-                class="mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
-                routerLink="/campo/parcelas/detalle"
-                >Ver las {{ farm.plots().length }} parcelas</a
-              >
-            }
-          </mw-tile>
-          <div class="grid min-w-0 gap-4">
-            <mw-tile title="Superficie por riego"
-              ><mw-amounts [color]="tone.water" [items]="irrigation()"
-            /></mw-tile>
+        @if (onlyList()) {
+          <mw-listing title="Listado de parcelas" label="Parcelas" [items]="cards()" />
+        } @else {
+          <mw-metrics
+            class="mb-4"
+            by="plot"
+            [from]="from() ?? ''"
+            [to]="to() ?? ''"
+            [farmId]="farmId() ?? ''"
+            [plotId]="plotId() ?? ''"
+          />
+          <div class="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
+            <mw-tile title="Superficie por parcela" [note]="total()">
+              <mw-amounts [items]="sizes()" />
+              @if (farm.plots().length > sizes().length) {
+                <a
+                  class="mt-3 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+                  routerLink="/campo/parcelas/detalle"
+                  >Ver las {{ farm.plots().length }} parcelas</a
+                >
+              }
+            </mw-tile>
+            <div class="grid min-w-0 gap-4">
+              <mw-tile title="Superficie por riego"
+                ><mw-amounts [color]="tone.water" [items]="irrigation()"
+              /></mw-tile>
+            </div>
           </div>
-        </div>
-        <mw-farm-plans class="mt-4" />
-        <mw-listing title="Listado de parcelas" label="Parcelas" [items]="cards()" />
+          <mw-farm-plans class="mt-4" />
+        }
       } @else {
         <mw-state
           class="panel p-5"
@@ -106,6 +109,8 @@ const TOP = 6;
   `,
 })
 export class PlotsSummaryPage {
+  /** La pestaña del listado. La fija la ruta. */
+  readonly onlyList = input(false);
   protected readonly tone = TONE;
   readonly from = input<string>();
   readonly to = input<string>();

@@ -42,7 +42,7 @@ const OUT = [TONE.sales, TONE.work, TONE.material, TONE.water];
     </header>
     <mw-tabs label="Cosechas" [tabs]="tabs" />
     @if (totals.hasValue()) {
-      @if (!cards().length && bare()) {
+      @if (!cards().length && bare() && year.hasValue()) {
         <mw-state
           class="panel mb-6 p-5"
           title="No hay cosechas en los últimos 12 meses"
@@ -51,7 +51,11 @@ const OUT = [TONE.sales, TONE.work, TONE.material, TONE.water];
           <mw-scene name="harvest" />
         </mw-state>
       }
-      @if (cards().length || !bare()) {
+      @if (onlyList()) {
+        @if (cards().length) {
+          <mw-listing title="Listado de cosechas por cultivo" label="Totales por cultivo" [items]="cards()" />
+        }
+      } @else if (cards().length || !bare()) {
         <mw-metrics
           class="mb-4"
           by="crop"
@@ -106,9 +110,6 @@ const OUT = [TONE.sales, TONE.work, TONE.material, TONE.water];
             </mw-tile>
           </div>
         </div>
-        @if (cards().length) {
-          <mw-listing title="Listado de cosechas por cultivo" label="Totales por cultivo" [items]="cards()" />
-        }
       }
     } @else if (totals.status() === 'error') {
       <mw-state
@@ -124,6 +125,8 @@ const OUT = [TONE.sales, TONE.work, TONE.material, TONE.water];
   `,
 })
 export class HarvestSummaryPage {
+  /** La pestaña del listado. La fija la ruta. */
+  readonly onlyList = input(false);
   readonly farmId = input<string>();
   readonly plotId = input<string>();
   readonly cropId = input<string>();
@@ -152,7 +155,7 @@ export class HarvestSummaryPage {
     params: { ...this.range(), ...this.place() },
   }));
   /** Las tarjetas son de todo el año: no cambian con los filtros, que están debajo. */
-  private readonly year = live<HarvestTotal[]>(() => ({
+  protected readonly year = live<HarvestTotal[]>(() => ({
     url: '/api/v1/activities/harvests',
     params: { ...lastYear(todayIso()) },
   }));

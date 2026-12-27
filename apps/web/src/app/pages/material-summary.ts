@@ -54,6 +54,8 @@ import { PageTitle } from '../shell/page-title';
       >
         <mw-scene name="store" />
       </mw-state>
+    } @else if (onlyList()) {
+      <mw-listing title="Listado de materiales" label="Existencias de material" [items]="cards()" />
     } @else {
       <mw-stock-metrics
         class="mb-4"
@@ -90,11 +92,12 @@ import { PageTitle } from '../shell/page-title';
           }
         </mw-tile>
       </div>
-      <mw-listing title="Listado de materiales" label="Existencias de material" [items]="cards()" />
     }
   `,
 })
 export class MaterialSummaryPage {
+  /** La pestaña del listado. La fija la ruta. */
+  readonly onlyList = input(false);
   readonly from = input<string>();
   readonly to = input<string>();
   readonly itemId = input<string>();

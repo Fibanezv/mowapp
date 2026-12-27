@@ -41,6 +41,8 @@ import { PageTitle } from '../shell/page-title';
       >
         <mw-scene name="harvest" />
       </mw-state>
+    } @else if (onlyList()) {
+      <mw-listing title="Listado de lotes" label="Lotes con existencias" [items]="cards()" />
     } @else {
       <mw-stock-metrics
         class="mb-4"
@@ -83,13 +85,12 @@ import { PageTitle } from '../shell/page-title';
           </mw-tile>
         }
       </div>
-      @if (stocked().length) {
-        <mw-listing title="Listado de lotes" label="Lotes con existencias" [items]="cards()" />
-      }
     }
   `,
 })
 export class LotsSummaryPage {
+  /** La pestaña del listado. La fija la ruta. */
+  readonly onlyList = input(false);
   readonly from = input<string>();
   readonly to = input<string>();
   readonly itemId = input<string>();

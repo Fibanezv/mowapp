@@ -342,6 +342,7 @@ test('Clientes tiene su resumen, su detalle y una ficha con pestañas', async ({
   const main = page.getByRole('main');
   await expect(main.getByRole('navigation', { name: 'Clientes' }).getByRole('link')).toHaveText([
     'Resumen',
+    'Clientes',
     'Detalle',
   ]);
   const metrics = main.getByRole('region', { name: 'Pedidos y ventas' });

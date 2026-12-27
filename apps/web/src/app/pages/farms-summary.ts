@@ -36,7 +36,9 @@ import { PageTitle } from '../shell/page-title';
     <mw-tabs label="Fincas" [tabs]="tabs" />
     @if (farm.data(); as data) {
       @if (data.farms.length) {
-        @if (farm.plots().length) {
+        @if (onlyList()) {
+          <mw-listing title="Listado de fincas" label="Tus fincas" [items]="cards()" />
+        } @else if (farm.plots().length) {
           <mw-metrics
             class="mb-4"
             [plots]="false"
@@ -60,8 +62,15 @@ import { PageTitle } from '../shell/page-title';
               </ul>
             </mw-tile>
           </div>
+        } @else {
+          <mw-state
+            class="panel p-5"
+            title="Todavía no hay parcelas"
+            text="Al añadirlas a tus fincas verás aquí sus cifras."
+          >
+            <mw-scene name="plots" />
+          </mw-state>
         }
-        <mw-listing title="Listado de fincas" label="Tus fincas" [items]="cards()" />
       } @else {
         <mw-state
           class="panel p-5"
@@ -86,6 +95,8 @@ import { PageTitle } from '../shell/page-title';
   `,
 })
 export class FarmsSummaryPage {
+  /** La pestaña del listado. La fija la ruta. */
+  readonly onlyList = input(false);
   readonly from = input<string>();
   readonly farmId = input<string>();
   readonly to = input<string>();

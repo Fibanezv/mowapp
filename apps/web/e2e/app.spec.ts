@@ -14,7 +14,8 @@ test('el panel resume cada finca y desde él se entra en la finca y en la parcel
   const both = page.getByRole('region', { name: /^(El Quejigar|Las Vegas)$/ });
   await expect(both.locator('mw-weather')).toHaveCount(2);
   const overview = page.getByRole('region', { name: 'Lo importante' });
-  await expect(overview.getByRole('link')).toHaveCount(3);
+  await expect(overview.getByRole('link')).toHaveCount(4);
+  await expect(overview.getByRole('link', { name: /Por entregar/ })).toContainText(/\d+ ?pedidos?/);
   await expect(overview.getByRole('link', { name: /Ventas del mes/ })).toContainText('€');
   await expect(farm).toContainText(/\d+ tareas? pendientes?|Sin tareas pendientes/);
   await expect(farm).toContainText(/Cosecha, \d+ cultivos\s*Cosecha\s*[\d.]+\s*kg/);
@@ -184,7 +185,7 @@ test('Campo tiene su resumen y una pestaña con todo el detalle', async ({ page 
 test('Fincas compara las fincas y detalla cada una', async ({ page }) => {
   await page.goto('/campo/fincas');
   const tabs = page.getByRole('main').getByRole('navigation', { name: 'Fincas', exact: true });
-  await expect(tabs.getByRole('link')).toHaveText(['Resumen', 'Detalle']);
+  await expect(tabs.getByRole('link')).toHaveText(['Resumen', 'Fincas', 'Detalle']);
   const metrics = page.getByRole('region', { name: 'Actividad y resultados' });
   await expect(metrics.getByRole('heading', { level: 3 })).toHaveText([
     'Cosecha',
@@ -213,12 +214,12 @@ test('Fincas compara las fincas y detalla cada una', async ({ page }) => {
 });
 
 test('la ficha de una finca reúne lo suyo y deja editarlo', async ({ page }) => {
-  await page.goto('/campo/fincas');
+  await page.goto('/campo/fincas/lista');
   await page
     .getByRole('list', { name: 'Tus fincas' })
     .getByRole('link', { name: /Las Vegas/ })
     .click();
-  await expect(page).toHaveURL(/campo\/fincas\/[\w-]+$/);
+  await expect(page).toHaveURL(/campo\/fincas\/[\w-]{36}$/);
   const id = page.url().split('/').pop()!;
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('Las Vegas');
@@ -313,8 +314,7 @@ test('las cosechas tienen su sección, con resumen y lista', async ({ page }) =>
   await page.goto('/labores/cosechas?from=2026-01-01&to=2026-12-31');
   await expect(page).toHaveURL(/campo\/cosechas\?from=2026-01-01&to=2026-12-31$/);
   const tabs = page.getByRole('navigation', { name: 'Cosechas' }).getByRole('link');
-  await expect(tabs).toHaveText(['Resumen', 'Detalle']);
-  await expect(page.getByRole('list', { name: 'Totales por cultivo' })).toContainText('Trigo blando');
+  await expect(tabs).toHaveText(['Resumen', 'Cosechas', 'Detalle']);
   const plots = page.locator('mw-tile').filter({ hasText: 'Por parcela' });
   await expect(plots).toContainText(/El Llano\s*[\d.]+ kg\/ha\s*[\d.]+ kg/);
   await plots.getByRole('link', { name: 'El Llano' }).click();
@@ -371,7 +371,7 @@ test('Parcelas tiene su resumen, su detalle y una ficha por parcela', async ({ p
   await page.goto('/campo/parcelas');
   const main = page.getByRole('main');
   const tabs = main.getByRole('navigation', { name: 'Parcelas', exact: true }).getByRole('link');
-  await expect(tabs).toHaveText(['Resumen', 'Detalle']);
+  await expect(tabs).toHaveText(['Resumen', 'Parcelas', 'Detalle']);
   // Con dos fincas, las tarjetas se reparten por parcelas.
   const metrics = main.getByRole('region', { name: 'Actividad y resultados' });
   await expect(metrics.locator('dl').nth(1)).not.toContainText('Las Vegas');
@@ -498,7 +498,7 @@ test('Campañas tiene su resumen, su detalle y una ficha por campaña', async ({
   const all = await api<Row[]>(page, 'GET', '/campaigns');
   const [open, closed] = [false, true].map((c) => all.find((r) => r.closed === c && r.startDate)!);
   const tabs = main.getByRole('navigation', { name: 'Campañas', exact: true }).getByRole('link');
-  await expect(tabs).toHaveText(['Resumen', 'Detalle']);
+  await expect(tabs).toHaveText(['Resumen', 'Campañas', 'Detalle']);
   await expect(main.getByRole('region', { name: 'Campaña actual' })).toContainText('Trigo blando');
   // Las campañas van superpuestas: se elige qué comparar, cómo y cuáles.
   await expect(main.getByRole('region', { name: 'Actividad y resultados' })).toHaveCount(0);
@@ -555,8 +555,7 @@ test('Cultivos tiene su resumen, su detalle y una ficha por cultivo', async ({ p
   await page.goto('/campo/cultivos');
   const main = page.getByRole('main');
   const tabs = main.getByRole('navigation', { name: 'Cultivos', exact: true }).getByRole('link');
-  await expect(tabs).toHaveText(['Resumen', 'Detalle']);
-  await expect(main.getByRole('list', { name: 'Cultivos' })).toContainText('Lavandín');
+  await expect(tabs).toHaveText(['Resumen', 'Cultivos', 'Detalle']);
   const metrics = main.getByRole('region', { name: 'Actividad y resultados' });
   // Las tarjetas se reparten por cultivos y, con uno elegido, por sus parcelas.
   await expect(metrics.locator('dl').first()).toContainText('Trigo blando');
@@ -698,6 +697,17 @@ test('el buscador rápido lleva a una parcela con el teclado', async ({ page }) 
 for (const path of [
   '/',
   '/avisos',
+  '/campo/parcelas/lista',
+  '/campo/cultivos/lista',
+  '/campo/campanas/lista',
+  '/campo/fincas/lista',
+  '/campo/cosechas/lista',
+  '/almacen/productos/lista',
+  '/almacen/material/lista',
+  '/almacen/lotes/lista',
+  '/clientes/lista',
+  '/proveedores/lista',
+  '/equipo/lista',
   '/agenda',
   '/agenda?vista=semana',
   '/agenda?vista=lista',
@@ -781,14 +791,40 @@ test('una sección vacía se explica centrada, con su dibujo debajo y a todo el 
   expect(Math.abs(middle(scene!) - middle(panel!))).toBeLessThan(2);
 });
 
-test('los listados van al final y se ven en tarjetas o en lista', async ({ page }) => {
-  await page.goto('/almacen/material');
+test('cada subsección tiene su listado en una pestaña propia', async ({ page }) => {
+  const main = page.getByRole('main');
+  for (const [path, name] of [
+    ['/campo/parcelas', 'Parcelas'],
+    ['/campo/cultivos', 'Cultivos'],
+    ['/campo/campanas', 'Campañas'],
+    ['/campo/fincas', 'Fincas'],
+    ['/campo/cosechas', 'Cosechas'],
+    ['/almacen/productos', 'Productos'],
+    ['/almacen/material', 'Materiales'],
+    ['/almacen/lotes', 'Lotes'],
+    ['/clientes', 'Clientes'],
+    ['/proveedores', 'Proveedores'],
+    ['/equipo', 'Personas'],
+  ] as const) {
+    await page.goto(path);
+    const tabs = main.locator('mw-tabs nav').getByRole('link');
+    await expect(tabs).toHaveText(['Resumen', name, 'Detalle']);
+    const listing = main.getByRole('region', { name: /^Listado de / });
+    await expect(main.locator('mw-metric-cards, mw-campaign-comparison').first()).toBeVisible();
+    await expect(listing).toHaveCount(0);
+    await tabs.nth(1).click();
+    await expect(page).toHaveURL(new RegExp(`${path}/lista$`));
+    await expect(listing.getByRole('listitem').first()).toBeVisible();
+    await expect(tabs.nth(1)).toHaveAttribute('aria-current', 'page');
+  }
+});
+
+test('los listados se ven en tarjetas o en lista', async ({ page }) => {
+  await page.goto('/almacen/material/lista');
   const main = page.getByRole('main');
   const listing = main.getByRole('region', { name: 'Listado de materiales' });
   const items = listing.getByRole('list', { name: 'Existencias de material' });
   await expect(items.getByRole('link').first()).toBeVisible();
-  const stats = await main.getByRole('region', { name: 'Entradas y salidas' }).boundingBox();
-  expect((await listing.boundingBox())!.y).toBeGreaterThan(stats!.y);
   await listing.getByRole('button', { name: 'Ver en lista' }).click();
   await page.reload();
   await expect(listing.getByRole('button', { name: 'Ver en lista' })).toHaveAttribute('aria-pressed', 'true');

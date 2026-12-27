@@ -61,18 +61,22 @@ export const FIELD_TABS = [
 ];
 export const FARM_TABS = [
   { path: '/campo/fincas', label: 'Resumen' },
+  { path: '/campo/fincas/lista', label: 'Fincas' },
   { path: '/campo/fincas/detalle', label: 'Detalle' },
 ];
 export const PLOT_TABS = [
   { path: '/campo/parcelas', label: 'Resumen' },
+  { path: '/campo/parcelas/lista', label: 'Parcelas' },
   { path: '/campo/parcelas/detalle', label: 'Detalle' },
 ];
 export const CROP_TABS = [
   { path: '/campo/cultivos', label: 'Resumen' },
+  { path: '/campo/cultivos/lista', label: 'Cultivos' },
   { path: '/campo/cultivos/detalle', label: 'Detalle' },
 ];
 export const CAMPAIGN_TABS = [
   { path: '/campo/campanas', label: 'Resumen' },
+  { path: '/campo/campanas/lista', label: 'Campañas' },
   { path: '/campo/campanas/detalle', label: 'Detalle' },
 ];
 export const WORK_TABS = [
@@ -81,6 +85,7 @@ export const WORK_TABS = [
 ];
 export const HARVEST_TABS = [
   { path: '/campo/cosechas', label: 'Resumen' },
+  { path: '/campo/cosechas/lista', label: 'Cosechas' },
   { path: '/campo/cosechas/detalle', label: 'Detalle' },
 ];
 export const SALES_TABS = [
@@ -93,14 +98,17 @@ export const COSTS_TABS = [
 ];
 export const CUSTOMER_TABS = [
   { path: '/clientes', label: 'Resumen' },
+  { path: '/clientes/lista', label: 'Clientes' },
   { path: '/clientes/detalle', label: 'Detalle' },
 ];
 export const SUPPLIER_TABS = [
   { path: '/proveedores', label: 'Resumen' },
+  { path: '/proveedores/lista', label: 'Proveedores' },
   { path: '/proveedores/detalle', label: 'Detalle' },
 ];
 export const TEAM_TABS = [
   { path: '/equipo', label: 'Resumen' },
+  { path: '/equipo/lista', label: 'Personas' },
   { path: '/equipo/detalle', label: 'Detalle' },
 ];
 export const COMPANY_TABS = [
@@ -115,13 +123,16 @@ export const STOCK_TABS = [
 ];
 export const PRODUCT_TABS = [
   { path: '/almacen/productos', label: 'Resumen' },
+  { path: '/almacen/productos/lista', label: 'Productos' },
   { path: '/almacen/productos/detalle', label: 'Detalle' },
 ];
 export const MATERIAL_TABS = [
   { path: '/almacen/material', label: 'Resumen' },
+  { path: '/almacen/material/lista', label: 'Materiales' },
   { path: '/almacen/material/detalle', label: 'Detalle' },
 ];
 export const LOT_TABS = [
   { path: '/almacen/lotes', label: 'Resumen' },
+  { path: '/almacen/lotes/lista', label: 'Lotes' },
   { path: '/almacen/lotes/detalle', label: 'Detalle' },
 ];

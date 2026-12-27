@@ -55,6 +55,8 @@ import { PageTitle } from '../shell/page-title';
       >
         <mw-scene name="plots" />
       </mw-state>
+    } @else if (onlyList()) {
+      <mw-listing title="Listado de cultivos" label="Cultivos" [items]="cards()" />
     } @else {
       <mw-metrics
         class="mb-4"
@@ -74,11 +76,12 @@ import { PageTitle } from '../shell/page-title';
           }
         </mw-tile>
       </div>
-      <mw-listing title="Listado de cultivos" label="Cultivos" [items]="cards()" />
     }
   `,
 })
 export class CropsSummaryPage {
+  /** La pestaña del listado. La fija la ruta. */
+  readonly onlyList = input(false);
   protected readonly tone = TONE;
   readonly from = input<string>();
   readonly to = input<string>();

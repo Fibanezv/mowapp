@@ -142,14 +142,14 @@ test('en el móvil los diálogos dejan margen y se puede volver', async ({ page 
 test('Equipo tiene su resumen y una ficha para cada persona', async ({ page }) => {
   await page.goto('/equipo');
   const main = page.getByRole('main');
-  const people = main.getByRole('list', { name: 'Personas' });
-  await expect(people.getByRole('link')).not.toHaveCount(0);
   const metrics = main.getByRole('region', { name: 'Trabajo anotado' });
   await expect(metrics.getByRole('heading', { level: 3 })).toHaveText([
     'Horas anotadas',
     'Labores anotadas',
     'Tareas hechas',
   ]);
+  await main.getByRole('link', { name: 'Personas', exact: true }).click();
+  const people = main.getByRole('list', { name: 'Personas' });
   await people.getByRole('link', { name: /Nuria Pons/ }).click();
   await expect(main.getByRole('heading', { level: 1 })).toHaveText('Nuria Pons');
   await expect(main.getByLabel('Función').locator('option:checked')).toHaveText('Campo');

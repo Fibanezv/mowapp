@@ -49,33 +49,38 @@ const late = (n: number) => `${num(n)} ${n === 1 ? 'tarea atrasada' : 'tareas at
           <mw-scene name="team" />
         </mw-state>
       }
-      <mw-team-metrics
-        class="mb-4"
-        [people]="signers()"
-        [userId]="persona() ?? ''"
-        [from]="from() ?? ''"
-        [to]="to() ?? ''"
-      />
-      <div class="grid gap-4">
-        <mw-tile title="Tareas pendientes" note="Por persona">
-          @if (loads().length) {
-            <mw-amounts [color]="tone.work" [items]="loads()" />
-          } @else {
-            <p class="text-ink-2">No hay tareas pendientes.</p>
-          }
-          <a
-            class="mt-3 inline-flex min-h-11 items-center self-start font-medium underline underline-offset-4"
-            routerLink="/agenda"
-            [queryParams]="{ vista: 'lista' }"
-            >Ver la agenda</a
-          >
-        </mw-tile>
-      </div>
-      <mw-listing title="Listado de personas" label="Personas" [items]="cards()" />
+      @if (onlyList()) {
+        <mw-listing title="Listado de personas" label="Personas" [items]="cards()" />
+      } @else {
+        <mw-team-metrics
+          class="mb-4"
+          [people]="signers()"
+          [userId]="persona() ?? ''"
+          [from]="from() ?? ''"
+          [to]="to() ?? ''"
+        />
+        <div class="grid gap-4">
+          <mw-tile title="Tareas pendientes" note="Por persona">
+            @if (loads().length) {
+              <mw-amounts [color]="tone.work" [items]="loads()" />
+            } @else {
+              <p class="text-ink-2">No hay tareas pendientes.</p>
+            }
+            <a
+              class="mt-3 inline-flex min-h-11 items-center self-start font-medium underline underline-offset-4"
+              routerLink="/agenda"
+              [queryParams]="{ vista: 'lista' }"
+              >Ver la agenda</a
+            >
+          </mw-tile>
+        </div>
+      }
     }
   `,
 })
 export class TeamSummaryPage {
+  /** La pestaña del listado. La fija la ruta. */
+  readonly onlyList = input(false);
   protected readonly tone = TONE;
   readonly from = input<string>();
   readonly to = input<string>();

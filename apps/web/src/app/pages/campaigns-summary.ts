@@ -64,6 +64,8 @@ import { PageTitle } from '../shell/page-title';
       >
         <mw-scene name="plots" />
       </mw-state>
+    } @else if (onlyList()) {
+      <mw-listing title="Listado de campañas" label="Campañas" [items]="cards()" />
     } @else {
       <div class="mb-6 grid gap-4">
         <section class="panel h-full p-5" aria-label="Campaña actual">
@@ -103,11 +105,12 @@ import { PageTitle } from '../shell/page-title';
           Para comparar campañas hacen falta sus dos fechas, con dos años como mucho entre ellas.
         </p>
       }
-      <mw-listing title="Listado de campañas" label="Campañas" [items]="cards()" />
     }
   `,
 })
 export class CampaignsSummaryPage {
+  /** La pestaña del listado. La fija la ruta. */
+  readonly onlyList = input(false);
   readonly farmId = input<string>();
   readonly plotId = input<string>();
   readonly cropId = input<string>();

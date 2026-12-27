@@ -34,12 +34,12 @@ const saved = (): Record<string, Shape> => {
   }
 };
 
-/** Todos los elementos de una sección, en tarjetas o en filas. Va al final de su resumen. */
+/** Todos los elementos de una sección, en tarjetas o en filas. Tiene su propia pestaña. */
 @Component({
   selector: 'mw-listing',
   imports: [Icon, ListArtwork, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'mt-8 block' },
+  host: { class: 'block' },
   template: `
     <section [attr.aria-label]="title()">
       <header class="mb-3 flex flex-wrap items-center justify-between gap-3">

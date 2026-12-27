@@ -57,6 +57,8 @@ const count = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'}
       >
         <mw-scene name="store" />
       </mw-state>
+    } @else if (onlyList()) {
+      <mw-listing title="Listado de proveedores" label="Proveedores" [items]="cards()" />
     } @else {
       <mw-supplier-metrics
         class="mb-4"
@@ -80,11 +82,12 @@ const count = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? '' : 's'}
           }
         </mw-tile>
       </div>
-      <mw-listing title="Listado de proveedores" label="Proveedores" [items]="cards()" />
     }
   `,
 })
 export class SuppliersSummaryPage {
+  /** La pestaña del listado. La fija la ruta. */
+  readonly onlyList = input(false);
   readonly from = input<string>();
   readonly to = input<string>();
   readonly supplierId = input<string>();

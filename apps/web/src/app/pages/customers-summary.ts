@@ -59,6 +59,8 @@ const TOP = 8;
       >
         <mw-scene name="customers" />
       </mw-state>
+    } @else if (onlyList()) {
+      <mw-listing title="Listado de clientes" label="Clientes" [items]="cards()" />
     } @else {
       <mw-sales-metrics
         class="mb-4"
@@ -81,11 +83,12 @@ const TOP = 8;
           }
         </mw-tile>
       </div>
-      <mw-listing title="Listado de clientes" label="Clientes" [items]="cards()" />
     }
   `,
 })
 export class CustomersSummaryPage {
+  /** La pestaña del listado. La fija la ruta. */
+  readonly onlyList = input(false);
   readonly from = input<string>();
   readonly to = input<string>();
   readonly customerId = input<string>();

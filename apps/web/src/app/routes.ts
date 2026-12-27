@@ -78,6 +78,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/plots-summary').then((m) => m.PlotsSummaryPage),
       },
       {
+        path: 'campo/parcelas/lista',
+        title: 'Listado de parcelas · Mowapp',
+        data: { onlyList: true },
+        loadComponent: () => import('./pages/plots-summary').then((m) => m.PlotsSummaryPage),
+      },
+      {
         path: 'campo/parcelas/detalle',
         title: 'Detalle de Parcelas · Mowapp',
         loadComponent: () => import('./pages/plots-detail').then((m) => m.PlotsDetailPage),
@@ -108,6 +114,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/crops-summary').then((m) => m.CropsSummaryPage),
       },
       {
+        path: 'campo/cultivos/lista',
+        title: 'Listado de cultivos · Mowapp',
+        data: { onlyList: true },
+        loadComponent: () => import('./pages/crops-summary').then((m) => m.CropsSummaryPage),
+      },
+      {
         path: 'campo/cultivos/detalle',
         title: 'Detalle de Cultivos · Mowapp',
         loadComponent: () => import('./pages/crops-detail').then((m) => m.CropsDetailPage),
@@ -121,6 +133,12 @@ export const routes: Routes = [
         path: 'campo/campanas',
         pathMatch: 'full',
         title: 'Campañas · Mowapp',
+        loadComponent: () => import('./pages/campaigns-summary').then((m) => m.CampaignsSummaryPage),
+      },
+      {
+        path: 'campo/campanas/lista',
+        title: 'Listado de campañas · Mowapp',
+        data: { onlyList: true },
         loadComponent: () => import('./pages/campaigns-summary').then((m) => m.CampaignsSummaryPage),
       },
       {
@@ -140,6 +158,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/farms-summary').then((m) => m.FarmsSummaryPage),
       },
       {
+        path: 'campo/fincas/lista',
+        title: 'Listado de fincas · Mowapp',
+        data: { onlyList: true },
+        loadComponent: () => import('./pages/farms-summary').then((m) => m.FarmsSummaryPage),
+      },
+      {
         path: 'campo/fincas/detalle',
         title: 'Detalle de Fincas · Mowapp',
         loadComponent: () => import('./pages/farms-detail').then((m) => m.FarmsDetailPage),
@@ -154,6 +178,12 @@ export const routes: Routes = [
         path: 'campo/cosechas',
         pathMatch: 'full',
         title: 'Cosechas · Mowapp',
+        loadComponent: () => import('./pages/harvest-summary').then((m) => m.HarvestSummaryPage),
+      },
+      {
+        path: 'campo/cosechas/lista',
+        title: 'Listado de cosechas · Mowapp',
+        data: { onlyList: true },
         loadComponent: () => import('./pages/harvest-summary').then((m) => m.HarvestSummaryPage),
       },
       {
@@ -211,6 +241,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/products-summary').then((m) => m.ProductsSummaryPage),
       },
       {
+        path: 'almacen/productos/lista',
+        title: 'Listado de productos · Mowapp',
+        data: { onlyList: true },
+        loadComponent: () => import('./pages/products-summary').then((m) => m.ProductsSummaryPage),
+      },
+      {
         path: 'almacen/productos/detalle',
         title: 'Detalle de Productos · Mowapp',
         data: { group: 'harvest' },
@@ -220,6 +256,12 @@ export const routes: Routes = [
         path: 'almacen/material',
         pathMatch: 'full',
         title: 'Materiales · Mowapp',
+        loadComponent: () => import('./pages/material-summary').then((m) => m.MaterialSummaryPage),
+      },
+      {
+        path: 'almacen/material/lista',
+        title: 'Listado de materiales · Mowapp',
+        data: { onlyList: true },
         loadComponent: () => import('./pages/material-summary').then((m) => m.MaterialSummaryPage),
       },
       {
@@ -237,6 +279,12 @@ export const routes: Routes = [
         path: 'almacen/lotes',
         pathMatch: 'full',
         title: 'Lotes · Mowapp',
+        loadComponent: () => import('./pages/lots-summary').then((m) => m.LotsSummaryPage),
+      },
+      {
+        path: 'almacen/lotes/lista',
+        title: 'Listado de lotes · Mowapp',
+        data: { onlyList: true },
         loadComponent: () => import('./pages/lots-summary').then((m) => m.LotsSummaryPage),
       },
       {
@@ -321,6 +369,13 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/customers-summary').then((m) => m.CustomersSummaryPage),
       },
       {
+        path: 'clientes/lista',
+        title: 'Listado de clientes · Mowapp',
+        data: { onlyList: true },
+        canActivate: [allowed('sales.view')],
+        loadComponent: () => import('./pages/customers-summary').then((m) => m.CustomersSummaryPage),
+      },
+      {
         path: 'clientes/detalle',
         title: 'Detalle de Clientes · Mowapp',
         data: { group: 'customers' },
@@ -340,6 +395,13 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/suppliers-summary').then((m) => m.SuppliersSummaryPage),
       },
       {
+        path: 'proveedores/lista',
+        title: 'Listado de proveedores · Mowapp',
+        data: { onlyList: true },
+        canActivate: [allowed('costs.manage')],
+        loadComponent: () => import('./pages/suppliers-summary').then((m) => m.SuppliersSummaryPage),
+      },
+      {
         path: 'proveedores/detalle',
         title: 'Detalle de Proveedores · Mowapp',
         data: { group: 'suppliers' },
@@ -355,6 +417,13 @@ export const routes: Routes = [
       {
         path: 'equipo',
         title: 'Equipo · Mowapp',
+        canActivate: [allowed('team.manage')],
+        loadComponent: () => import('./pages/team-summary').then((m) => m.TeamSummaryPage),
+      },
+      {
+        path: 'equipo/lista',
+        title: 'Listado de personas · Mowapp',
+        data: { onlyList: true },
         canActivate: [allowed('team.manage')],
         loadComponent: () => import('./pages/team-summary').then((m) => m.TeamSummaryPage),
       },

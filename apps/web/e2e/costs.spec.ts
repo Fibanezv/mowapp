@@ -163,7 +163,7 @@ test('de la compra al coste de la parcela', async ({ page }) => {
   ]);
   await metrics.getByRole('link', { name: 'Gastos' }).click();
   await expect(page).toHaveURL(/costes\/gastos\?from=/);
-  await page.goto('/proveedores');
+  await page.goto('/proveedores/lista');
   await page
     .getByRole('list', { name: 'Proveedores' })
     .getByRole('link', { name: new RegExp(supplier) })
