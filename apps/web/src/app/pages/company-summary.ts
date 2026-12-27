@@ -22,7 +22,6 @@ import { Session } from '../core/session';
 import { cardColumns } from '../core/stock';
 import { Goods } from '../ui/goods';
 import { Icon } from '../ui/icon';
-import { Initials } from '../ui/initials';
 import { MiniBars } from '../ui/mini-bars';
 import { Scene } from '../ui/scene';
 import { State } from '../ui/state';
@@ -49,20 +48,7 @@ const SACKS = ['Abono', 'Semilla'].map((name) => ({
 /** La empresa de un vistazo: entradas a sus páginas, ventas, costes y resultado, y lo que falta por cobrar. */
 @Component({
   selector: 'mw-company-summary',
-  imports: [
-    Goods,
-    Icon,
-    Initials,
-    Metrics,
-    MiniBars,
-    Owed,
-    PageTitle,
-    RouterLink,
-    SalesMetrics,
-    Scene,
-    State,
-    Tabs,
-  ],
+  imports: [Goods, Icon, Metrics, MiniBars, Owed, PageTitle, RouterLink, SalesMetrics, Scene, State, Tabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="mb-3 flex min-h-11 items-center"><h1 mwTitle>Empresa</h1></header>
@@ -105,14 +91,7 @@ const SACKS = ['Abono', 'Semilla'].map((name) => ({
                   }
                 }
                 @default {
-                  <span class="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-3">
-                    @for (m of people().slice(0, 4); track m.id) {
-                      <mw-initials
-                        class="border-line bg-surface! text-ink! size-11 rounded-full border"
-                        [name]="m.name"
-                      />
-                    }
-                  </span>
+                  <mw-scene class="min-w-0 flex-1" fill name="team" />
                 }
               }
             </span>

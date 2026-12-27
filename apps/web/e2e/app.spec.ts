@@ -917,7 +917,6 @@ test('sin datos, las tarjetas de Campo, Almacén y Empresa llevan un dibujo', as
     const cards = page.getByRole('navigation', { name: `Páginas de ${name}` }).getByRole('link');
     await expect(cards).toHaveCount(count);
     for (const card of await cards.all())
-      // Equipo enseña a las personas, que siempre hay alguna.
-      await expect(card.locator('> span').first().locator('path, mw-initials').first()).toBeAttached();
+      await expect(card.locator('> span').first().locator('path').first()).toBeAttached();
   }
 });

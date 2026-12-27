@@ -7,6 +7,7 @@ const CLOSE: Partial<Record<SceneName, string>> = {
   customers: '26 16 100 44',
   orders: '24 30 110 36',
   costs: '26 28 104 36',
+  team: '20 22 124 54',
 };
 
 /** Ilustración para una sección que todavía no tiene nada. Va dentro de `mw-state`. */
